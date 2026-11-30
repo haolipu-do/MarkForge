@@ -1,6 +1,6 @@
 {
   "name": "markforge",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "MarkForge",
   "main": "dist-electron/main.js",
   "scripts": {

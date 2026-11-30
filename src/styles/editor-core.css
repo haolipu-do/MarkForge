@@ -347,3 +347,46 @@ html:not(.dark) ::highlight(mf-find-active) {
   background-color: rgba(2, 132, 199, 0.85);
   color: #ffffff;
 }
+
+/* Print / Direct PDF Isolation */
+@media print {
+  header,
+  aside,
+  footer,
+  .vditor-toolbar,
+  .vditor-panel,
+  .vditor-hint,
+  .vditor-copy,
+  .context-menu-popover,
+  .mf-no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  main,
+  .vditor,
+  .vditor-content,
+  .vditor-ir,
+  .vditor-wysiwyg,
+  .vditor-sv,
+  .vditor-reset {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #1e293b !important;
+  }
+
+  .vditor-reset {
+    padding: 0 12mm !important;
+  }
+
+  .vditor-wysiwyg .vditor-reset > *,
+  .vditor-ir .vditor-reset > * {
+    content-visibility: visible !important;
+    contain-intrinsic-size: auto !important;
+  }
+}

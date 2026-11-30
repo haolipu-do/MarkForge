@@ -54,7 +54,7 @@ const SHORTCUTS_DATA: ShortcutItem[] = [
   { action: '源码模式秒切', shortcut: 'Ctrl + /', category: '视图与演示', description: '富文本编辑与纯源代码模式秒级切换' },
   { action: '开发者工具', shortcut: 'F12', category: '视图与演示', description: '开启/关闭 Chromium 开发者模式调试面板' },
   { action: '折叠/展开侧边栏', shortcut: 'Ctrl + \\', category: '视图与演示', description: '释放 Ctrl+B 给加粗，专属侧栏开关' },
-  { action: '大纲导航视图', shortcut: 'Ctrl + Shift + O', category: '视图与演示', description: '快速切换侧边栏至目录大纲树' },
+  { action: '大纲导航视图', shortcut: 'Ctrl + Alt + O', category: '视图与演示', description: '快速切换侧边栏至目录大纲树' },
   { action: '昼夜高对比切换', shortcut: 'Ctrl + Shift + L', category: '视图与演示', description: '纸质日间与 13.5:1 深色模式秒切' },
   { action: '幻灯片放映模式', shortcut: 'Ctrl + Shift + P', category: '视图与演示', description: '以 --- 切页进行全屏 PPT 汇报演示' },
   { action: '沉浸式禅模式', shortcut: 'F11', category: '视图与演示', description: '隐藏全套顶栏与侧栏，无干扰专注写作' },

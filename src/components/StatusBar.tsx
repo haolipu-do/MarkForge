@@ -81,7 +81,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <button
           onClick={onOpenOutline}
           className="flex items-center gap-1 hover:text-sky-400 cursor-pointer transition-colors"
-          title="点击打开侧边栏大纲树 (Ctrl+Shift+O)"
+          title="点击打开侧边栏大纲树 (Ctrl+Alt+O)"
         >
           <ListTree className="w-3 h-3 text-emerald-400" />
           <span>大纲</span>

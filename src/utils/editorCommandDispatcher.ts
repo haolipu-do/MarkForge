@@ -238,7 +238,7 @@ export interface FormatActionDeps {
 }
 
 const FORMAT_FORWARD_CMDS = new Set([
-  'bold', 'italic', 'strike', 'inline-code', 'link', 'quote', 'list', 'ordered-list', 'check',
+  'bold', 'italic', 'strike', 'inline-code', 'link', 'quote', 'list', 'ordered-list', 'check', 'code', 'undo', 'redo',
 ]);
 
 /** Dispatches Header / menu bar formatting, heading adjustment, and copy actions. */
@@ -248,13 +248,41 @@ export function dispatchFormatAction(action: string, payload: any, deps: FormatA
 
   if (FORMAT_FORWARD_CMDS.has(action)) {
     const btn = editorContainer?.querySelector(`.vditor-toolbar button[data-type="${action}"]`) as HTMLElement | null;
-    if (btn) btn.click();
+    if (btn) {
+      btn.click();
+    } else if (action === 'code') {
+      vd.insertValue('\n```javascript\n\n```\n');
+    }
     return;
   }
 
   const getSelectedText = () => window.getSelection()?.toString() || '';
 
   switch (action) {
+    case 'cut': {
+      const selText = getSelectedText();
+      if (selText) {
+        navigator.clipboard.writeText(selText).catch(() => {});
+        vd.insertValue('');
+      } else {
+        document.execCommand('cut');
+      }
+      break;
+    }
+    case 'copy': {
+      const selText = getSelectedText();
+      if (selText) navigator.clipboard.writeText(selText).catch(() => {});
+      else document.execCommand('copy');
+      break;
+    }
+    case 'paste':
+      navigator.clipboard.readText().then((clipText) => {
+        if (clipText) vd.insertValue(clipText);
+      }).catch(() => {});
+      break;
+    case 'math-block':
+      vd.insertValue('\n$$\n\\sum_{i=1}^n x_i\n$$\n');
+      break;
     case 'underline':
       vd.insertValue(`<u>${getSelectedText() || '下划线文本'}</u>`);
       break;

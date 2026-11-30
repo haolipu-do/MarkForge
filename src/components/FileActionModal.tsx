@@ -134,7 +134,7 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      maxWidthClass="w-[420px] max-w-[92vw]"
+      maxWidthClass="max-w-[420px]"
       overlayClassName="bg-black/50 backdrop-blur-[2px]"
       className="bg-[#1a1b20] border-zinc-700/70 rounded-xl p-5 text-zinc-100 font-sans select-none"
     >

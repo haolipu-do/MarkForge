@@ -55,7 +55,7 @@ export const SaveConfirmModal: React.FC<SaveConfirmModalProps> = ({
       isOpen={isOpen}
       onClose={onCancel}
       title="保存"
-      maxWidthClass="w-[440px] max-w-[92vw]"
+      maxWidthClass="max-w-[420px]"
       overlayClassName="bg-black/40 backdrop-blur-[2px]"
       className="bg-white dark:bg-[#1f1f23] border-zinc-200 dark:border-zinc-700 rounded-lg p-6 text-zinc-900 dark:text-zinc-100 select-none"
     >

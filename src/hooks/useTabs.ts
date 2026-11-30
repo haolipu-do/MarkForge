@@ -9,13 +9,27 @@ import { DEFAULT_WELCOME_DOC } from '../constants/welcomeDoc';
 
 interface UseTabsOptions {
   onRefreshFolder?: () => void;
+  lineEnding?: 'CRLF' | 'LF';
+  onLineEndingDetected?: (le: 'CRLF' | 'LF') => void;
+  onPreviewImage?: (imagePath: string) => void;
+}
+
+export function detectLineEnding(content: string): 'CRLF' | 'LF' {
+  if (content.includes('\r\n')) return 'CRLF';
+  if (content.includes('\n')) return 'LF';
+  return 'CRLF';
+}
+
+export function applyLineEnding(content: string, lineEnding: 'CRLF' | 'LF'): string {
+  const normalized = content.replace(/\r\n/g, '\n');
+  return lineEnding === 'CRLF' ? normalized.replace(/\n/g, '\r\n') : normalized;
 }
 
 /**
  * Manages open editor tabs, local auto-save, system "Open with" events,
  * and unsaved-changes close confirmation flow.
  */
-export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
+export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDetected, onPreviewImage }: UseTabsOptions = {}) {
   const [tabs, setTabs] = useState<TabItem[]>([
     {
       id: 'tab-welcome',
@@ -41,7 +55,8 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
     const timer = setTimeout(async () => {
       try {
         const latestContent = (window as any).__vditor?.getValue?.() ?? activeTab.content;
-        await window.electronAPI?.writeFile(activeTab.path!, latestContent);
+        const formatted = applyLineEnding(latestContent, lineEnding);
+        await window.electronAPI?.writeFile(activeTab.path!, formatted);
         setTabs(prev =>
           prev.map(t => (t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false } : t))
         );
@@ -51,7 +66,7 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [activeTab?.content, activeTab?.isDirty, activeTab?.path]);
+  }, [activeTab?.content, activeTab?.isDirty, activeTab?.path, lineEnding]);
 
   // Store per-tab scroll position in a ref to avoid triggering full React tree re-renders on scroll
   const handleScrollChange = useCallback((scrollTop: number) => {
@@ -123,6 +138,7 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
   const handleOpenFile = useCallback(async () => {
     const res = await window.electronAPI?.openFile();
     if (!res) return;
+    onLineEndingDetected?.(detectLineEnding(res.content));
 
     setTabs(prev => {
       const existing = prev.find(t => t.path === res.path);
@@ -145,7 +161,8 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
   const handleSaveFileAs = useCallback(async () => {
     if (!activeTab) return;
     const latestContent = (window as any).__vditor?.getValue?.() ?? activeTab.content;
-    const res = await window.electronAPI?.saveFileAs(activeTab.name, latestContent);
+    const formatted = applyLineEnding(latestContent, lineEnding);
+    const res = await window.electronAPI?.saveFileAs(activeTab.name, formatted);
     if (res) {
       setTabs(prev =>
         prev.map(t =>
@@ -156,29 +173,36 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
       );
       onRefreshFolderRef.current?.();
     }
-  }, [activeTab]);
+  }, [activeTab, lineEnding]);
 
   const handleSaveFile = useCallback(async () => {
     if (!activeTab) return;
     const latestContent = (window as any).__vditor?.getValue?.() ?? activeTab.content;
 
     if (activeTab.path) {
-      await window.electronAPI?.writeFile(activeTab.path, latestContent);
+      const formatted = applyLineEnding(latestContent, lineEnding);
+      await window.electronAPI?.writeFile(activeTab.path, formatted);
       setTabs(prev =>
         prev.map(t => (t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false } : t))
       );
     } else {
       await handleSaveFileAs();
     }
-  }, [activeTab, handleSaveFileAs]);
+  }, [activeTab, handleSaveFileAs, lineEnding]);
 
   const openFileByPath = useCallback(async (filePath: string) => {
     try {
       const cleanPath = filePath.trim();
       if (!cleanPath) return;
 
+      if (/\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i.test(cleanPath)) {
+        onPreviewImage?.(cleanPath);
+        return;
+      }
+
       const content = await window.electronAPI?.readFile(cleanPath);
       if (content === undefined) return;
+      onLineEndingDetected?.(detectLineEnding(content));
 
       const fileName = cleanPath.split(/[/\\]/).pop() || '未命名.md';
       const newTabId = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -288,12 +312,13 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
     let saveSuccess = false;
     let savedPath = targetTab.path;
     let savedName = targetTab.name;
+    const formatted = applyLineEnding(targetTab.content, lineEnding);
 
     if (targetTab.path) {
-      const ok = await window.electronAPI?.writeFile(targetTab.path, targetTab.content);
+      const ok = await window.electronAPI?.writeFile(targetTab.path, formatted);
       if (ok !== false) saveSuccess = true;
     } else {
-      const res = await window.electronAPI?.saveFileAs(targetTab.name, targetTab.content);
+      const res = await window.electronAPI?.saveFileAs(targetTab.name, formatted);
       if (res) {
         saveSuccess = true;
         savedPath = res.path;
@@ -314,7 +339,7 @@ export function useTabs({ onRefreshFolder }: UseTabsOptions = {}) {
     } else {
       advanceAppClose(currentTabId);
     }
-  }, [pendingClose, tabs, doCloseTab, advanceAppClose]);
+  }, [pendingClose, tabs, doCloseTab, advanceAppClose, lineEnding]);
 
   return {
     tabs,

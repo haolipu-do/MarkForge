@@ -39,9 +39,9 @@ export interface ElectronAPI {
   readDir: (dirPath: string) => Promise<FileItem[]>;
 
   // Export
-  exportPDF: (title: string) => Promise<string | null>;
-  exportHTML: (title: string, htmlContent: string) => Promise<string | null>;
-  exportImage: (title: string) => Promise<string | null>;
+  exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
+  exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
+  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
   exportText: (title: string, content: string, ext?: string) => Promise<string | null>;
 
   // System
@@ -100,9 +100,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   renameItem: (oldPath: string, newName: string) => ipcRenderer.invoke('item:rename', oldPath, newName),
   readDir: (dirPath: string) => ipcRenderer.invoke('folder:read', dirPath),
 
-  exportPDF: (title: string) => ipcRenderer.invoke('export:pdf', title),
-  exportHTML: (title: string, htmlContent: string) => ipcRenderer.invoke('export:html', title, htmlContent),
-  exportImage: (title: string) => ipcRenderer.invoke('export:image', title),
+  exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) =>
+    ipcRenderer.invoke('export:pdf', title, options),
+  exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) =>
+    ipcRenderer.invoke('export:html', title, htmlContent, options),
+  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) =>
+    ipcRenderer.invoke('export:image', title, options),
   exportText: (title: string, content: string, ext?: string) => ipcRenderer.invoke('export:text', title, content, ext),
 
   showItemInFolder: (filePath: string) => ipcRenderer.invoke('system:showItem', filePath),

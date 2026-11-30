@@ -15,8 +15,11 @@ import {
   RefreshCw,
   Trash2,
   Edit2,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { FileItem } from '../../types/electron';
+
+const IMAGE_FILE_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
 interface FileTreePanelProps {
   folderPath: string | null;
@@ -28,6 +31,7 @@ interface FileTreePanelProps {
   onDeleteItem: (path: string) => void;
   onRenameItem: (path: string, oldName: string) => void;
   onRefreshFolder: () => void;
+  onLoadFolderChildren?: (dirPath: string) => Promise<void> | void;
 }
 
 export const FileTreePanel: React.FC<FileTreePanelProps> = ({
@@ -40,12 +44,17 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
   onDeleteItem,
   onRenameItem,
   onRefreshFolder,
+  onLoadFolderChildren,
 }) => {
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const toggleFolder = (path: string) => {
-    setExpandedFolders(prev => ({ ...prev, [path]: !prev[path] }));
+  const toggleFolder = (item: FileItem) => {
+    const nextExpanded = !expandedFolders[item.path];
+    setExpandedFolders(prev => ({ ...prev, [item.path]: nextExpanded }));
+    if (nextExpanded && item.children === undefined) {
+      onLoadFolderChildren?.(item.path);
+    }
   };
 
   const handleRefresh = async () => {
@@ -60,13 +69,14 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
 
   const renderItem = (item: FileItem, depth = 0) => {
     const isExpanded = !!expandedFolders[item.path];
-    const isMd = item.name.endsWith('.md') || item.name.endsWith('.markdown');
+    const isMd = /\.(md|markdown)$/i.test(item.name);
+    const isImg = IMAGE_FILE_RE.test(item.name);
 
     if (item.isDirectory) {
       return (
         <div key={item.path} className="select-none">
           <div
-            onClick={() => toggleFolder(item.path)}
+            onClick={() => toggleFolder(item)}
             className="group flex items-center justify-between py-1 px-2 rounded hover:bg-[var(--bg-hover)] cursor-pointer text-xs transition-colors"
             style={{ paddingLeft: `${depth * 12 + 8}px` }}
           >
@@ -131,7 +141,11 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
         style={{ paddingLeft: `${depth * 12 + 20}px` }}
       >
         <div className="flex items-center gap-1.5 truncate text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
-          <FileText className={`w-3.5 h-3.5 shrink-0 ${isMd ? 'text-sky-400' : 'text-zinc-500'}`} />
+          {isImg ? (
+            <ImageIcon className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+          ) : (
+            <FileText className={`w-3.5 h-3.5 shrink-0 ${isMd ? 'text-sky-400' : 'text-zinc-500'}`} />
+          )}
           <span className="truncate">{item.name}</span>
         </div>
 

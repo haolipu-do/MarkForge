@@ -1,10 +1,61 @@
 [
   {
+    "version": "v1.0.4",
+    "date": "2026-11-30",
+    "title": "导出闭环重构、全场景浮动栏防遮挡、交互修复与目录边界加固",
+    "slogan": "高保真离线 HTML/PDF/长图导出全链路闭环，快捷键与目录树边界全面打通",
+    "isLatest": true,
+    "highlights": [
+      "重构 HTML / PDF / PNG 长图导出引擎：离线渲染 KaTeX 公式、代码高亮与 Mermaid 图表，并隔离导出主题样式以彻底消除深色模式下导出 PDF 时主界面表格发白与代码高亮错色问题",
+      "修复顶部菜单「公式块 / 代码块」断链与废弃剪贴板粘贴失效问题，打通状态栏 CRLF / LF 真实读写转换，修复幻灯片越界与亮色主题适配",
+      "解除 Ctrl+Shift+O 快捷键冲突（大纲视图统一调整为 Ctrl+Alt+O），支持 3 层以上深目录懒加载、工作区图片高清预览及文件夹改名/删除标签联动",
+      "优化全场景块浮动工具栏顶边防遮挡、启动/二次唤醒自动置前显示，并收紧保存确认与文件操作弹窗布局"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "导出闭环",
+        "title": "重构离线主题化 HTML、纯净 A4 PDF 与整页长图 PNG 导出及主题隔离修复",
+        "desc": "基于 Vditor.preview 离屏渲染管线与独立渲染窗口重构多格式导出：HTML 导出支持嵌入离线 KaTeX 字体、highlight.js 代码配色、Mermaid SVG 与昼夜主题；PDF 导出引入 @media print 隔离与离屏纯净排版；PNG 导出支持全文档分段截取并无缝拼接为高清长图，适配 Windows 高分屏缩放；同时在离屏预渲染阶段严格隔离 #vditorContentTheme 与 #vditorHljsStyle 全局样式表，修复深色模式下点击导出导致主编辑区表格变白、代码块配色失真的问题。"
+      },
+      {
+        "type": "fix",
+        "category": "问题修复",
+        "title": "修复菜单公式块/代码块断链、剪贴板粘贴与换行符转换",
+        "desc": "修正顶部「段落 → 公式块/代码块」指令路由断链，将顶部「编辑」菜单剪切/复制/粘贴/撤销/重做迁移至 Vditor 指令与 navigator.clipboard 异步剪贴板；补全 Ctrl+U（下划线）与 Ctrl+Shift+M（公式块）快捷键，并使状态栏 CRLF / LF 切换在读写与文本导出时真实生效。"
+      },
+      {
+        "type": "fix",
+        "category": "问题修复",
+        "title": "统一大纲快捷键（Ctrl+Alt+O）并加固目录树与文件边界",
+        "desc": "解决 Ctrl+Shift+O 三重快捷键冲突，统一将大纲视图绑定为 Ctrl+Alt+O 并同步更新工具栏与快捷键手册；为超过 3 层的子目录新增展开懒加载，新增图片预览弹窗（ImagePreviewModal）防止图片以 UTF-8 乱码打开，支持文件夹重命名/删除联动更新标签页，并增强侧栏检索跳转对 Markdown 语法行的兼容及幻灯片代码块/页码边界防护。"
+      },
+      {
+        "type": "perf",
+        "category": "体验优化",
+        "title": "全场景浮动工具栏视口跟随与顶边越界自动隐藏防遮挡",
+        "desc": "结合 IntersectionObserver 与实时滚动视口边界检测，统一追踪表格、代码块、Mermaid/图表块、引用块(Blockquote/Callout)、有序/无序列表、公式/HTML 块及链接/图片在编辑区内的可见范围：当整块滑离视口或块顶部滚动越过编辑区上沿时，立即隐藏 Vditor 原生 .vditor-panel 浮动操作条（不再在顶部吸顶压住正文文字），完整滑回可视区后自动恢复。"
+      },
+      {
+        "type": "feature",
+        "category": "交互增强",
+        "title": "每次打开及二次唤醒自动置顶显示（不丢失窗口状态）",
+        "desc": "在 Electron 主进程引入 bringWindowToFront 瞬时强置顶唤醒机制，覆盖应用冷启动、系统文件关联打开与已运行时的二次点击唤醒（second-instance），确保从其他软件切换或重新打开 MarkForge 时窗口立即跃迁至所有窗口最顶层，同时不干扰原有的 Ctrl+Shift+T 持久置顶状态。"
+      },
+      {
+        "type": "fix",
+        "category": "问题修复",
+        "title": "修复保存确认弹窗与文件操作弹窗过宽问题",
+        "desc": "修正 SaveConfirmModal 与 FileActionModal 在复用通用 Modal 原语时因缺少固定 max-w 约束而被 w-full 拉宽至 92vw 的问题，统一使用 max-w-[420px] 实现桌面端紧凑居中展示与小屏自适应。"
+      }
+    ]
+  },
+  {
     "version": "v1.0.3",
     "date": "2026-11-27",
     "title": "代码块编辑高亮统一、四视图工作流与全项目模块化架构升级",
     "slogan": "所见即所得与编辑态视觉 100% 一致，新增源码/开发者模式、Radix UI 体系与全面架构解耦",
-    "isLatest": true,
+    "isLatest": false,
     "highlights": [
       "30 万+ 字符超大型文档极速优化：大纲虚拟列表、代码块可视区懒高亮与零重排滚动",
       "默认启用「所见即所得」模式并高亮当前视图项，代码块编辑与预览样式 100% 统一",

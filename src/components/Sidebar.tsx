@@ -22,6 +22,7 @@ interface SidebarProps {
   onDeleteItem: (path: string) => void;
   onRenameItem: (path: string, oldName: string) => void;
   onRefreshFolder: () => void;
+  onLoadFolderChildren?: (dirPath: string) => Promise<void> | void;
   markdownContent: string;
   activeTab?: 'files' | 'outline' | 'search';
   onTabChange?: (tab: 'files' | 'outline' | 'search') => void;
@@ -40,6 +41,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteItem,
   onRenameItem,
   onRefreshFolder,
+  onLoadFolderChildren,
   markdownContent,
   activeTab: externalTab,
   onTabChange,
@@ -95,7 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={`p-1.5 rounded transition-colors ${
               currentTab === 'outline' ? 'bg-[var(--bg-hover)] text-sky-600 dark:text-sky-400 font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
-            title="文档大纲视图 (Ctrl+Shift+O)"
+            title="文档大纲视图 (Ctrl+Alt+O)"
           >
             <ListTree className="w-4 h-4" />
           </button>
@@ -132,6 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onDeleteItem={onDeleteItem}
             onRenameItem={onRenameItem}
             onRefreshFolder={onRefreshFolder}
+            onLoadFolderChildren={onLoadFolderChildren}
           />
         )}
 

@@ -79,6 +79,9 @@ export function useGlobalShortcuts({
       } else if (mod && e.shiftKey && lower === 'o') {
         e.preventDefault();
         onOpenFolder();
+      } else if (mod && e.altKey && !e.shiftKey && lower === 'o') {
+        e.preventDefault();
+        onOpenOutline();
       } else if (mod && !e.shiftKey && lower === 'n') {
         e.preventDefault();
         onNewTab();

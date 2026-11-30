@@ -34,9 +34,9 @@ export interface ElectronAPI {
   renameItem: (oldPath: string, newName: string) => Promise<string | null>;
   readDir: (dirPath: string) => Promise<FileItem[]>;
 
-  exportPDF: (title: string) => Promise<string | null>;
-  exportHTML: (title: string, htmlContent: string) => Promise<string | null>;
-  exportImage: (title: string) => Promise<string | null>;
+  exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
+  exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
+  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
   exportText: (title: string, content: string, ext?: string) => Promise<string | null>;
 
   // System

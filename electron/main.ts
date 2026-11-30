@@ -46,6 +46,42 @@ function extractFilePathFromArgv(argv: string[]): string | null {
 
 let fileToOpenOnStartup: string | null = extractFilePathFromArgv(process.argv);
 
+let frontBoostTimer: ReturnType<typeof setTimeout> | null = null;
+let frontBoostRestoreTop = false;
+
+/**
+ * Raise an Electron BrowserWindow unconditionally to the top-most Z-order on open/re-open,
+ * briefly promoting HWND_TOPMOST so Windows background-focus restrictions cannot hide it behind other apps.
+ */
+function bringWindowToFront(win: BrowserWindow | null) {
+  if (!win || win.isDestroyed()) return;
+
+  if (frontBoostTimer) {
+    clearTimeout(frontBoostTimer);
+    frontBoostTimer = null;
+  } else {
+    frontBoostRestoreTop = win.isAlwaysOnTop();
+  }
+
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.moveTop();
+  win.focus();
+  app.focus({ steal: true });
+
+  const shouldRestoreFalse = !frontBoostRestoreTop;
+  frontBoostTimer = setTimeout(() => {
+    frontBoostTimer = null;
+    if (!win.isDestroyed() && shouldRestoreFalse) {
+      win.setAlwaysOnTop(false);
+      win.moveTop();
+      win.focus();
+    }
+  }, 350);
+}
+
 if (!isInstallerMode) {
   const gotTheLock = app.requestSingleInstanceLock();
   if (!gotTheLock) {
@@ -53,8 +89,7 @@ if (!isInstallerMode) {
   } else {
     app.on('second-instance', (_event, commandLine) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.focus();
+        bringWindowToFront(mainWindow);
         const filePath = extractFilePathFromArgv(commandLine);
         if (filePath) mainWindow.webContents.send('file:opened-from-system', filePath);
       }
@@ -164,6 +199,10 @@ function createInstallerWindow() {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: 'installer' });
   }
 
+  mainWindow.once('ready-to-show', () => {
+    bringWindowToFront(mainWindow);
+  });
+
   attachSharedWebContentsHandlers(mainWindow);
 }
 
@@ -189,7 +228,12 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
+  mainWindow.once('ready-to-show', () => {
+    bringWindowToFront(mainWindow);
+  });
+
   mainWindow.webContents.once('did-finish-load', () => {
+    bringWindowToFront(mainWindow);
     if (fileToOpenOnStartup && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('file:opened-from-system', fileToOpenOnStartup);
     }

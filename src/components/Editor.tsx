@@ -44,11 +44,11 @@ const TOOLBAR_TOOLTIPS: Record<string, string> = {
   'headings': '标题 (Ctrl+1~6)',
   'bold': '粗体 (Ctrl+B)',
   'italic': '斜体 (Ctrl+I)',
-  'strike': '删除线 (Ctrl+D)',
+  'strike': '删除线 (Alt+Shift+5)',
   'link': '插入超链接 (Ctrl+K)',
-  'list': '无序列表 (Ctrl+Shift+U)',
-  'ordered-list': '有序列表 (Ctrl+Shift+O)',
-  'check': '任务清单 (Ctrl+Shift+C)',
+  'list': '无序列表 (Ctrl+Shift+])',
+  'ordered-list': '有序列表 (Ctrl+Shift+[)',
+  'check': '任务清单 (Ctrl+Shift+X)',
   'outdent': '减少缩进 (Shift+Tab)',
   'indent': '增加缩进 (Tab)',
   'quote': '引用段落 (Ctrl+Shift+Q)',
@@ -106,6 +106,9 @@ export const Editor: React.FC<EditorProps> = ({
   // Modern Table System State
   const [showGridPicker, setShowGridPicker] = useState(false);
   const [showTablePopover, setShowTablePopover] = useState(false);
+  const [activeBlockOwner, setActiveBlockOwner] = useState<HTMLElement | null>(null);
+  const [isBlockInViewport, setIsBlockInViewport] = useState(true);
+  const [isBlockTopClipped, setIsBlockTopClipped] = useState(false);
   const [tableContext, setTableContext] = useState<TableContext>({
     inTable: false,
     table: null,
@@ -551,7 +554,16 @@ export const Editor: React.FC<EditorProps> = ({
         blocks,
       };
 
-      // Dynamically track table context (only update React state when entering/updating/leaving a table)
+      // Dynamically track active block owner (table, code/diagram block, math, blockquote, list, link/img, top-level block)
+      const anchorEl =
+        range.startContainer.nodeType === Node.ELEMENT_NODE
+          ? (range.startContainer as HTMLElement)
+          : range.startContainer.parentElement;
+      const ownerEl = anchorEl?.closest?.(
+        'table, [data-type="code-block"], .vditor-wysiwyg__block, [data-type="math-block"], [data-type="html-block"], [data-type="yaml-front-matter"], [data-type="footnotes-block"], [data-type="link-ref"], blockquote, ul, ol, a, img, [data-block="0"]'
+      ) as HTMLElement | null;
+      setActiveBlockOwner(prev => (prev === ownerEl ? prev : ownerEl));
+
       const ctx = getTableContext(vditorInstance.current, range);
       setTableContext(prev => (!prev.inTable && !ctx.inTable ? prev : ctx));
 
@@ -959,7 +971,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     // Keyboard navigation (Ctrl+1..6, Ctrl+0, Ctrl+/, Ctrl+T, Ctrl+Enter, Alt+Arrows, Tab)
     const handleKeyDownCapture = (e: KeyboardEvent) => {
-      // Heading & mode & table shortcuts: Ctrl+1..6, Ctrl+0, Ctrl+/, Ctrl+T
+      // Heading & mode & table shortcuts: Ctrl+1..6, Ctrl+0, Ctrl+/, Ctrl+T, Ctrl+U
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
         if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
           e.preventDefault();
@@ -980,6 +992,14 @@ export const Editor: React.FC<EditorProps> = ({
           e.stopPropagation();
           e.stopImmediatePropagation();
           toggleSourceMode();
+          return;
+        }
+        if (e.key.toLowerCase() === 'u') {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          const selText = window.getSelection()?.toString() || '';
+          vditorInstance.current?.insertValue(`<u>${selText || '下划线文本'}</u>`);
           return;
         }
         if (e.key.toLowerCase() === 't') {
@@ -1011,7 +1031,15 @@ export const Editor: React.FC<EditorProps> = ({
         }
       }
 
-      // Table row deletion: Ctrl+Shift+Backspace
+      // Table row deletion: Ctrl+Shift+Backspace & Math block: Ctrl+Shift+M
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        vditorInstance.current?.insertValue('\n$$\n\\sum_{i=1}^n x_i\n$$\n');
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key === 'Backspace') {
         const ctx = getTableContext(vditorInstance.current);
         if (ctx.inTable) {
@@ -1225,6 +1253,12 @@ export const Editor: React.FC<EditorProps> = ({
       }
       setContextMenu(null);
       setHoverLinkTooltip(null);
+      if (target?.closest?.('.vditor-reset, .vditor-sv, .vditor-content')) {
+        const hintEl = editorContainer.querySelector('.vditor-hint') as HTMLElement | null;
+        if (hintEl && hintEl.style.display !== 'none') {
+          hintEl.style.display = 'none';
+        }
+      }
     };
 
     // Click on editor link: Support Ctrl+Click (External & Anchor) and seamless click on TOC links
@@ -1366,16 +1400,94 @@ export const Editor: React.FC<EditorProps> = ({
   useFocusAndTypewriter(editorRef, isReady, isTypewriterMode, isFocusMode);
   useCodeBlockSync(editorRef, isReady, theme);
 
+  // Auto-hide all floating block panels when scrolled out of viewport or when block top scrolls above editor top edge
+  useEffect(() => {
+    const targetOwner = (tableContext.inTable ? tableContext.table : null) || activeBlockOwner;
+    if (!isReady || !targetOwner || !targetOwner.isConnected) {
+      setIsBlockInViewport(true);
+      setIsBlockTopClipped(false);
+      return;
+    }
+
+    const scrollRoot = getActiveEditorReset();
+    const panelOwner =
+      (targetOwner.closest?.(
+        '[data-block="0"], blockquote, ul, ol, table, .vditor-wysiwyg__block, [data-type="code-block"], [data-type="math-block"], [data-type="html-block"], [data-type="yaml-front-matter"], [data-type="footnotes-block"]'
+      ) as HTMLElement | null) || targetOwner;
+
+    const updateVisibility = () => {
+      const rootRect = scrollRoot?.getBoundingClientRect();
+      const ownerRect = targetOwner.getBoundingClientRect();
+      const panelRect = panelOwner === targetOwner ? ownerRect : panelOwner.getBoundingClientRect();
+      const topBound = rootRect ? rootRect.top : 0;
+      const bottomBound = rootRect ? rootRect.bottom : window.innerHeight;
+      const visible = ownerRect.bottom > topBound + 4 && ownerRect.top < bottomBound - 4;
+      const topClipped = panelRect.top < topBound + 8;
+      setIsBlockInViewport(prev => (prev === visible ? prev : visible));
+      setIsBlockTopClipped(prev => (prev === topClipped ? prev : topClipped));
+      if (!visible) setShowTablePopover(false);
+    };
+
+    updateVisibility();
+
+    let rafId: number | null = null;
+    const scheduleVisibilityCheck = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateVisibility();
+      });
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (!entry.isIntersecting) {
+          setIsBlockInViewport(false);
+          setShowTablePopover(false);
+        } else {
+          updateVisibility();
+        }
+      },
+      { root: scrollRoot || null, threshold: 0 }
+    );
+
+    io.observe(targetOwner);
+
+    const scrollTargets: EventTarget[] = [window];
+    if (scrollRoot) scrollTargets.push(scrollRoot);
+    const container = editorRef.current;
+    const wysiwygRoot = container?.querySelector('.vditor-wysiwyg');
+    const irRoot = container?.querySelector('.vditor-ir');
+    if (wysiwygRoot && wysiwygRoot !== scrollRoot) scrollTargets.push(wysiwygRoot);
+    if (irRoot && irRoot !== scrollRoot) scrollTargets.push(irRoot);
+
+    scrollTargets.forEach(t => t.addEventListener('scroll', scheduleVisibilityCheck, { passive: true }));
+    window.addEventListener('resize', scheduleVisibilityCheck, { passive: true });
+
+    return () => {
+      io.disconnect();
+      scrollTargets.forEach(t => t.removeEventListener('scroll', scheduleVisibilityCheck));
+      window.removeEventListener('resize', scheduleVisibilityCheck);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [isReady, tableContext.inTable, tableContext.table, activeBlockOwner, getActiveEditorReset]);
+
   const insertText = (template: string) => {
     if (!vditorInstance.current) return;
     vditorInstance.current.insertValue(template);
     setShowSlashMenu(false);
   };
 
+  const hasFloatingOwner = Boolean((tableContext.inTable && tableContext.table) || activeBlockOwner);
+  const hideVditorPanel = hasFloatingOwner && (!isBlockInViewport || isBlockTopClipped);
+  const hideTablePill = hasFloatingOwner && !isBlockInViewport;
+
   return (
     <div className={`relative flex-1 h-full w-full flex flex-col bg-[var(--bg-canvas)] overflow-hidden min-h-0 ${
       isTypewriterMode ? 'typewriter-mode-active' : ''
-    } ${isFocusMode ? 'focus-mode-active' : ''}`}>
+    } ${isFocusMode ? 'focus-mode-active' : ''} ${hideVditorPanel ? 'mf-hide-floating-panel' : ''}`}>
       <div ref={editorRef} className="flex-1 w-full h-full min-h-0" />
 
       <EditorFindBar
@@ -1390,14 +1502,16 @@ export const Editor: React.FC<EditorProps> = ({
         onSyncAfterReplace={handleSyncAfterReplace}
       />
 
-      <TableQuickPill
-        tableContext={tableContext}
-        onAction={(action) => executeTableAction(action)}
-        onToggleToolbox={() => {
-          setTableAnchorPos(getTableAnchorPos());
-          setShowTablePopover(prev => !prev);
-        }}
-      />
+      {!hideTablePill && (
+        <TableQuickPill
+          tableContext={tableContext}
+          onAction={(action) => executeTableAction(action)}
+          onToggleToolbox={() => {
+            setTableAnchorPos(getTableAnchorPos());
+            setShowTablePopover(prev => !prev);
+          }}
+        />
+      )}
 
       <TableGridPicker
         isOpen={showGridPicker}

@@ -18,9 +18,11 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { AboutModal } from './components/AboutModal';
 import { FileActionModal } from './components/FileActionModal';
-import { useTabs } from './hooks/useTabs';
+import { ImagePreviewModal } from './components/ImagePreviewModal';
+import { applyLineEnding, useTabs } from './hooks/useTabs';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
+import { getDocumentBaseHref, renderMarkdownForExport } from './utils/exportRenderer';
 
 export const App: React.FC = () => {
   const [isInstaller, setIsInstaller] = useState(() => window.location.hash.includes('installer'));
@@ -46,6 +48,7 @@ export const App: React.FC = () => {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [previewImagePath, setPreviewImagePath] = useState<string | null>(null);
   const [lineEnding, setLineEnding] = useState<'CRLF' | 'LF'>('CRLF');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<'files' | 'outline' | 'search'>('files');
@@ -78,7 +81,12 @@ export const App: React.FC = () => {
     handleModalCancel,
     handleModalDiscard,
     handleModalSave,
-  } = useTabs({ onRefreshFolder: () => refreshFolderRef.current?.() });
+  } = useTabs({
+    onRefreshFolder: () => refreshFolderRef.current?.(),
+    lineEnding,
+    onLineEndingDetected: setLineEnding,
+    onPreviewImage: setPreviewImagePath,
+  });
 
   const {
     folderPath,
@@ -86,6 +94,7 @@ export const App: React.FC = () => {
     fileActionState,
     closeFileActionModal,
     handleRefreshFolder,
+    handleLoadFolderChildren,
     handleOpenFolder,
     handleOpenFileFromTree,
     handleCreateFileInFolder,
@@ -93,7 +102,7 @@ export const App: React.FC = () => {
     handleDeleteItem,
     handleRenameItem,
     handleFileActionConfirm,
-  } = useWorkspace({ openFileByPath, setTabs, setSidebarOpen });
+  } = useWorkspace({ openFileByPath, onPreviewImage: setPreviewImagePath, setTabs, setSidebarOpen });
 
   refreshFolderRef.current = handleRefreshFolder;
 
@@ -158,11 +167,42 @@ export const App: React.FC = () => {
     else if (folderPath) window.electronAPI?.showItemInFolder(folderPath);
   }, [activeTab?.path, folderPath]);
 
-  const baseDocTitle = activeTab?.name.replace(/\.md$/, '') || '未命名';
-  const handleExportPDF = () => activeTab && window.electronAPI?.exportPDF(baseDocTitle);
-  const handleExportHTML = () => activeTab && window.electronAPI?.exportHTML(baseDocTitle, activeTab.content);
-  const handleExportImage = () => activeTab && window.electronAPI?.exportImage(baseDocTitle);
-  const handleExportText = (ext: string) => activeTab && window.electronAPI?.exportText(baseDocTitle, activeTab.content, ext);
+  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown)$/i, '') || '未命名';
+  const handleExportPDF = async () => {
+    if (!activeTab) return;
+    const htmlContent = await renderMarkdownForExport(activeTab.content, 'light');
+    await window.electronAPI?.exportPDF(baseDocTitle, {
+      htmlContent,
+      theme: 'light',
+      baseHref: getDocumentBaseHref(activeTab.path),
+    });
+  };
+  const handleExportHTML = async () => {
+    if (!activeTab) return;
+    const htmlContent = await renderMarkdownForExport(activeTab.content, theme);
+    await window.electronAPI?.exportHTML(baseDocTitle, htmlContent, {
+      theme,
+      baseHref: getDocumentBaseHref(activeTab.path),
+    });
+  };
+  const handleExportImage = async () => {
+    if (!activeTab) return;
+    const htmlContent = await renderMarkdownForExport(activeTab.content, theme);
+    await window.electronAPI?.exportImage(baseDocTitle, {
+      htmlContent,
+      theme,
+      baseHref: getDocumentBaseHref(activeTab.path),
+    });
+  };
+  const handleExportText = (ext: string) =>
+    activeTab && window.electronAPI?.exportText(baseDocTitle, applyLineEnding(activeTab.content, lineEnding), ext);
+
+  const handleToggleLineEnding = useCallback(() => {
+    setLineEnding(prev => (prev === 'CRLF' ? 'LF' : 'CRLF'));
+    if (activeTab?.path) {
+      setTabs(prev => prev.map(t => (t.id === activeTab.id ? { ...t, isDirty: true } : t)));
+    }
+  }, [activeTab?.id, activeTab?.path, setTabs]);
 
   useGlobalShortcuts({
     activeTabId,
@@ -262,6 +302,7 @@ export const App: React.FC = () => {
             onDeleteItem={handleDeleteItem}
             onRenameItem={handleRenameItem}
             onRefreshFolder={handleRefreshFolder}
+            onLoadFolderChildren={handleLoadFolderChildren}
             markdownContent={activeTab?.content || ''}
             activeTab={sidebarTab}
             onTabChange={setSidebarTab}
@@ -304,7 +345,7 @@ export const App: React.FC = () => {
           stats={stats}
           isSaved={!activeTab?.isDirty}
           lineEnding={lineEnding}
-          onToggleLineEnding={() => setLineEnding(prev => (prev === 'CRLF' ? 'LF' : 'CRLF'))}
+          onToggleLineEnding={handleToggleLineEnding}
           isTypewriterMode={isTypewriterMode}
           isFocusMode={isFocusMode}
           isAlwaysOnTop={isAlwaysOnTop}
@@ -351,6 +392,11 @@ export const App: React.FC = () => {
         itemType={fileActionState.itemType}
         onConfirm={handleFileActionConfirm}
         onClose={closeFileActionModal}
+      />
+
+      <ImagePreviewModal
+        imagePath={previewImagePath}
+        onClose={() => setPreviewImagePath(null)}
       />
     </div>
   );

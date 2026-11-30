@@ -76,27 +76,50 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
     return { matches: results, truncated: hasMore };
   }, [debouncedQuery, markdownContent]);
 
-  const handleJumpToMatch = (text: string) => {
+  const handleJumpToMatch = (text: string, lineNum?: number) => {
     try {
-      const clean = text.slice(0, 25).trim().toLowerCase();
-      if (!clean) return;
+      const stripMd = (s: string) =>
+        s
+          .replace(/^#{1,6}\s+/, '')
+          .replace(/^>\s+/, '')
+          .replace(/^[-*+]\s+(\[[ xX]\]\s+)?/, '')
+          .replace(/^\d+\.\s+/, '')
+          .replace(/[*_`~]/g, '')
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+          .trim()
+          .toLowerCase();
+
+      const cleanedLine = stripMd(text).slice(0, 32).trim();
+      const queryLower = debouncedQuery.trim().toLowerCase();
+      const needles = [cleanedLine, queryLower].filter(Boolean);
+      if (needles.length === 0) return;
+
       const editorEl = getActiveEditorElement();
       if (!editorEl) return;
-      const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        if (walker.currentNode.textContent?.toLowerCase().includes(clean)) {
-          const parent = walker.currentNode.parentElement;
-          if (parent) {
-            const isFar = Math.abs(parent.getBoundingClientRect().top) > 1800;
-            parent.scrollIntoView({ behavior: isFar ? 'auto' : 'smooth', block: 'center' });
-            parent.style.transition = 'background-color 0.3s ease, border-radius 0.3s ease';
-            parent.style.backgroundColor = 'rgba(56, 189, 248, 0.25)';
-            parent.style.borderRadius = '4px';
-            setTimeout(() => { parent.style.backgroundColor = 'transparent'; }, 1400);
-            break;
+
+      const findAndHighlight = (needle: string): boolean => {
+        const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          if (walker.currentNode.textContent?.toLowerCase().includes(needle)) {
+            const parent = walker.currentNode.parentElement;
+            if (parent) {
+              const isFar = Math.abs(parent.getBoundingClientRect().top) > 1800;
+              parent.scrollIntoView({ behavior: isFar ? 'auto' : 'smooth', block: 'center' });
+              parent.style.transition = 'background-color 0.3s ease, border-radius 0.3s ease';
+              parent.style.backgroundColor = 'rgba(56, 189, 248, 0.25)';
+              parent.style.borderRadius = '4px';
+              setTimeout(() => { parent.style.backgroundColor = 'transparent'; }, 1400);
+              return true;
+            }
           }
         }
+        return false;
+      };
+
+      for (const needle of needles) {
+        if (findAndHighlight(needle)) break;
       }
+      void lineNum;
     } catch (err) {
       console.warn('Failed to jump to search match:', err);
     }

@@ -18,14 +18,54 @@ interface FileActionState {
 
 interface UseWorkspaceOptions {
   openFileByPath: (filePath: string) => Promise<void>;
+  onPreviewImage?: (imagePath: string) => void;
   setTabs: Dispatch<SetStateAction<TabItem[]>>;
   setSidebarOpen: Dispatch<SetStateAction<boolean>>;
+}
+
+const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
+const FILE_EXT_RE = /\.(md|markdown|txt|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
+
+function normalizePath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
+function isSameOrChildPath(candidate: string, target: string): boolean {
+  const c = normalizePath(candidate);
+  const t = normalizePath(target);
+  return c === t || c.startsWith(t + '/');
+}
+
+function remapPathPrefix(candidate: string, oldPrefix: string, newPrefix: string): string {
+  const sep = oldPrefix.includes('\\') ? '\\' : '/';
+  const normOld = normalizePath(oldPrefix);
+  const normCand = normalizePath(candidate);
+  if (normCand === normOld) return newPrefix;
+  if (normCand.startsWith(normOld + '/')) {
+    const rel = candidate.slice(oldPrefix.length).replace(/^[/\\]+/, '');
+    return newPrefix.replace(/[/\\]+$/, '') + sep + rel;
+  }
+  return candidate;
+}
+
+function attachChildrenToNode(items: FileItem[], dirPath: string, children: FileItem[]): FileItem[] {
+  const targetNorm = normalizePath(dirPath);
+  return items.map(item => {
+    if (!item.isDirectory) return item;
+    if (normalizePath(item.path) === targetNorm) {
+      return { ...item, children };
+    }
+    if (item.children) {
+      return { ...item, children: attachChildrenToNode(item.children, dirPath, children) };
+    }
+    return item;
+  });
 }
 
 /**
  * Manages workspace folder state, file tree updates, and CRUD file-action modal state.
  */
-export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWorkspaceOptions) {
+export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSidebarOpen }: UseWorkspaceOptions) {
   const [folderPath, setFolderPath] = useState<string | null>(null);
   const [fileTree, setFileTree] = useState<FileItem[]>([]);
   const [fileActionState, setFileActionState] = useState<FileActionState>({
@@ -40,6 +80,13 @@ export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWor
     if (items) setFileTree(items);
   }, [folderPath]);
 
+  const handleLoadFolderChildren = useCallback(async (dirPath: string) => {
+    const children = await window.electronAPI?.readDir(dirPath);
+    if (children) {
+      setFileTree(prev => attachChildrenToNode(prev, dirPath, children));
+    }
+  }, []);
+
   const handleOpenFolder = useCallback(async () => {
     const res = await window.electronAPI?.openFolder();
     if (res) {
@@ -51,9 +98,13 @@ export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWor
 
   const handleOpenFileFromTree = useCallback(
     async (filePath: string, _fileName?: string) => {
+      if (IMAGE_EXT_RE.test(filePath)) {
+        onPreviewImage?.(filePath);
+        return;
+      }
       await openFileByPath(filePath);
     },
-    [openFileByPath]
+    [openFileByPath, onPreviewImage]
   );
 
   const handleCreateFileInFolder = useCallback((dirPath: string) => {
@@ -83,7 +134,7 @@ export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWor
       mode: 'delete',
       targetPath: itemPath,
       defaultName: name,
-      itemType: itemPath.endsWith('.md') ? 'file' : 'folder',
+      itemType: FILE_EXT_RE.test(name) ? 'file' : 'folder',
     });
   }, []);
 
@@ -93,7 +144,7 @@ export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWor
       mode: 'rename',
       targetPath: oldPath,
       defaultName: oldName,
-      itemType: oldName.endsWith('.md') ? 'file' : 'folder',
+      itemType: FILE_EXT_RE.test(oldName) ? 'file' : 'folder',
     });
   }, []);
 
@@ -116,13 +167,32 @@ export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWor
         const newPath = await window.electronAPI?.renameItem(targetPath, sanitized);
         if (newPath) {
           setTabs(prev =>
-            prev.map(t => (t.path === targetPath ? { ...t, path: newPath, name: sanitized } : t))
+            prev.map(t => {
+              if (!t.path || !isSameOrChildPath(t.path, targetPath)) return t;
+              const isExact = normalizePath(t.path) === normalizePath(targetPath);
+              return {
+                ...t,
+                path: remapPathPrefix(t.path, targetPath, newPath),
+                name: isExact ? sanitized : t.name,
+              };
+            })
           );
           await handleRefreshFolder();
         }
       } else if (mode === 'delete') {
         await window.electronAPI?.deleteItem(targetPath);
-        setTabs(prev => prev.filter(t => t.path !== targetPath));
+        setTabs(prev => {
+          const remaining = prev.filter(t => !t.path || !isSameOrChildPath(t.path, targetPath));
+          if (remaining.length > 0) return remaining;
+          return [
+            {
+              id: `tab-${Date.now()}`,
+              name: '未命名.md',
+              content: '# 新建文档\n\n在此输入正文内容...\n',
+              isDirty: false,
+            },
+          ];
+        });
         await handleRefreshFolder();
       }
     } catch (err) {
@@ -140,6 +210,7 @@ export function useWorkspace({ openFileByPath, setTabs, setSidebarOpen }: UseWor
     fileActionState,
     closeFileActionModal,
     handleRefreshFolder,
+    handleLoadFolderChildren,
     handleOpenFolder,
     handleOpenFileFromTree,
     handleCreateFileInFolder,

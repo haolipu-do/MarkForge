@@ -22,8 +22,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("MarkForge Team")]
 [assembly: AssemblyProduct("MarkForge")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 MarkForge Team")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
 
 namespace MarkForgeInstaller
 {
@@ -610,7 +610,7 @@ namespace MarkForgeInstaller
                     if (reg != null)
                     {
                         reg.SetValue("DisplayName", "MarkForge (墨拓笔记)");
-                        reg.SetValue("DisplayVersion", "1.0.3");
+                        reg.SetValue("DisplayVersion", "1.0.4");
                         reg.SetValue("Publisher", "MarkForge Team");
                         reg.SetValue("InstallLocation", targetDir);
                         reg.SetValue("DisplayIcon", iconPath);
@@ -746,7 +746,7 @@ namespace MarkForgeInstaller
             using (var fVer = new Font("Consolas", 8.5f, FontStyle.Regular))
             using (var bVer = new SolidBrush(Color.FromArgb(92, 92, 102)))
             {
-                g.DrawString("MarkForge · v1.0.3", fVer, bVer, S(22), S(16));
+                g.DrawString("MarkForge · v1.0.4", fVer, bVer, S(22), S(16));
             }
 
             Rectangle minRect = new Rectangle(w - S(72), S(10), S(28), S(28));
