@@ -3,14 +3,36 @@
  * @description Electron 主进程入口，负责窗口生命周期管理、单实例与冷启动文件打开、Windows 文件关联注册及 IPC 模块挂载
  * @module Electron 主进程核心
  */
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { execSync } from 'child_process';
+import { pathToFileURL } from 'url';
 import { registerWindowIpc } from './ipc/windowIpc';
 import { registerFileIpc } from './ipc/fileIpc';
 import { registerExportIpc } from './ipc/exportIpc';
 import { registerInstallerIpc } from './ipc/installerIpc';
+
+const IMAGE_ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
+let activeDocDir: string | null = null;
+let activeWorkspaceDir: string | null = null;
+
+export function setActiveAssetContext(docPath?: string | null, workspacePath?: string | null) {
+  activeDocDir = docPath ? path.dirname(docPath) : null;
+  activeWorkspaceDir = workspacePath || null;
+}
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'mf-asset',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
 
 let mainWindow: BrowserWindow | null = null;
 let isForceClosing = false;
@@ -255,11 +277,76 @@ ipcMain.handle('app:getInitialFile', () => {
 });
 
 registerWindowIpc(() => mainWindow, (val) => { isForceClosing = val; });
-registerFileIpc(() => mainWindow);
+registerFileIpc(() => mainWindow, setActiveAssetContext);
 registerExportIpc(() => mainWindow);
 registerInstallerIpc(isInstallerMode, () => mainWindow, (val) => { isForceClosing = val; }, createWindow);
 
+function resolveDiskImageCandidate(requestUrl: string): string | null {
+  try {
+    if (!activeDocDir && !activeWorkspaceDir) return null;
+    const parsed = new URL(requestUrl);
+    let relPath = '';
+
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      relPath = decodeURIComponent(parsed.pathname).replace(/^\/+/, '');
+    } else if (parsed.protocol === 'file:') {
+      let fsPath = decodeURIComponent(parsed.pathname);
+      if (/^\/[a-zA-Z]:/.test(fsPath)) fsPath = fsPath.slice(1);
+      const distRoot = path.resolve(__dirname, '../dist');
+      const normalizedDist = distRoot.replace(/\\/g, '/').toLowerCase();
+      const normalizedFs = fsPath.replace(/\\/g, '/');
+      if (normalizedFs.toLowerCase().startsWith(normalizedDist + '/')) {
+        relPath = normalizedFs.slice(normalizedDist.length + 1);
+      } else if (IMAGE_ASSET_EXT_RE.test(fsPath) && fs.existsSync(fsPath)) {
+        return fsPath;
+      }
+    }
+
+    if (!relPath || relPath.startsWith('vditor/') || relPath.startsWith('@') || relPath.startsWith('src/')) {
+      return null;
+    }
+    if (!IMAGE_ASSET_EXT_RE.test(relPath)) return null;
+
+    for (const baseDir of [activeDocDir, activeWorkspaceDir]) {
+      if (!baseDir) continue;
+      const candidate = path.resolve(baseDir, relPath);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    }
+  } catch {}
+  return null;
+}
+
 app.whenReady().then(() => {
+  protocol.handle('mf-asset', (request) => {
+    try {
+      const url = new URL(request.url);
+      const rawPath = url.searchParams.get('path');
+      if (rawPath) {
+        const resolved = path.resolve(rawPath);
+        if (IMAGE_ASSET_EXT_RE.test(resolved) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+          return net.fetch(pathToFileURL(resolved).href);
+        }
+      }
+    } catch {}
+    return new Response('Not Found', { status: 404 });
+  });
+
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ['http://localhost:*/*', 'file://*/*'] },
+    (details, callback) => {
+      if (details.resourceType === 'image') {
+        const diskPath = resolveDiskImageCandidate(details.url);
+        if (diskPath) {
+          callback({ redirectURL: `mf-asset://local/?path=${encodeURIComponent(diskPath)}` });
+          return;
+        }
+      }
+      callback({});
+    }
+  );
+
   registerWindowsOpenWith();
   if (isInstallerMode) {
     createInstallerWindow();

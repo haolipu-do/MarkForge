@@ -262,6 +262,22 @@ html:not(.dark) .vditor-reset a:hover {
   text-decoration: underline !important;
 }
 
+/* Sensible default image density & clean rounded rendering */
+.vditor-reset img {
+  max-width: 100%;
+  max-height: 420px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.vditor-reset img[data-mf-size] {
+  max-height: none;
+  height: auto;
+}
+
 /* Keyboard Keys (<kbd>) */
 html.dark .vditor-reset kbd {
   background-color: #27272a !important;

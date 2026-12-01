@@ -13,19 +13,29 @@ import { SlideViewer } from './components/SlideViewer';
 import { StatusBar } from './components/StatusBar';
 import { Installer } from './components/Installer';
 import { SaveConfirmModal } from './components/SaveConfirmModal';
-import { QuickOpenModal } from './components/QuickOpenModal';
+import { QuickOpenModal, type PaletteCommand } from './components/QuickOpenModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { AboutModal } from './components/AboutModal';
 import { FileActionModal } from './components/FileActionModal';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
-import { applyLineEnding, useTabs } from './hooks/useTabs';
+import { applyLineEnding, detectLineEnding, useTabs } from './hooks/useTabs';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { getDocumentBaseHref, renderMarkdownForExport } from './utils/exportRenderer';
+import { scrollAndHighlightInEditor } from './components/sidebar/SearchPanel';
+import {
+  addRecentFile,
+  loadSessionSnapshot,
+  saveSessionSnapshot,
+  type RecentFileEntry,
+} from './utils/sessionStorage';
+import type { TabItem } from './components/Tabs';
 
 export const App: React.FC = () => {
   const [isInstaller, setIsInstaller] = useState(() => window.location.hash.includes('installer'));
+  const initialSessionRef = useRef(isInstaller ? null : loadSessionSnapshot());
+  const sessionRestoredRef = useRef(isInstaller);
 
   useEffect(() => {
     window.electronAPI?.installer?.isInstallerMode?.().then((mode) => {
@@ -50,13 +60,18 @@ export const App: React.FC = () => {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [previewImagePath, setPreviewImagePath] = useState<string | null>(null);
   const [lineEnding, setLineEnding] = useState<'CRLF' | 'LF'>('CRLF');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => initialSessionRef.current?.sidebarOpen ?? true);
   const [sidebarTab, setSidebarTab] = useState<'files' | 'outline' | 'search'>('files');
   const [searchFocusTrigger, setSearchFocusTrigger] = useState(0);
-  const [editorMode, setEditorMode] = useState<EditorMode>('wysiwyg');
+  const [editorMode, setEditorMode] = useState<EditorMode>(() => initialSessionRef.current?.editorMode ?? 'wysiwyg');
+  const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => initialSessionRef.current?.recentFiles ?? []);
   const [isDevToolsOpen, setIsDevToolsOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, chars: 0, readTime: 1 });
   const [, setHeadings] = useState<{ level: number; text: string; id: string }[]>([]);
+
+  const handleRecordRecentFile = useCallback((filePath: string) => {
+    setRecentFiles(prev => addRecentFile(prev, filePath));
+  }, []);
 
   // Decoupled Tabs & Workspace hooks (linked cleanly via ref to avoid circular deps)
   const refreshFolderRef = useRef<() => void>();
@@ -64,6 +79,7 @@ export const App: React.FC = () => {
     tabs,
     setTabs,
     activeTabId,
+    setActiveTabId,
     activeTab,
     activeTabScrollTop,
     pendingClose,
@@ -86,11 +102,14 @@ export const App: React.FC = () => {
     lineEnding,
     onLineEndingDetected: setLineEnding,
     onPreviewImage: setPreviewImagePath,
+    onFileOpened: handleRecordRecentFile,
   });
 
   const {
     folderPath,
+    setFolderPath,
     fileTree,
+    setFileTree,
     fileActionState,
     closeFileActionModal,
     handleRefreshFolder,
@@ -105,6 +124,118 @@ export const App: React.FC = () => {
   } = useWorkspace({ openFileByPath, onPreviewImage: setPreviewImagePath, setTabs, setSidebarOpen });
 
   refreshFolderRef.current = handleRefreshFolder;
+
+  // Restore last workspace, tabs, and unsaved drafts once on startup
+  useEffect(() => {
+    if (isInstaller || sessionRestoredRef.current) return;
+    const saved = initialSessionRef.current;
+    if (!saved) {
+      sessionRestoredRef.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        if (saved.folderPath && window.electronAPI?.readDir) {
+          try {
+            const tree = await window.electronAPI.readDir(saved.folderPath);
+            if (!cancelled && tree) {
+              setFolderPath(saved.folderPath);
+              setFileTree(tree);
+            }
+          } catch {}
+        }
+
+        if (saved.tabs.length > 0) {
+          const restored: TabItem[] = [];
+          for (const t of saved.tabs) {
+            if (t.path && !t.isDirty) {
+              try {
+                const diskContent = await window.electronAPI?.readFile(t.path);
+                if (typeof diskContent === 'string') {
+                  restored.push({ id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false });
+                }
+              } catch {
+                // File no longer exists on disk
+              }
+            } else if (typeof t.content === 'string') {
+              restored.push({
+                id: t.id,
+                name: t.name,
+                path: t.path,
+                content: t.content,
+                isDirty: Boolean(t.isDirty),
+              });
+            }
+          }
+
+          if (!cancelled && restored.length > 0) {
+            setTabs(prev => {
+              const onlyPristineWelcome =
+                prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].isDirty && !prev[0].path;
+              if (!onlyPristineWelcome) {
+                const existingPaths = new Set(prev.map(x => x.path?.toLowerCase()).filter(Boolean));
+                const merged = restored.filter(x => !x.path || !existingPaths.has(x.path.toLowerCase()));
+                return [...merged, ...prev];
+              }
+              const targetId = restored.some(x => x.id === saved.activeTabId) ? saved.activeTabId : restored[0].id;
+              setActiveTabId(targetId);
+              const active = restored.find(x => x.id === targetId) || restored[0];
+              if (active) setLineEnding(detectLineEnding(active.content));
+              return restored;
+            });
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          sessionRestoredRef.current = true;
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isInstaller, setActiveTabId, setFileTree, setFolderPath, setTabs]);
+
+  // Persist workspace session & drafts cleanly (debounced)
+  useEffect(() => {
+    if (isInstaller || !sessionRestoredRef.current) return;
+    const timer = setTimeout(() => {
+      saveSessionSnapshot({
+        version: 1,
+        folderPath,
+        activeTabId,
+        sidebarOpen,
+        editorMode,
+        tabs,
+        recentFiles,
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [isInstaller, folderPath, activeTabId, sidebarOpen, editorMode, tabs, recentFiles]);
+
+  const handleOpenWorkspaceMatch = useCallback(
+    async (filePath: string, lineText: string, query: string) => {
+      await openFileByPath(filePath);
+      setTimeout(() => {
+        const el =
+          Array.from(document.querySelectorAll<HTMLElement>('.vditor-reset')).find(node => node.clientHeight > 0) ||
+          document.querySelector<HTMLElement>('.vditor-sv');
+        scrollAndHighlightInEditor(el, lineText, query);
+      }, 180);
+    },
+    [openFileByPath]
+  );
+
+  // Sync active document / workspace directory context to Electron main process for relative local image rendering
+  useEffect(() => {
+    window.electronAPI?.setWorkspaceContext?.({
+      docPath: activeTab?.path || null,
+      workspacePath: folderPath,
+    });
+  }, [activeTab?.path, folderPath]);
 
   // Sync DevTools state from Electron main process
   useEffect(() => {
@@ -203,6 +334,64 @@ export const App: React.FC = () => {
       setTabs(prev => prev.map(t => (t.id === activeTab.id ? { ...t, isDirty: true } : t)));
     }
   }, [activeTab?.id, activeTab?.path, setTabs]);
+
+  const paletteCommands: PaletteCommand[] = React.useMemo(
+    () => [
+      { id: 'cmd-new', category: '文件', label: '新建文档', shortcut: 'Ctrl+N', onExecute: handleNewTab },
+      { id: 'cmd-open', category: '文件', label: '打开文件...', shortcut: 'Ctrl+O', onExecute: handleOpenFile },
+      { id: 'cmd-folder', category: '文件', label: '打开知识库文件夹...', shortcut: 'Ctrl+Shift+O', onExecute: handleOpenFolder },
+      { id: 'cmd-save', category: '文件', label: '保存当前文档', shortcut: 'Ctrl+S', onExecute: handleSaveFile },
+      { id: 'cmd-save-as', category: '文件', label: '另存为...', shortcut: 'Ctrl+Shift+S', onExecute: handleSaveFileAs },
+      { id: 'cmd-reveal', category: '文件', label: '在资源管理器中显示', onExecute: handleRevealInExplorer },
+      { id: 'cmd-exp-pdf', category: '导出', label: '导出为纯净 PDF 文档', onExecute: handleExportPDF },
+      { id: 'cmd-exp-html', category: '导出', label: '导出为离线主题化 HTML 网页', onExecute: handleExportHTML },
+      { id: 'cmd-exp-img', category: '导出', label: '导出为全文档长图 (PNG)', onExecute: handleExportImage },
+      { id: 'cmd-exp-md', category: '导出', label: '导出为 Markdown (.md)', onExecute: () => handleExportText('md') },
+      { id: 'cmd-exp-txt', category: '导出', label: '导出为纯文本 (.txt)', onExecute: () => handleExportText('txt') },
+      { id: 'cmd-mode-wysiwyg', category: '视图', label: '切换为所见即所得模式 (WYSIWYG)', onExecute: () => handleSetEditorMode('wysiwyg') },
+      { id: 'cmd-mode-ir', category: '视图', label: '切换为即时渲染模式 (IR)', onExecute: () => handleSetEditorMode('ir') },
+      { id: 'cmd-mode-source', category: '视图', label: '切换源代码模式', shortcut: 'Ctrl+/', onExecute: handleToggleSourceMode },
+      { id: 'cmd-mode-split', category: '视图', label: '切换为分屏预览模式', onExecute: () => handleSetEditorMode('split') },
+      { id: 'cmd-theme', category: '视图', label: '切换深/浅昼夜主题', shortcut: 'Ctrl+Shift+L', onExecute: handleToggleTheme },
+      { id: 'cmd-zen', category: '视图', label: '切换沉浸式禅模式', shortcut: 'F11', onExecute: () => setIsZenMode(prev => !prev) },
+      { id: 'cmd-slide', category: '视图', label: '开启/退出幻灯片演示模式', shortcut: 'Ctrl+Shift+P', onExecute: () => setIsSlideMode(prev => !prev) },
+      { id: 'cmd-typewriter', category: '视图', label: '切换打字机模式（光标居中）', onExecute: () => setIsTypewriterMode(prev => !prev) },
+      { id: 'cmd-focus', category: '视图', label: '切换专注模式（聚焦当前段落）', onExecute: () => setIsFocusMode(prev => !prev) },
+      { id: 'cmd-top', category: '视图', label: '切换窗口置顶显示', shortcut: 'Ctrl+Shift+T', onExecute: handleToggleAlwaysOnTop },
+      { id: 'cmd-outline', category: '导航', label: '打开侧边栏文档大纲', shortcut: 'Ctrl+Alt+O', onExecute: handleOpenOutline },
+      {
+        id: 'cmd-search',
+        category: '导航',
+        label: '打开侧栏工作区全文检索',
+        shortcut: 'Ctrl+Shift+F',
+        onExecute: () => {
+          setSidebarOpen(true);
+          setSidebarTab('search');
+          setSearchFocusTrigger(Date.now());
+        },
+      },
+      { id: 'cmd-shortcuts', category: '帮助', label: '查看快捷键速查手册', shortcut: 'F1', onExecute: () => setIsShortcutsOpen(true) },
+      { id: 'cmd-release', category: '帮助', label: '查看版本更新日志', onExecute: () => setIsReleaseNotesOpen(true) },
+      { id: 'cmd-devtools', category: '帮助', label: '切换开发者模式 (DevTools)', shortcut: 'F12', onExecute: handleToggleDevTools },
+    ],
+    [
+      handleNewTab,
+      handleOpenFile,
+      handleOpenFolder,
+      handleSaveFile,
+      handleSaveFileAs,
+      handleRevealInExplorer,
+      handleSetEditorMode,
+      handleToggleSourceMode,
+      handleToggleTheme,
+      handleToggleAlwaysOnTop,
+      handleOpenOutline,
+      handleToggleDevTools,
+      activeTab,
+      theme,
+      lineEnding,
+    ]
+  );
 
   useGlobalShortcuts({
     activeTabId,
@@ -303,6 +492,7 @@ export const App: React.FC = () => {
             onRenameItem={handleRenameItem}
             onRefreshFolder={handleRefreshFolder}
             onLoadFolderChildren={handleLoadFolderChildren}
+            onOpenWorkspaceMatch={handleOpenWorkspaceMatch}
             markdownContent={activeTab?.content || ''}
             activeTab={sidebarTab}
             onTabChange={setSidebarTab}
@@ -335,6 +525,9 @@ export const App: React.FC = () => {
               isFocusMode={isFocusMode}
               editorMode={editorMode}
               onEditorModeChange={setEditorMode}
+              documentPath={activeTab?.path}
+              workspacePath={folderPath}
+              onPreviewImage={setPreviewImagePath}
             />
           </div>
         </main>
@@ -370,6 +563,8 @@ export const App: React.FC = () => {
         fileTree={fileTree}
         onSelectFile={handleOpenFileFromTree}
         activeFilePath={activeTab?.path}
+        recentFiles={recentFiles}
+        commands={paletteCommands}
       />
 
       <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />

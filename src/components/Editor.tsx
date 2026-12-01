@@ -12,12 +12,14 @@ import { EditorFindBar } from './EditorFindBar';
 import { SlashInsertMenu } from './editor/SlashInsertMenu';
 import { LinkHoverTooltip, HoverLinkTooltipState } from './editor/LinkHoverTooltip';
 import { TableQuickPill } from './editor/TableQuickPill';
+import { ImageResizeOverlay } from './editor/ImageResizeOverlay';
 import { useCodeBlockSync } from '../hooks/editor/useCodeBlockSync';
 import { useFocusAndTypewriter } from '../hooks/editor/useFocusAndTypewriter';
 import { useEditorFindReplace } from '../hooks/editor/useEditorFindReplace';
 import { extractLinkInfo, scrollToHeadingByAnchor, openExternalLink } from '../utils/linkUtils';
 import { dispatchTableAction, dispatchContextMenuCommand, dispatchFormatAction } from '../utils/editorCommandDispatcher';
 import { analyzeMarkdownContent } from '../utils/markdownStats';
+import { applyImageSizesInContainer, formatAltWithSize } from '../utils/imageResize';
 import {
   TableContext,
   getTableContext,
@@ -38,6 +40,9 @@ interface EditorProps {
   isFocusMode?: boolean;
   editorMode?: EditorMode;
   onEditorModeChange?: (mode: EditorMode) => void;
+  documentPath?: string;
+  workspacePath?: string | null;
+  onPreviewImage?: (imagePath: string) => void;
 }
 
 const TOOLBAR_TOOLTIPS: Record<string, string> = {
@@ -73,17 +78,47 @@ export const Editor: React.FC<EditorProps> = ({
   isFocusMode,
   editorMode = 'wysiwyg',
   onEditorModeChange,
+  documentPath,
+  workspacePath,
+  onPreviewImage,
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const vditorInstance = useRef<Vditor | null>(null);
   const slashMenuRef = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
   const [showSlashMenu, setShowSlashMenu] = useState(false);
+  const [selectedImageEl, setSelectedImageEl] = useState<HTMLImageElement | null>(null);
   const isInternalChange = useRef(false);
   const lastEmittedValueRef = useRef<string | null>(null);
   const lastMountedValueRef = useRef<string>(value || '');
   const currentModeRef = useRef<EditorMode>(editorMode);
   const lastRichModeRef = useRef<'ir' | 'wysiwyg'>(editorMode === 'ir' ? 'ir' : 'wysiwyg');
+  const docPathRef = useRef(documentPath);
+  const workspacePathRef = useRef(workspacePath);
+  const onChangeRef = useRef(onChange);
+  const onPreviewImageRef = useRef(onPreviewImage);
+  docPathRef.current = documentPath;
+  workspacePathRef.current = workspacePath;
+  onChangeRef.current = onChange;
+  onPreviewImageRef.current = onPreviewImage;
+
+  const resolveImageSrcForDesktop = useCallback((src: string): string => {
+    if (!src) return src;
+    if (src.startsWith('mf-asset://')) {
+      try {
+        return new URL(src).searchParams.get('path') || src;
+      } catch {
+        return src;
+      }
+    }
+    if (/^(https?:|data:|file:)/i.test(src)) return src;
+    const baseDir = docPathRef.current
+      ? docPathRef.current.replace(/[/\\][^/\\]+$/, '')
+      : workspacePathRef.current || '';
+    if (!baseDir) return src;
+    const cleanRel = src.replace(/^\.[\\/]/, '').replace(/\//g, '\\');
+    return `${baseDir.replace(/[/\\]+$/, '')}\\${cleanRel}`;
+  }, []);
 
   const getActiveEditorReset = useCallback((): HTMLElement | null => {
     const container = editorRef.current;
@@ -175,6 +210,26 @@ export const Editor: React.FC<EditorProps> = ({
     });
   }, [onChange, analyzeContent, getTableAnchorPos]);
 
+  const handlePickAndInsertImage = useCallback(async () => {
+    const vd = vditorInstance.current;
+    if (!vd) return;
+    if (!window.electronAPI?.pickImage) {
+      vd.insertValue('![图片描述](./assets/image.png)');
+      return;
+    }
+    const res = await window.electronAPI.pickImage({
+      docPath: docPathRef.current,
+      workspacePath: workspacePathRef.current,
+    });
+    if (res) {
+      const alt = res.fileName.replace(/\.[^.]+$/, '');
+      vd.insertValue(`![${alt}](${res.markdownPath})`);
+      const val = vd.getValue();
+      onChangeRef.current(val);
+      analyzeContent(val);
+    }
+  }, [analyzeContent]);
+
   const handleExecuteContextMenuCommand = useCallback((command: string, payload?: any) => {
     const vd = vditorInstance.current;
     if (!vd) return;
@@ -190,8 +245,16 @@ export const Editor: React.FC<EditorProps> = ({
       getActiveEditorReset,
       onChange,
       executeTableAction,
+      onPickAndInsertImage: handlePickAndInsertImage,
+      onPreviewImageSrc: (src) => onPreviewImageRef.current?.(resolveImageSrcForDesktop(src)),
+      onRevealImageSrc: (src) => {
+        const resolved = resolveImageSrcForDesktop(src);
+        if (!/^(https?:|data:)/i.test(resolved)) {
+          window.electronAPI?.showItemInFolder(resolved);
+        }
+      },
     });
-  }, [contextMenu, executeTableAction, getTableAnchorPos, openFindBar, getActiveEditorReset, onChange]);
+  }, [contextMenu, executeTableAction, getTableAnchorPos, openFindBar, getActiveEditorReset, onChange, handlePickAndInsertImage, resolveImageSrcForDesktop]);
 
   // Initialize Vditor in user's preferred mode (default 'ir')
   useEffect(() => {
@@ -283,6 +346,51 @@ export const Editor: React.FC<EditorProps> = ({
       link: {
         isOpen: false, // Prevent Vditor default window.open and blank Electron child windows
       },
+      upload: {
+        accept: 'image/*',
+        multiple: true,
+        handler: (files: File[]) => {
+          if (!files || files.length === 0) return null;
+          const saveApi = window.electronAPI?.saveAsset;
+          if (!saveApi) {
+            return '当前环境不支持本地图片落盘保存';
+          }
+          Promise.all(
+            files.map(
+              (file) =>
+                new Promise<string>((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = async () => {
+                    try {
+                      const saved = await saveApi({
+                        docPath: docPathRef.current,
+                        workspacePath: workspacePathRef.current,
+                        fileName: file.name || 'pasted-image.png',
+                        base64Data: String(reader.result || ''),
+                      });
+                      const alt = (file.name || 'image').replace(/\.[^.]+$/, '');
+                      resolve(`![${alt}](${saved.markdownPath})`);
+                    } catch (err) {
+                      reject(err);
+                    }
+                  };
+                  reader.onerror = () => reject(reader.error);
+                  reader.readAsDataURL(file);
+                })
+            )
+          )
+            .then((snippets) => {
+              if (snippets.length > 0 && vditorInstance.current) {
+                vditorInstance.current.insertValue(snippets.join('\n'));
+                const val = vditorInstance.current.getValue();
+                onChangeRef.current(val);
+                analyzeContent(val);
+              }
+            })
+            .catch((err) => console.error('Failed to save pasted/dropped image:', err));
+          return null;
+        },
+      },
       after: () => {
         vditorInstance.current = vditor;
         (window as any).__vditor = vditor;
@@ -290,7 +398,10 @@ export const Editor: React.FC<EditorProps> = ({
         setIsReady(true);
 
         // Defer initial word/outline analysis by 1 frame so massive documents paint immediately
-        requestAnimationFrame(() => analyzeContent(value || ''));
+        requestAnimationFrame(() => {
+          analyzeContent(value || '');
+          applyImageSizesInContainer(editorRef.current);
+        });
 
         if (editorMode === 'source') {
           vditor.setPreviewMode('editor');
@@ -1344,9 +1455,46 @@ export const Editor: React.FC<EditorProps> = ({
     window.addEventListener('contextmenu', handleContextMenu);
     window.addEventListener('scroll', handleScroll, true);
 
+    const handleImageClick = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('.vditor-toolbar') || target?.closest?.('.vditor-panel')) return;
+      const img = target?.closest?.('img') as HTMLImageElement | null;
+      if (img && editorContainer.contains(img)) {
+        setSelectedImageEl(img);
+      }
+    };
+
+    const handleImageDblClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const img = target?.closest?.('img') as HTMLImageElement | null;
+      if (!img) return;
+      const src = img.getAttribute('src');
+      if (src) {
+        e.preventDefault();
+        e.stopPropagation();
+        onPreviewImageRef.current?.(resolveImageSrcForDesktop(src));
+      }
+    };
+
+    // Keep image size attributes synchronized whenever Vditor re-renders DOM nodes
+    let imgSyncRaf: number | null = null;
+    const scheduleImgSizeSync = () => {
+      if (imgSyncRaf !== null) return;
+      imgSyncRaf = requestAnimationFrame(() => {
+        imgSyncRaf = null;
+        applyImageSizesInContainer(editorContainer);
+      });
+    };
+    const imgObserver = new MutationObserver(scheduleImgSizeSync);
+    imgObserver.observe(editorContainer, { childList: true, subtree: true });
+    scheduleImgSizeSync();
+
     editorContainer.addEventListener('focusin', handleFocusOrInput, true);
     editorContainer.addEventListener('input', handleFocusOrInput, true);
     editorContainer.addEventListener('click', handleEditorLinkClick, true);
+    editorContainer.addEventListener('click', handleImageClick, true);
+    editorContainer.addEventListener('dblclick', handleImageDblClick, true);
     editorContainer.addEventListener('mousemove', handleMouseMove, { passive: true });
     editorContainer.addEventListener('mouseleave', handleMouseLeave);
     window.addEventListener('mousedown', handleMouseDownCapture, true);
@@ -1356,6 +1504,8 @@ export const Editor: React.FC<EditorProps> = ({
 
     return () => {
       if (selRafId !== null) cancelAnimationFrame(selRafId);
+      if (imgSyncRaf !== null) cancelAnimationFrame(imgSyncRaf);
+      imgObserver.disconnect();
       observer?.disconnect();
       window.removeEventListener('markforge-set-editor-mode', handleSetEditorModeEvent);
       window.removeEventListener('contextmenu', handleContextMenu);
@@ -1367,6 +1517,8 @@ export const Editor: React.FC<EditorProps> = ({
       editorContainer.removeEventListener('focusin', handleFocusOrInput, true);
       editorContainer.removeEventListener('input', handleFocusOrInput, true);
       editorContainer.removeEventListener('click', handleEditorLinkClick, true);
+      editorContainer.removeEventListener('click', handleImageClick, true);
+      editorContainer.removeEventListener('dblclick', handleImageDblClick, true);
       editorContainer.removeEventListener('mousemove', handleMouseMove);
       editorContainer.removeEventListener('mouseleave', handleMouseLeave);
       window.removeEventListener('mousedown', handleMouseDownCapture, true);
@@ -1474,6 +1626,55 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [isReady, tableContext.inTable, tableContext.table, activeBlockOwner, getActiveEditorReset]);
 
+  const handleCommitImageSize = useCallback((img: HTMLImageElement, nextSize: string | null) => {
+    const vd = vditorInstance.current;
+    if (!vd) return;
+    const prevAlt = img.getAttribute('alt') || '';
+    const nextAlt = formatAltWithSize(prevAlt, nextSize);
+
+    img.setAttribute('alt', nextAlt);
+    const irNode = img.closest('.vditor-ir__node[data-type="img"]');
+    if (irNode) {
+      const brackets = irNode.querySelectorAll('.vditor-ir__marker--bracket');
+      if (brackets.length >= 2) {
+        brackets[1].textContent = nextAlt;
+      }
+    }
+
+    if (nextSize) {
+      img.style.width = nextSize;
+      img.style.height = 'auto';
+      img.style.maxHeight = 'none';
+      img.dataset.mfSize = nextSize;
+    } else {
+      img.style.width = '';
+      img.style.height = '';
+      img.style.maxHeight = '';
+      delete img.dataset.mfSize;
+    }
+
+    const internalVd = (vd as any)?.vditor;
+    if (img.closest('.vditor-preview')) {
+      const src = img.getAttribute('src') || '';
+      if (src) {
+        const escapedSrc = src.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const mdRegex = new RegExp(`!\\[(.*?)\\]\\(${escapedSrc}\\)`, 'g');
+        const updated = vd.getValue().replace(mdRegex, (_m, a) => `![${formatAltWithSize(a, nextSize)}](${src})`);
+        vd.setValue(updated);
+        onChangeRef.current(updated);
+        analyzeContent(updated);
+        return;
+      }
+    }
+
+    const val = vd.getValue();
+    onChangeRef.current(val);
+    analyzeContent(val);
+    if (internalVd?.undo) {
+      internalVd.undo.addToUndoStack(internalVd);
+    }
+  }, [analyzeContent]);
+
   const insertText = (template: string) => {
     if (!vditorInstance.current) return;
     vditorInstance.current.insertValue(template);
@@ -1487,7 +1688,9 @@ export const Editor: React.FC<EditorProps> = ({
   return (
     <div className={`relative flex-1 h-full w-full flex flex-col bg-[var(--bg-canvas)] overflow-hidden min-h-0 ${
       isTypewriterMode ? 'typewriter-mode-active' : ''
-    } ${isFocusMode ? 'focus-mode-active' : ''} ${hideVditorPanel ? 'mf-hide-floating-panel' : ''}`}>
+    } ${isFocusMode ? 'focus-mode-active' : ''} ${hideVditorPanel ? 'mf-hide-floating-panel' : ''} ${
+      selectedImageEl ? 'mf-image-selected' : ''
+    }`}>
       <div ref={editorRef} className="flex-1 w-full h-full min-h-0" />
 
       <EditorFindBar
@@ -1545,6 +1748,17 @@ export const Editor: React.FC<EditorProps> = ({
       )}
 
       <LinkHoverTooltip tooltip={hoverLinkTooltip} />
+
+      <ImageResizeOverlay
+        targetImg={selectedImageEl}
+        editorContainer={editorRef.current}
+        onCommitSize={handleCommitImageSize}
+        onPreviewImage={(img) => {
+          const src = img.getAttribute('src');
+          if (src) onPreviewImageRef.current?.(resolveImageSrcForDesktop(src));
+        }}
+        onClear={() => setSelectedImageEl(null)}
+      />
 
       <SlashInsertMenu
         menuRef={slashMenuRef}

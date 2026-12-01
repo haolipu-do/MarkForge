@@ -4,6 +4,7 @@
  * @module 文档导出渲染模块
  */
 import Vditor from 'vditor';
+import { applyImageSizesInContainer } from './imageResize';
 
 function escapeHtmlFallback(text: string): string {
   return text
@@ -108,6 +109,7 @@ export async function renderMarkdownForExport(
 
     container.querySelectorAll('.vditor-copy').forEach(el => el.remove());
     container.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+    applyImageSizesInContainer(container);
 
     const rendered = container.innerHTML.trim();
     if (rendered) return rendered;

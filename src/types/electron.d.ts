@@ -10,6 +10,26 @@ export interface FileItem {
   children?: FileItem[];
 }
 
+export interface WorkspaceSearchMatch {
+  filePath: string;
+  fileName: string;
+  relPath: string;
+  line: number;
+  text: string;
+}
+
+export interface WorkspaceSearchResult {
+  matches: WorkspaceSearchMatch[];
+  truncated: boolean;
+  scannedFiles: number;
+}
+
+export interface SavedAssetResult {
+  markdownPath: string;
+  absPath: string;
+  fileName: string;
+}
+
 export interface ElectronAPI {
   minimize: () => void;
   maximize: () => void;
@@ -33,6 +53,19 @@ export interface ElectronAPI {
   deleteItem: (itemPath: string) => Promise<boolean>;
   renameItem: (oldPath: string, newName: string) => Promise<string | null>;
   readDir: (dirPath: string) => Promise<FileItem[]>;
+  setWorkspaceContext?: (payload: { docPath?: string | null; workspacePath?: string | null }) => Promise<void>;
+  saveAsset?: (payload: {
+    docPath?: string | null;
+    workspacePath?: string | null;
+    fileName: string;
+    base64Data: string;
+  }) => Promise<SavedAssetResult>;
+  pickImage?: (payload: { docPath?: string | null; workspacePath?: string | null }) => Promise<SavedAssetResult | null>;
+  searchWorkspace?: (
+    dirPath: string,
+    query: string,
+    options?: { caseSensitive?: boolean; maxResults?: number }
+  ) => Promise<WorkspaceSearchResult>;
 
   exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
   exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;

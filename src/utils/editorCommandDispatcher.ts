@@ -24,6 +24,7 @@ import {
   deleteEntireTable,
 } from './tableOperations';
 import { openExternalLink, scrollToHeadingByAnchor } from './linkUtils';
+import { formatAltWithSize } from './imageResize';
 
 export interface TableActionDeps {
   vditor: Vditor;
@@ -74,6 +75,9 @@ export interface ContextCommandDeps {
   getActiveEditorReset: () => HTMLElement | null;
   onChange: (val: string) => void;
   executeTableAction: (cmd: string, payload?: any) => void;
+  onPickAndInsertImage?: () => void;
+  onPreviewImageSrc?: (src: string) => void;
+  onRevealImageSrc?: (src: string) => void;
 }
 
 const TOOLBAR_FORWARD_CMDS = new Set([
@@ -91,6 +95,9 @@ export function dispatchContextMenuCommand(command: string, payload: any, deps: 
     getActiveEditorReset,
     onChange,
     executeTableAction,
+    onPickAndInsertImage,
+    onPreviewImageSrc,
+    onRevealImageSrc,
   } = deps;
   const internalVd = (vditor as any)?.vditor;
 
@@ -161,7 +168,8 @@ export function dispatchContextMenuCommand(command: string, payload: any, deps: 
       openGridPicker();
       break;
     case 'insert-image':
-      vditor.insertValue('![图片描述](./assets/image.png)');
+      if (onPickAndInsertImage) onPickAndInsertImage();
+      else vditor.insertValue('![图片描述](./assets/image.png)');
       break;
     case 'insert-link':
       clickToolbar('link', () => vditor.insertValue('[链接文本](#锚点)'));
@@ -197,6 +205,12 @@ export function dispatchContextMenuCommand(command: string, payload: any, deps: 
     case 'copy-image-url':
       if (payload?.src) navigator.clipboard.writeText(payload.src);
       break;
+    case 'preview-image':
+      if (payload?.src) onPreviewImageSrc?.(payload.src);
+      break;
+    case 'reveal-image':
+      if (payload?.src) onRevealImageSrc?.(payload.src);
+      break;
     case 'zoom-image':
     case 'convert-image-syntax': {
       if (!payload?.src) break;
@@ -208,9 +222,9 @@ export function dispatchContextMenuCommand(command: string, payload: any, deps: 
 
       if (command === 'zoom-image' && payload.percent) {
         if (htmlRegex.test(updated)) {
-          updated = updated.replace(htmlRegex, `<img src="${payload.src}" alt="${payload.alt || ''}" width="${payload.percent}" />`);
+          updated = updated.replace(htmlRegex, `![${formatAltWithSize(payload.alt || '', payload.percent)}](${payload.src})`);
         } else if (mdRegex.test(updated)) {
-          updated = updated.replace(mdRegex, `<img src="${payload.src}" alt="$1" width="${payload.percent}" />`);
+          updated = updated.replace(mdRegex, (_m, alt) => `![${formatAltWithSize(alt, payload.percent)}](${payload.src})`);
         }
       } else if (command === 'convert-image-syntax') {
         if (htmlRegex.test(updated)) {

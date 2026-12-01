@@ -3,7 +3,7 @@
  * @description 注册文件系统与目录树 IPC 处理器（打开文件/文件夹、读写、新建、重命名、删除及资源管理器定位）
  * @module Electron IPC 通信层
  */
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
 
@@ -13,6 +13,18 @@ export interface FileItem {
   isDirectory: boolean;
   children?: FileItem[];
 }
+
+export interface WorkspaceSearchMatch {
+  filePath: string;
+  fileName: string;
+  relPath: string;
+  line: number;
+  text: string;
+}
+
+const IMAGE_ASSET_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
+const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt']);
+const IGNORED_DIRS = new Set(['node_modules', '.git', '.vscode', 'dist', 'dist-electron', 'release']);
 
 export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] {
   try {
@@ -57,7 +69,10 @@ export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] 
   }
 }
 
-export function registerFileIpc(getMainWindow: () => BrowserWindow | null) {
+export function registerFileIpc(
+  getMainWindow: () => BrowserWindow | null,
+  onAssetContextChange?: (docPath?: string | null, workspacePath?: string | null) => void
+) {
   ipcMain.handle('file:open', async () => {
     const win = getMainWindow();
     if (!win) return null;
@@ -159,4 +174,156 @@ export function registerFileIpc(getMainWindow: () => BrowserWindow | null) {
     }
     return false;
   });
+
+  ipcMain.handle(
+    'workspace:setContext',
+    (_event, payload: { docPath?: string | null; workspacePath?: string | null }) => {
+      onAssetContextChange?.(payload?.docPath, payload?.workspacePath);
+    }
+  );
+
+  const persistImageBuffer = async (
+    buffer: Buffer,
+    origName: string,
+    docPath?: string | null,
+    workspacePath?: string | null
+  ) => {
+    const ext = path.extname(origName).toLowerCase() || '.png';
+    const safeExt = IMAGE_ASSET_EXTS.includes(ext) ? ext : '.png';
+    const baseName = path
+      .basename(origName, path.extname(origName))
+      .replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'image';
+    const stamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+    const rand = Math.random().toString(36).slice(2, 6);
+    const fileName = `${baseName}-${stamp}-${rand}${safeExt}`;
+
+    const baseDir = docPath
+      ? path.dirname(docPath)
+      : workspacePath || null;
+
+    if (baseDir) {
+      const assetsDir = path.join(baseDir, 'assets');
+      await fs.promises.mkdir(assetsDir, { recursive: true });
+      const absPath = path.join(assetsDir, fileName);
+      await fs.promises.writeFile(absPath, buffer);
+      return {
+        markdownPath: `./assets/${fileName}`,
+        absPath,
+        fileName,
+      };
+    }
+
+    const draftAssetsDir = path.join(app.getPath('userData'), 'draft-assets');
+    await fs.promises.mkdir(draftAssetsDir, { recursive: true });
+    const absPath = path.join(draftAssetsDir, fileName);
+    await fs.promises.writeFile(absPath, buffer);
+    return {
+      markdownPath: `mf-asset://local/?path=${encodeURIComponent(absPath)}`,
+      absPath,
+      fileName,
+    };
+  };
+
+  ipcMain.handle(
+    'asset:save',
+    async (
+      _event,
+      payload: { docPath?: string | null; workspacePath?: string | null; fileName: string; base64Data: string }
+    ) => {
+      const rawBase64 = (payload.base64Data || '').replace(/^data:[^;]+;base64,/, '');
+      const buf = Buffer.from(rawBase64, 'base64');
+      return persistImageBuffer(buf, payload.fileName || 'pasted-image.png', payload.docPath, payload.workspacePath);
+    }
+  );
+
+  ipcMain.handle(
+    'asset:pickImage',
+    async (_event, payload: { docPath?: string | null; workspacePath?: string | null }) => {
+      const win = getMainWindow();
+      if (!win) return null;
+      const result = await dialog.showOpenDialog(win, {
+        title: '选择要插入的图片',
+        properties: ['openFile'],
+        filters: [{ name: '图片文件', extensions: ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp'] }],
+      });
+      if (result.canceled || result.filePaths.length === 0) return null;
+      const srcPath = result.filePaths[0];
+      const buf = await fs.promises.readFile(srcPath);
+      return persistImageBuffer(buf, path.basename(srcPath), payload?.docPath, payload?.workspacePath);
+    }
+  );
+
+  ipcMain.handle(
+    'workspace:search',
+    async (
+      _event,
+      dirPath: string,
+      query: string,
+      options?: { caseSensitive?: boolean; maxResults?: number }
+    ) => {
+      const trimmed = (query || '').trim();
+      if (!dirPath || !trimmed || !fs.existsSync(dirPath)) {
+        return { matches: [] as WorkspaceSearchMatch[], truncated: false, scannedFiles: 0 };
+      }
+
+      const caseSensitive = Boolean(options?.caseSensitive);
+      const maxResults = options?.maxResults || 400;
+      const needle = caseSensitive ? trimmed : trimmed.toLowerCase();
+      const matches: WorkspaceSearchMatch[] = [];
+      let truncated = false;
+      let scannedFiles = 0;
+
+      const walk = async (dir: string) => {
+        if (truncated) return;
+        let entries: fs.Dirent[];
+        try {
+          entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        } catch {
+          return;
+        }
+
+        for (const entry of entries) {
+          if (truncated) break;
+          if (IGNORED_DIRS.has(entry.name)) continue;
+          const fullPath = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            await walk(fullPath);
+          } else {
+            const ext = path.extname(entry.name).toLowerCase();
+            if (!SEARCHABLE_EXTS.has(ext)) continue;
+            scannedFiles++;
+            try {
+              const content = await fs.promises.readFile(fullPath, 'utf-8');
+              const hayDoc = caseSensitive ? content : content.toLowerCase();
+              if (!hayDoc.includes(needle)) continue;
+
+              const lines = content.split(/\r?\n/);
+              const relPath = path.relative(dirPath, fullPath).replace(/\\/g, '/');
+              for (let i = 0; i < lines.length; i++) {
+                const lineStr = lines[i];
+                const hayLine = caseSensitive ? lineStr : lineStr.toLowerCase();
+                if (hayLine.includes(needle)) {
+                  matches.push({
+                    filePath: fullPath,
+                    fileName: entry.name,
+                    relPath,
+                    line: i + 1,
+                    text: lineStr.trim().slice(0, 180),
+                  });
+                  if (matches.length >= maxResults) {
+                    truncated = true;
+                    break;
+                  }
+                }
+              }
+            } catch {}
+          }
+        }
+      };
+
+      await walk(dirPath);
+      return { matches, truncated, scannedFiles };
+    }
+  );
 }

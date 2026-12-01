@@ -23,6 +23,7 @@ interface SidebarProps {
   onRenameItem: (path: string, oldName: string) => void;
   onRefreshFolder: () => void;
   onLoadFolderChildren?: (dirPath: string) => Promise<void> | void;
+  onOpenWorkspaceMatch?: (filePath: string, lineText: string, query: string) => Promise<void> | void;
   markdownContent: string;
   activeTab?: 'files' | 'outline' | 'search';
   onTabChange?: (tab: 'files' | 'outline' | 'search') => void;
@@ -42,6 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRenameItem,
   onRefreshFolder,
   onLoadFolderChildren,
+  onOpenWorkspaceMatch,
   markdownContent,
   activeTab: externalTab,
   onTabChange,
@@ -141,9 +143,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {currentTab === 'search' && (
           <SearchPanel
             markdownContent={markdownContent}
+            folderPath={folderPath}
             isActive={currentTab === 'search' && isOpen}
             focusTrigger={searchFocusTrigger}
             getActiveEditorElement={getActiveEditorElement}
+            onOpenWorkspaceMatch={onOpenWorkspaceMatch}
           />
         )}
 

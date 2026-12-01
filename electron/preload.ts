@@ -12,6 +12,26 @@ export interface FileItem {
   children?: FileItem[];
 }
 
+export interface WorkspaceSearchMatch {
+  filePath: string;
+  fileName: string;
+  relPath: string;
+  line: number;
+  text: string;
+}
+
+export interface WorkspaceSearchResult {
+  matches: WorkspaceSearchMatch[];
+  truncated: boolean;
+  scannedFiles: number;
+}
+
+export interface SavedAssetResult {
+  markdownPath: string;
+  absPath: string;
+  fileName: string;
+}
+
 export interface ElectronAPI {
   // Window controls
   minimize: () => void;
@@ -37,6 +57,19 @@ export interface ElectronAPI {
   deleteItem: (itemPath: string) => Promise<boolean>;
   renameItem: (oldPath: string, newName: string) => Promise<string | null>;
   readDir: (dirPath: string) => Promise<FileItem[]>;
+  setWorkspaceContext: (payload: { docPath?: string | null; workspacePath?: string | null }) => Promise<void>;
+  saveAsset: (payload: {
+    docPath?: string | null;
+    workspacePath?: string | null;
+    fileName: string;
+    base64Data: string;
+  }) => Promise<SavedAssetResult>;
+  pickImage: (payload: { docPath?: string | null; workspacePath?: string | null }) => Promise<SavedAssetResult | null>;
+  searchWorkspace: (
+    dirPath: string,
+    query: string,
+    options?: { caseSensitive?: boolean; maxResults?: number }
+  ) => Promise<WorkspaceSearchResult>;
 
   // Export
   exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
@@ -99,6 +132,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   deleteItem: (itemPath: string) => ipcRenderer.invoke('item:delete', itemPath),
   renameItem: (oldPath: string, newName: string) => ipcRenderer.invoke('item:rename', oldPath, newName),
   readDir: (dirPath: string) => ipcRenderer.invoke('folder:read', dirPath),
+  setWorkspaceContext: (payload: { docPath?: string | null; workspacePath?: string | null }) =>
+    ipcRenderer.invoke('workspace:setContext', payload),
+  saveAsset: (payload: {
+    docPath?: string | null;
+    workspacePath?: string | null;
+    fileName: string;
+    base64Data: string;
+  }) => ipcRenderer.invoke('asset:save', payload),
+  pickImage: (payload: { docPath?: string | null; workspacePath?: string | null }) =>
+    ipcRenderer.invoke('asset:pickImage', payload),
+  searchWorkspace: (
+    dirPath: string,
+    query: string,
+    options?: { caseSensitive?: boolean; maxResults?: number }
+  ) => ipcRenderer.invoke('workspace:search', dirPath, query, options),
 
   exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) =>
     ipcRenderer.invoke('export:pdf', title, options),

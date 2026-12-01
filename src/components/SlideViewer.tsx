@@ -1,17 +1,65 @@
 /**
  * @file src/components/SlideViewer.tsx
- * @description 全屏 Markdown 幻灯片演示视图，按 `---` 自动分页并提供键盘/按钮翻页控制
+ * @description 全屏 Markdown 幻灯片演示视图，智能按 `---` 分页并基于 Vditor 引擎完整渲染公式、图表、表格与代码高亮
  * @module 幻灯片演示模块
  */
-import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Maximize, Minimize } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CloseButton } from './ui/CloseButton';
+import { renderMarkdownForExport } from '../utils/exportRenderer';
 
 interface SlideViewerProps {
   content: string;
   isOpen: boolean;
   onClose: () => void;
   theme: 'light' | 'dark';
+}
+
+/**
+ * Splits Markdown into presentation slides by standalone `---` separators,
+ * ignoring leading YAML front matter and `---` lines inside fenced code blocks.
+ */
+export function splitMarkdownSlides(markdown: string): string[] {
+  const lines = (markdown || '').split(/\r?\n/);
+  const slides: string[] = [];
+  let buf: string[] = [];
+  let inCodeFence = false;
+  let i = 0;
+
+  // Skip leading YAML front matter block if present
+  if (lines[0]?.trim() === '---') {
+    let endIdx = -1;
+    for (let j = 1; j < lines.length; j++) {
+      if (lines[j].trim() === '---') {
+        endIdx = j;
+        break;
+      }
+    }
+    if (endIdx > 0) {
+      i = endIdx + 1;
+    }
+  }
+
+  for (; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      inCodeFence = !inCodeFence;
+      buf.push(lines[i]);
+      continue;
+    }
+    if (!inCodeFence && trimmed === '---') {
+      const chunk = buf.join('\n').trim();
+      if (chunk) slides.push(chunk);
+      buf = [];
+    } else {
+      buf.push(lines[i]);
+    }
+  }
+
+  const tail = buf.join('\n').trim();
+  if (tail) slides.push(tail);
+
+  return slides.length > 0 ? slides : ['# 暂无内容\n\n使用 `---` 进行幻灯片切页'];
 }
 
 export const SlideViewer: React.FC<SlideViewerProps> = ({
@@ -21,12 +69,10 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
   theme,
 }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [renderedHtml, setRenderedHtml] = useState<string>('');
+  const renderCacheRef = useRef<Map<string, string>>(new Map());
 
-  // Split content by '---'
-  const slides = React.useMemo(() => {
-    const rawSlides = content.split(/^---$/m).map(s => s.trim()).filter(Boolean);
-    return rawSlides.length > 0 ? rawSlides : ['# 暂无内容\n使用 `---` 进行幻灯片切页'];
-  }, [content]);
+  const slides = React.useMemo(() => splitMarkdownSlides(content), [content]);
 
   // Clamp currentSlide when slide count changes or viewer opens
   useEffect(() => {
@@ -39,8 +85,10 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
         setCurrentSlide(prev => Math.min(prev + 1, slides.length - 1));
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
         setCurrentSlide(prev => Math.max(prev - 1, 0));
       } else if (e.key === 'Escape') {
         onClose();
@@ -51,100 +99,35 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, slides.length, onClose]);
 
-  if (!isOpen) return null;
-
   const currentContent = slides[currentSlide] || '';
 
-  // Simple markdown line formatter for slides (code-fence aware & theme-safe)
-  const renderSlideContent = (markdown: string) => {
-    const lines = markdown.split('\n');
-    const elements: React.ReactNode[] = [];
-    let inCode = false;
-    let codeLines: string[] = [];
+  // Render active slide via full Vditor pipeline (KaTeX, hljs, Mermaid, tables, callouts)
+  useEffect(() => {
+    if (!isOpen) return;
+    const cacheKey = `${theme}::${currentContent}`;
+    const cached = renderCacheRef.current.get(cacheKey);
+    if (cached) {
+      setRenderedHtml(cached);
+      return;
+    }
 
-    const flushCode = (key: number | string) => {
-      if (codeLines.length === 0) return;
-      elements.push(
-        <pre
-          key={`code-${key}`}
-          className={`p-4 rounded-xl text-left text-sm font-mono overflow-x-auto max-w-2xl mx-auto border ${
-            theme === 'dark'
-              ? 'bg-zinc-900/90 text-zinc-100 border-zinc-700'
-              : 'bg-slate-100 text-slate-800 border-slate-300'
-          }`}
-        >
-          <code>{codeLines.join('\n')}</code>
-        </pre>
-      );
-      codeLines = [];
-    };
-
-    lines.forEach((line, idx) => {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('```')) {
-        if (!inCode) {
-          inCode = true;
-        } else {
-          inCode = false;
-          flushCode(idx);
-        }
-        return;
+    let cancelled = false;
+    renderMarkdownForExport(currentContent, theme).then((html) => {
+      if (cancelled) return;
+      renderCacheRef.current.set(cacheKey, html);
+      if (renderCacheRef.current.size > 60) {
+        const firstKey = renderCacheRef.current.keys().next().value;
+        if (firstKey) renderCacheRef.current.delete(firstKey);
       }
-      if (inCode) {
-        codeLines.push(line);
-        return;
-      }
-      if (trimmed.startsWith('# ')) {
-        elements.push(
-          <h1 key={idx} className="text-4xl sm:text-5xl font-black text-sky-500 dark:text-sky-400 tracking-tight my-4">
-            {trimmed.slice(2)}
-          </h1>
-        );
-      } else if (trimmed.startsWith('## ')) {
-        elements.push(
-          <h2 key={idx} className="text-2xl sm:text-3xl font-bold text-[var(--text-heading)] my-3">
-            {trimmed.slice(3)}
-          </h2>
-        );
-      } else if (trimmed.startsWith('### ')) {
-        elements.push(
-          <h3 key={idx} className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] my-2">
-            {trimmed.slice(4)}
-          </h3>
-        );
-      } else if (trimmed.startsWith('> ')) {
-        elements.push(
-          <blockquote
-            key={idx}
-            className={`p-4 rounded-xl bg-sky-500/10 border-l-4 border-sky-400 text-lg text-left my-4 mx-auto max-w-2xl ${
-              theme === 'dark' ? 'text-zinc-200' : 'text-slate-700'
-            }`}
-          >
-            {trimmed.slice(2)}
-          </blockquote>
-        );
-      } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-        elements.push(
-          <div key={idx} className="text-lg sm:text-xl text-[var(--text-primary)] text-left max-w-xl mx-auto flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
-            <span>{trimmed.replace(/^[-*]\s+/, '')}</span>
-          </div>
-        );
-      } else if (!trimmed) {
-        elements.push(<div key={idx} className="h-2" />);
-      } else {
-        elements.push(
-          <p key={idx} className="text-lg sm:text-xl text-[var(--text-primary)] leading-relaxed">
-            {trimmed}
-          </p>
-        );
-      }
+      setRenderedHtml(html);
     });
 
-    if (inCode) flushCode('eof');
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, currentContent, theme]);
 
-    return <div className="space-y-4 max-w-4xl w-full text-center">{elements}</div>;
-  };
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 bg-[var(--bg-canvas)] flex flex-col justify-between p-8 select-none animate-in fade-in duration-200">
@@ -161,7 +144,11 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
 
       {/* Main Slide Canvas */}
       <div className="flex-1 flex items-center justify-center p-6 overflow-hidden">
-        {renderSlideContent(currentContent)}
+        <div
+          className="vditor-reset w-full max-w-4xl max-h-full overflow-y-auto px-8 py-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/40 shadow-xl select-text"
+          style={{ paddingBottom: '28px' }}
+          dangerouslySetInnerHTML={{ __html: renderedHtml }}
+        />
       </div>
 
       {/* Bottom Controls */}
@@ -170,14 +157,14 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
           <button
             onClick={() => setCurrentSlide(prev => Math.max(prev - 1, 0))}
             disabled={currentSlide === 0}
-            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-sky-400 transition-colors"
+            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-sky-400 transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button
             onClick={() => setCurrentSlide(prev => Math.min(prev + 1, slides.length - 1))}
             disabled={currentSlide === slides.length - 1}
-            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-sky-400 transition-colors"
+            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-sky-400 transition-colors cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
           </button>

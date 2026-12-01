@@ -12,6 +12,7 @@ interface UseTabsOptions {
   lineEnding?: 'CRLF' | 'LF';
   onLineEndingDetected?: (le: 'CRLF' | 'LF') => void;
   onPreviewImage?: (imagePath: string) => void;
+  onFileOpened?: (filePath: string) => void;
 }
 
 export function detectLineEnding(content: string): 'CRLF' | 'LF' {
@@ -29,7 +30,7 @@ export function applyLineEnding(content: string, lineEnding: 'CRLF' | 'LF'): str
  * Manages open editor tabs, local auto-save, system "Open with" events,
  * and unsaved-changes close confirmation flow.
  */
-export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDetected, onPreviewImage }: UseTabsOptions = {}) {
+export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDetected, onPreviewImage, onFileOpened }: UseTabsOptions = {}) {
   const [tabs, setTabs] = useState<TabItem[]>([
     {
       id: 'tab-welcome',
@@ -44,6 +45,8 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
 
   const onRefreshFolderRef = useRef(onRefreshFolder);
   onRefreshFolderRef.current = onRefreshFolder;
+  const onFileOpenedRef = useRef(onFileOpened);
+  onFileOpenedRef.current = onFileOpened;
 
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
   const pendingTab = pendingClose ? tabs.find(t => t.id === pendingClose.tabId) : null;
@@ -139,6 +142,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     const res = await window.electronAPI?.openFile();
     if (!res) return;
     onLineEndingDetected?.(detectLineEnding(res.content));
+    onFileOpenedRef.current?.(res.path);
 
     setTabs(prev => {
       const existing = prev.find(t => t.path === res.path);
@@ -172,6 +176,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
         )
       );
       onRefreshFolderRef.current?.();
+      onFileOpenedRef.current?.(res.path);
     }
   }, [activeTab, lineEnding]);
 
@@ -203,6 +208,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
       const content = await window.electronAPI?.readFile(cleanPath);
       if (content === undefined) return;
       onLineEndingDetected?.(detectLineEnding(content));
+      onFileOpenedRef.current?.(cleanPath);
 
       const fileName = cleanPath.split(/[/\\]/).pop() || '未命名.md';
       const newTabId = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -324,6 +330,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
         savedPath = res.path;
         savedName = res.name;
         onRefreshFolderRef.current?.();
+        onFileOpenedRef.current?.(res.path);
       }
     }
 
@@ -345,6 +352,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     tabs,
     setTabs,
     activeTabId,
+    setActiveTabId,
     activeTab,
     activeTabScrollTop,
     pendingClose,

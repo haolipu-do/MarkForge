@@ -229,7 +229,8 @@ html:not(.dark) .vditor-toolbar__item .vditor-panel--arrow button.vditor-menu--c
 }
 
 .mf-hide-floating-panel .vditor-wysiwyg .vditor-panel.vditor-panel--none,
-.mf-hide-floating-panel .vditor-ir .vditor-panel.vditor-panel--none {
+.mf-hide-floating-panel .vditor-ir .vditor-panel.vditor-panel--none,
+.mf-image-selected .vditor-wysiwyg .vditor-panel.vditor-panel--none {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;

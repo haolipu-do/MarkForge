@@ -4,7 +4,7 @@
  * @module 编辑器右键菜单模块
  */
 import React from 'react';
-import { Compass, ExternalLink, Copy, Clipboard, Image as ImageIcon, Code } from 'lucide-react';
+import { Compass, ExternalLink, Copy, Clipboard, Image as ImageIcon, Code, Maximize2, FolderOpen } from 'lucide-react';
 
 interface LinkAndImageActionsProps {
   targetLink: { href: string; text: string; isInternal?: boolean } | null;
@@ -78,6 +78,20 @@ export const LinkAndImageActions: React.FC<LinkAndImageActionsProps> = ({
           </span>
           <span className="text-[9px] text-purple-300/70 truncate max-w-[120px]">{targetImage.alt || '图像'}</span>
         </div>
+        <button
+          onClick={() => onAction('preview-image', { src: targetImage.src })}
+          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"
+        >
+          <span>大图灯箱预览</span>
+          <Maximize2 className="w-3 h-3 opacity-70" />
+        </button>
+        <button
+          onClick={() => onAction('reveal-image', { src: targetImage.src })}
+          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"
+        >
+          <span>在资源管理器中定位</span>
+          <FolderOpen className="w-3 h-3 opacity-70" />
+        </button>
         <button
           onClick={() => onAction('copy-image-url', { src: targetImage.src })}
           className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"

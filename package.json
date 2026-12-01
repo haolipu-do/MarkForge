@@ -1,10 +1,11 @@
 {
   "name": "markforge",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "MarkForge",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
+    "test": "vitest run",
     "build:uninstaller": "powershell -Command \"& 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe' /target:winexe /win32icon:resources\\icon.ico /out:'resources\\Uninstall MarkForge.exe' scripts\\build-uninstaller.cs\"",
     "build:renderer": "vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
@@ -46,7 +47,8 @@
     "postcss": "^8.5.33",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vitest": "^2.1.9"
   },
   "build": {
     "appId": "com.markforge.app",

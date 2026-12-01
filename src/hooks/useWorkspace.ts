@@ -26,17 +26,17 @@ interface UseWorkspaceOptions {
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 const FILE_EXT_RE = /\.(md|markdown|txt|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
-function normalizePath(p: string): string {
+export function normalizePath(p: string): string {
   return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 }
 
-function isSameOrChildPath(candidate: string, target: string): boolean {
+export function isSameOrChildPath(candidate: string, target: string): boolean {
   const c = normalizePath(candidate);
   const t = normalizePath(target);
   return c === t || c.startsWith(t + '/');
 }
 
-function remapPathPrefix(candidate: string, oldPrefix: string, newPrefix: string): string {
+export function remapPathPrefix(candidate: string, oldPrefix: string, newPrefix: string): string {
   const sep = oldPrefix.includes('\\') ? '\\' : '/';
   const normOld = normalizePath(oldPrefix);
   const normCand = normalizePath(candidate);
@@ -48,7 +48,7 @@ function remapPathPrefix(candidate: string, oldPrefix: string, newPrefix: string
   return candidate;
 }
 
-function attachChildrenToNode(items: FileItem[], dirPath: string, children: FileItem[]): FileItem[] {
+export function attachChildrenToNode(items: FileItem[], dirPath: string, children: FileItem[]): FileItem[] {
   const targetNorm = normalizePath(dirPath);
   return items.map(item => {
     if (!item.isDirectory) return item;
@@ -206,7 +206,9 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
 
   return {
     folderPath,
+    setFolderPath,
     fileTree,
+    setFileTree,
     fileActionState,
     closeFileActionModal,
     handleRefreshFolder,
