@@ -12,6 +12,7 @@ import { registerWindowIpc } from './ipc/windowIpc';
 import { registerFileIpc } from './ipc/fileIpc';
 import { registerExportIpc } from './ipc/exportIpc';
 import { registerInstallerIpc } from './ipc/installerIpc';
+import { registerSyncIpc } from './ipc/syncIpc';
 
 const IMAGE_ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 let activeDocDir: string | null = null;
@@ -280,6 +281,7 @@ registerWindowIpc(() => mainWindow, (val) => { isForceClosing = val; });
 registerFileIpc(() => mainWindow, setActiveAssetContext);
 registerExportIpc(() => mainWindow);
 registerInstallerIpc(isInstallerMode, () => mainWindow, (val) => { isForceClosing = val; }, createWindow);
+registerSyncIpc();
 
 function resolveDiskImageCandidate(requestUrl: string): string | null {
   try {

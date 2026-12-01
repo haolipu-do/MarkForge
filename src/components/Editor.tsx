@@ -13,6 +13,7 @@ import { SlashInsertMenu } from './editor/SlashInsertMenu';
 import { LinkHoverTooltip, HoverLinkTooltipState } from './editor/LinkHoverTooltip';
 import { TableQuickPill } from './editor/TableQuickPill';
 import { ImageResizeOverlay } from './editor/ImageResizeOverlay';
+import { WikiLinkAutocomplete, flattenMarkdownNotes } from './editor/WikiLinkAutocomplete';
 import { useCodeBlockSync } from '../hooks/editor/useCodeBlockSync';
 import { useFocusAndTypewriter } from '../hooks/editor/useFocusAndTypewriter';
 import { useEditorFindReplace } from '../hooks/editor/useEditorFindReplace';
@@ -20,6 +21,8 @@ import { extractLinkInfo, scrollToHeadingByAnchor, openExternalLink } from '../u
 import { dispatchTableAction, dispatchContextMenuCommand, dispatchFormatAction } from '../utils/editorCommandDispatcher';
 import { analyzeMarkdownContent } from '../utils/markdownStats';
 import { applyImageSizesInContainer, formatAltWithSize } from '../utils/imageResize';
+import { resolveWikiTarget } from '../utils/wikiLinks';
+import type { FileItem } from '../types/electron';
 import {
   TableContext,
   getTableContext,
@@ -43,6 +46,8 @@ interface EditorProps {
   documentPath?: string;
   workspacePath?: string | null;
   onPreviewImage?: (imagePath: string) => void;
+  fileTree?: FileItem[];
+  onOpenWikiNote?: (filePath: string) => void;
 }
 
 const TOOLBAR_TOOLTIPS: Record<string, string> = {
@@ -81,6 +86,8 @@ export const Editor: React.FC<EditorProps> = ({
   documentPath,
   workspacePath,
   onPreviewImage,
+  fileTree = [],
+  onOpenWikiNote,
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const vditorInstance = useRef<Vditor | null>(null);
@@ -88,6 +95,14 @@ export const Editor: React.FC<EditorProps> = ({
   const [isReady, setIsReady] = useState(false);
   const [showSlashMenu, setShowSlashMenu] = useState(false);
   const [selectedImageEl, setSelectedImageEl] = useState<HTMLImageElement | null>(null);
+  const [wikiMenu, setWikiMenu] = useState<{
+    isOpen: boolean;
+    position: { top: number; left: number } | null;
+    query: string;
+    activeIndex: number;
+  }>({ isOpen: false, position: null, query: '', activeIndex: 0 });
+  const wikiMenuRef = useRef(wikiMenu);
+  wikiMenuRef.current = wikiMenu;
   const isInternalChange = useRef(false);
   const lastEmittedValueRef = useRef<string | null>(null);
   const lastMountedValueRef = useRef<string>(value || '');
@@ -97,10 +112,14 @@ export const Editor: React.FC<EditorProps> = ({
   const workspacePathRef = useRef(workspacePath);
   const onChangeRef = useRef(onChange);
   const onPreviewImageRef = useRef(onPreviewImage);
+  const fileTreeRef = useRef(fileTree);
+  const onOpenWikiNoteRef = useRef(onOpenWikiNote);
   docPathRef.current = documentPath;
   workspacePathRef.current = workspacePath;
   onChangeRef.current = onChange;
   onPreviewImageRef.current = onPreviewImage;
+  fileTreeRef.current = fileTree;
+  onOpenWikiNoteRef.current = onOpenWikiNote;
 
   const resolveImageSrcForDesktop = useCallback((src: string): string => {
     if (!src) return src;
@@ -1380,7 +1399,26 @@ export const Editor: React.FC<EditorProps> = ({
       if (target.closest('.vditor-toolbar') || target.closest('.vditor-panel') || target.closest('.vditor-hint')) return;
 
       const linkInfo = extractLinkInfo(target);
-      if (!linkInfo || !linkInfo.href) return;
+      if (!linkInfo || !linkInfo.href) {
+        // Check for [[WikiLink]] Ctrl+Click jump
+        if (e.ctrlKey || e.metaKey) {
+          const textBlob = target.textContent || '';
+          const wikiMatches = Array.from(textBlob.matchAll(/\[\[([^[\]|#\n]+?)(?:#[^[\]|\n]*)?(?:\|[^[\]\n]+?)?\]\]/g));
+          if (wikiMatches.length > 0 && fileTreeRef.current.length > 0) {
+            const notes = flattenMarkdownNotes(fileTreeRef.current);
+            for (const m of wikiMatches) {
+              const resolved = resolveWikiTarget(m[1], notes);
+              if (resolved) {
+                e.preventDefault();
+                e.stopPropagation();
+                onOpenWikiNoteRef.current?.(resolved.path);
+                return;
+              }
+            }
+          }
+        }
+        return;
+      }
 
       const isCtrlOrCmd = e.ctrlKey || e.metaKey;
 
@@ -1490,8 +1528,101 @@ export const Editor: React.FC<EditorProps> = ({
     imgObserver.observe(editorContainer, { childList: true, subtree: true });
     scheduleImgSizeSync();
 
+    const checkWikiTrigger = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) {
+        setWikiMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node.nodeType !== Node.TEXT_NODE || !editorContainer.contains(node)) {
+        setWikiMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const beforeText = (node.textContent || '').slice(0, range.startOffset);
+      const match = beforeText.match(/\[\[([^[\]\n]*)$/);
+      if (!match || fileTreeRef.current.length === 0) {
+        setWikiMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const rect = range.getBoundingClientRect();
+      setWikiMenu(prev => ({
+        isOpen: true,
+        position: { top: (rect.bottom || 120) + 6, left: rect.left || 280 },
+        query: match[1] || '',
+        activeIndex: prev.query === (match[1] || '') ? prev.activeIndex : 0,
+      }));
+    };
+
+    const insertSelectedWikiNote = (noteTitle: string) => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent || '';
+        const before = text.slice(0, range.startOffset);
+        const match = before.match(/\[\[([^[\]\n]*)$/);
+        if (match && match.index !== undefined) {
+          const replaceRange = document.createRange();
+          replaceRange.setStart(node, match.index);
+          replaceRange.setEnd(node, range.startOffset);
+          sel.removeAllRanges();
+          sel.addRange(replaceRange);
+          const snippet = `[[${noteTitle}]]`;
+          const ok = document.execCommand('insertText', false, snippet);
+          if (!ok && vditorInstance.current) {
+            vditorInstance.current.insertValue(snippet);
+          }
+          if (vditorInstance.current) {
+            const val = vditorInstance.current.getValue();
+            onChangeRef.current(val);
+            analyzeContent(val);
+          }
+        }
+      }
+      setWikiMenu(prev => ({ ...prev, isOpen: false }));
+    };
+
+    const handleWikiKeyDown = (e: KeyboardEvent) => {
+      const wm = wikiMenuRef.current;
+      if (!wm.isOpen) return;
+      const notes = flattenMarkdownNotes(fileTreeRef.current);
+      const q = wm.query.trim().toLowerCase();
+      const filtered = q
+        ? notes.filter(n => n.name.toLowerCase().includes(q) || n.relPath.toLowerCase().includes(q)).slice(0, 12)
+        : notes.slice(0, 12);
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setWikiMenu(prev => ({ ...prev, isOpen: false }));
+      } else if (e.key === 'ArrowDown' && filtered.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        setWikiMenu(prev => ({ ...prev, activeIndex: (prev.activeIndex + 1) % filtered.length }));
+      } else if (e.key === 'ArrowUp' && filtered.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        setWikiMenu(prev => ({ ...prev, activeIndex: (prev.activeIndex - 1 + filtered.length) % filtered.length }));
+      } else if ((e.key === 'Enter' || e.key === 'Tab') && filtered.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const chosen = filtered[Math.min(wm.activeIndex, filtered.length - 1)];
+        if (chosen) insertSelectedWikiNote(chosen.name);
+      }
+    };
+
+    const handleKeyUpForWiki = () => {
+      requestAnimationFrame(checkWikiTrigger);
+    };
+
     editorContainer.addEventListener('focusin', handleFocusOrInput, true);
     editorContainer.addEventListener('input', handleFocusOrInput, true);
+    editorContainer.addEventListener('keyup', handleKeyUpForWiki, true);
+    editorContainer.addEventListener('keydown', handleWikiKeyDown, true);
     editorContainer.addEventListener('click', handleEditorLinkClick, true);
     editorContainer.addEventListener('click', handleImageClick, true);
     editorContainer.addEventListener('dblclick', handleImageDblClick, true);
@@ -1516,6 +1647,8 @@ export const Editor: React.FC<EditorProps> = ({
       document.removeEventListener('selectionchange', scheduleSelectionUpdate);
       editorContainer.removeEventListener('focusin', handleFocusOrInput, true);
       editorContainer.removeEventListener('input', handleFocusOrInput, true);
+      editorContainer.removeEventListener('keyup', handleKeyUpForWiki, true);
+      editorContainer.removeEventListener('keydown', handleWikiKeyDown, true);
       editorContainer.removeEventListener('click', handleEditorLinkClick, true);
       editorContainer.removeEventListener('click', handleImageClick, true);
       editorContainer.removeEventListener('dblclick', handleImageDblClick, true);
@@ -1685,6 +1818,42 @@ export const Editor: React.FC<EditorProps> = ({
   const hideVditorPanel = hasFloatingOwner && (!isBlockInViewport || isBlockTopClipped);
   const hideTablePill = hasFloatingOwner && !isBlockInViewport;
 
+  const wikiFilteredItems = React.useMemo(() => {
+    if (!wikiMenu.isOpen) return [];
+    const notes = flattenMarkdownNotes(fileTree);
+    const q = wikiMenu.query.trim().toLowerCase();
+    return q
+      ? notes.filter(n => n.name.toLowerCase().includes(q) || n.relPath.toLowerCase().includes(q)).slice(0, 12)
+      : notes.slice(0, 12);
+  }, [wikiMenu.isOpen, wikiMenu.query, fileTree]);
+
+  const insertWikiNoteFromMenu = (noteTitle: string) => {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent || '';
+        const before = text.slice(0, range.startOffset);
+        const match = before.match(/\[\[([^[\]\n]*)$/);
+        if (match && match.index !== undefined) {
+          const replaceRange = document.createRange();
+          replaceRange.setStart(node, match.index);
+          replaceRange.setEnd(node, range.startOffset);
+          sel.removeAllRanges();
+          sel.addRange(replaceRange);
+          document.execCommand('insertText', false, `[[${noteTitle}]]`);
+          if (vditorInstance.current) {
+            const val = vditorInstance.current.getValue();
+            onChangeRef.current(val);
+            analyzeContent(val);
+          }
+        }
+      }
+    }
+    setWikiMenu(prev => ({ ...prev, isOpen: false }));
+  };
+
   return (
     <div className={`relative flex-1 h-full w-full flex flex-col bg-[var(--bg-canvas)] overflow-hidden min-h-0 ${
       isTypewriterMode ? 'typewriter-mode-active' : ''
@@ -1748,6 +1917,15 @@ export const Editor: React.FC<EditorProps> = ({
       )}
 
       <LinkHoverTooltip tooltip={hoverLinkTooltip} />
+
+      <WikiLinkAutocomplete
+        isOpen={wikiMenu.isOpen}
+        position={wikiMenu.position}
+        query={wikiMenu.query}
+        items={wikiFilteredItems}
+        activeIndex={wikiMenu.activeIndex}
+        onSelect={insertWikiNoteFromMenu}
+      />
 
       <ImageResizeOverlay
         targetImg={selectedImageEl}

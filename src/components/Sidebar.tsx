@@ -4,11 +4,14 @@
  * @module 侧边栏导航模块
  */
 import React, { useState, useCallback } from 'react';
-import { FolderTree, Search, ListTree, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { FolderTree, Search, ListTree, PanelLeftClose, PanelLeft, Link2 } from 'lucide-react';
 import { FileItem } from '../types/electron';
 import { FileTreePanel } from './sidebar/FileTreePanel';
 import { OutlinePanel } from './sidebar/OutlinePanel';
 import { SearchPanel } from './sidebar/SearchPanel';
+import { BacklinksPanel } from './sidebar/BacklinksPanel';
+
+export type SidebarTabType = 'files' | 'outline' | 'search' | 'links';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -25,8 +28,12 @@ interface SidebarProps {
   onLoadFolderChildren?: (dirPath: string) => Promise<void> | void;
   onOpenWorkspaceMatch?: (filePath: string, lineText: string, query: string) => Promise<void> | void;
   markdownContent: string;
-  activeTab?: 'files' | 'outline' | 'search';
-  onTabChange?: (tab: 'files' | 'outline' | 'search') => void;
+  activeFilePath?: string;
+  onOpenWikiNote?: (filePath: string) => void;
+  onCreateWikiNote?: (targetName: string) => Promise<void> | void;
+  onOpenGraph?: () => void;
+  activeTab?: SidebarTabType;
+  onTabChange?: (tab: SidebarTabType) => void;
   searchFocusTrigger?: number;
 }
 
@@ -45,14 +52,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLoadFolderChildren,
   onOpenWorkspaceMatch,
   markdownContent,
+  activeFilePath,
+  onOpenWikiNote,
+  onCreateWikiNote,
+  onOpenGraph,
   activeTab: externalTab,
   onTabChange,
   searchFocusTrigger,
 }) => {
-  const [internalTab, setInternalTab] = useState<'files' | 'outline' | 'search'>('files');
+  const [internalTab, setInternalTab] = useState<SidebarTabType>('files');
   const currentTab = externalTab !== undefined ? externalTab : internalTab;
 
-  const handleTabClick = (tab: 'files' | 'outline' | 'search') => {
+  const handleTabClick = (tab: SidebarTabType) => {
     setInternalTab(tab);
     onTabChange?.(tab);
   };
@@ -112,6 +123,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <Search className="w-4 h-4" />
           </button>
+          <button
+            onClick={() => handleTabClick('links')}
+            className={`p-1.5 rounded transition-colors ${
+              currentTab === 'links' ? 'bg-[var(--bg-hover)] text-sky-600 dark:text-sky-400 font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+            title="双链关系与知识图谱"
+          >
+            <Link2 className="w-4 h-4" />
+          </button>
         </div>
 
         <button
@@ -156,6 +176,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             markdownContent={markdownContent}
             isActive={currentTab === 'outline' && isOpen}
             getActiveEditorElement={getActiveEditorElement}
+          />
+        )}
+
+        {currentTab === 'links' && (
+          <BacklinksPanel
+            folderPath={folderPath}
+            activeFilePath={activeFilePath}
+            markdownContent={markdownContent}
+            isActive={currentTab === 'links' && isOpen}
+            onOpenNote={(p) => onOpenWikiNote?.(p)}
+            onCreateWikiNote={async (targetName) => { await onCreateWikiNote?.(targetName); }}
+            onOpenGraph={() => onOpenGraph?.()}
           />
         )}
       </div>

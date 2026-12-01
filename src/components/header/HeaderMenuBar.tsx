@@ -11,7 +11,7 @@ import {
   Scissors, Copy, Clipboard, Check, CheckSquare, Bold, Italic, Underline,
   Strikethrough, Code, Sigma, Highlighter, Quote, List, ListOrdered,
   Link as LinkIcon, Pin, PinOff, Eye, Keyboard, Search, Image as ImageIcon,
-  Columns, ListTree, FileCode, Sparkles, Info, Terminal,
+  Columns, ListTree, FileCode, Sparkles, Info, Terminal, Network, Cloud, Share2,
 } from 'lucide-react';
 import { CURRENT_APP_VERSION } from '../../data/changelog';
 import type { EditorMode } from '../Editor';
@@ -55,6 +55,9 @@ export interface HeaderMenuBarProps {
   onShowShortcuts: () => void;
   onShowReleaseNotes: () => void;
   onShowAbout: () => void;
+  onOpenPublish?: (tab: 'rich' | 'cards') => void;
+  onOpenGraph?: () => void;
+  onOpenSyncCenter?: () => void;
 }
 
 interface MenuEntry {
@@ -116,6 +119,8 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
         { icon: <Save className="w-3.5 h-3.5 text-blue-400" />, label: '保存', shortcut: 'Ctrl+S', onSelect: props.onSaveFile },
         { icon: <Save className="w-3.5 h-3.5 text-purple-400" />, label: '另存为...', shortcut: 'Ctrl+Shift+S', onSelect: props.onSaveFileAs },
         { icon: <FolderOpen className="w-3.5 h-3.5 text-indigo-400" />, label: '在资源管理器中显示', onSelect: props.onRevealInExplorer },
+        { type: 'separator' },
+        { icon: <Cloud className="w-3.5 h-3.5 text-sky-400" />, label: 'Git / WebDAV 同步中心...', onSelect: props.onOpenSyncCenter },
       ],
     },
     {
@@ -200,6 +205,7 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
         { icon: <Columns className="w-3.5 h-3.5 text-indigo-400" />, label: '分屏预览模式', rightSlot: props.editorMode === 'split' ? <Check className="w-3.5 h-3.5 text-sky-400" /> : null, onSelect: () => props.onSetEditorMode?.('split') },
         { type: 'separator' },
         { icon: <ListTree className="w-3.5 h-3.5 text-emerald-400" />, label: '切换大纲视图', shortcut: 'Ctrl+Alt+O', onSelect: props.onOpenOutline },
+        { icon: <Network className="w-3.5 h-3.5 text-sky-400" />, label: '工作区知识图谱 (Graph)', onSelect: props.onOpenGraph },
         { icon: <Terminal className="w-3.5 h-3.5 text-emerald-400" />, label: '开发者模式 (DevTools)', shortcut: 'F12', rightSlot: props.isDevToolsOpen ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : null, onSelect: props.onToggleDevTools },
         { type: 'separator' },
         { icon: <span className={`w-2 h-2 rounded-full ${props.isTypewriterMode ? 'bg-sky-400' : 'bg-zinc-500'}`} />, label: '打字机模式 (垂直居中)', rightSlot: props.isTypewriterMode ? <Check className="w-3.5 h-3.5 text-sky-400" /> : null, onSelect: props.onToggleTypewriterMode },
@@ -222,6 +228,9 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
         { type: 'separator' },
         { icon: <FileText className="w-3.5 h-3.5 text-amber-400" />, label: '导出为纯文本 (.txt)...', onSelect: () => props.onExportText('txt') },
         { icon: <FileCode className="w-3.5 h-3.5 text-purple-400" />, label: '导出为 Markdown (.md)...', onSelect: () => props.onExportText('md') },
+        { type: 'separator' },
+        { icon: <Share2 className="w-3.5 h-3.5 text-emerald-400" />, label: '公众号 / 知乎富文本排版...', onSelect: () => props.onOpenPublish?.('rich') },
+        { icon: <Sparkles className="w-3.5 h-3.5 text-sky-400" />, label: '生成知识卡片长图...', onSelect: () => props.onOpenPublish?.('cards') },
       ],
     },
     {

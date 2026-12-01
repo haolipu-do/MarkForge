@@ -3,7 +3,7 @@
  * @description 注册文档多格式导出 IPC 处理器（A4 纯净 PDF 导出、离线自包含主题化 HTML 导出、整页长图 PNG 拼接导出及纯文本/Markdown 导出）
  * @module Electron IPC 通信层
  */
-import { BrowserWindow, dialog, ipcMain, nativeImage } from 'electron';
+import { BrowserWindow, clipboard, dialog, ipcMain, nativeImage } from 'electron';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -13,6 +13,7 @@ export interface ExportRenderOptions {
   htmlContent?: string;
   theme?: 'light' | 'dark';
   baseHref?: string;
+  width?: number;
 }
 
 function escapeHtml(text: string): string {
@@ -391,6 +392,7 @@ export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
 
     if (options?.htmlContent) {
       const theme = options.theme || 'dark';
+      const renderWidth = options.width || 960;
       const fullHTML = buildStandaloneHTML(defaultTitle || 'Document', options.htmlContent, {
         theme,
         baseHref: options.baseHref,
@@ -400,8 +402,8 @@ export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
 
       const pngBuffer = await withOffscreenRenderWindow(
         fullHTML,
-        { width: 960, height: 1200, backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff' },
-        (offscreenWin) => captureFullDocumentPng(offscreenWin, 960)
+        { width: renderWidth, height: 1200, backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff' },
+        (offscreenWin) => captureFullDocumentPng(offscreenWin, renderWidth)
       );
       await fs.promises.writeFile(result.filePath, pngBuffer);
       return result.filePath;
@@ -426,4 +428,53 @@ export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
     await fs.promises.writeFile(result.filePath, content, 'utf-8');
     return result.filePath;
   });
+
+  ipcMain.handle('system:copyRichText', (_event, html: string, text: string) => {
+    clipboard.write({ html: html || '', text: text || '' });
+    return true;
+  });
+
+  ipcMain.handle(
+    'export:cards',
+    async (
+      event,
+      defaultTitle: string,
+      cardsHtml: string[],
+      options?: { theme?: 'light' | 'dark'; baseHref?: string; width?: number }
+    ) => {
+      const win = BrowserWindow.fromWebContents(event.sender) || getMainWindow();
+      if (!win || !Array.isArray(cardsHtml) || cardsHtml.length === 0) return null;
+
+      const result = await dialog.showOpenDialog(win, {
+        title: '选择知识卡片导出文件夹',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (result.canceled || result.filePaths.length === 0) return null;
+
+      const targetDir = result.filePaths[0];
+      const safeTitle = (defaultTitle || 'Card').replace(/[\\/:*?"<>|]/g, '_');
+      const theme = options?.theme || 'light';
+      const width = options?.width || 620;
+      const savedPaths: string[] = [];
+
+      for (let i = 0; i < cardsHtml.length; i++) {
+        const fullHTML = buildStandaloneHTML(`${safeTitle}-${i + 1}`, cardsHtml[i], {
+          theme,
+          baseHref: options?.baseHref,
+          embedFonts: true,
+          forPrint: false,
+        });
+        const pngBuffer = await withOffscreenRenderWindow(
+          fullHTML,
+          { width, height: 900, backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff' },
+          (offscreenWin) => captureFullDocumentPng(offscreenWin, width)
+        );
+        const outFile = path.join(targetDir, `${safeTitle}-card-${String(i + 1).padStart(2, '0')}.png`);
+        await fs.promises.writeFile(outFile, pngBuffer);
+        savedPaths.push(outFile);
+      }
+
+      return savedPaths;
+    }
+  );
 }

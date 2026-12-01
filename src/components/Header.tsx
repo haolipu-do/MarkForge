@@ -44,6 +44,9 @@ interface HeaderProps {
   onSetEditorMode?: (mode: EditorMode) => void;
   isDevToolsOpen?: boolean;
   onToggleDevTools?: () => void;
+  onOpenPublish?: (tab: 'rich' | 'cards') => void;
+  onOpenGraph?: () => void;
+  onOpenSyncCenter?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = (props) => {

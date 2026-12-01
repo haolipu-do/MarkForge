@@ -5,6 +5,8 @@
  */
 import { useEffect, Dispatch, SetStateAction } from 'react';
 
+import type { SidebarTabType } from '../components/Sidebar';
+
 interface UseGlobalShortcutsOptions {
   activeTabId: string;
   isSlideMode: boolean;
@@ -12,7 +14,7 @@ interface UseGlobalShortcutsOptions {
   isZenMode: boolean;
   setIsZenMode: Dispatch<SetStateAction<boolean>>;
   setSidebarOpen: Dispatch<SetStateAction<boolean>>;
-  setSidebarTab: Dispatch<SetStateAction<'files' | 'outline' | 'search'>>;
+  setSidebarTab: Dispatch<SetStateAction<SidebarTabType>>;
   setSearchFocusTrigger: Dispatch<SetStateAction<number>>;
   setIsQuickOpen: Dispatch<SetStateAction<boolean>>;
   setIsShortcutsOpen: Dispatch<SetStateAction<boolean>>;

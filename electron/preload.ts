@@ -32,6 +32,32 @@ export interface SavedAssetResult {
   fileName: string;
 }
 
+export interface ScannedWikiNode {
+  path: string;
+  name: string;
+  relPath: string;
+  title: string;
+}
+
+export interface ScannedWikiEdge {
+  sourcePath: string;
+  sourceName: string;
+  sourceRelPath: string;
+  targetName: string;
+  resolvedPath: string | null;
+  line: number;
+  snippet: string;
+}
+
+export interface GitStatusResult {
+  isRepo: boolean;
+  gitAvailable: boolean;
+  branch: string;
+  hasRemote: boolean;
+  files: { code: string; path: string }[];
+  error?: string;
+}
+
 export interface ElectronAPI {
   // Window controls
   minimize: () => void;
@@ -74,8 +100,22 @@ export interface ElectronAPI {
   // Export
   exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
   exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
-  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
+  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string; width?: number }) => Promise<string | null>;
   exportText: (title: string, content: string, ext?: string) => Promise<string | null>;
+  exportCards: (title: string, cardsHtml: string[], options?: { theme?: 'light' | 'dark'; baseHref?: string; width?: number }) => Promise<string[] | null>;
+  copyRichText: (html: string, text: string) => Promise<boolean>;
+
+  // WikiLinks & Sync
+  scanWorkspaceLinks: (dirPath: string) => Promise<{ nodes: ScannedWikiNode[]; edges: ScannedWikiEdge[] }>;
+  gitStatus: (dirPath: string) => Promise<GitStatusResult>;
+  gitInit: (dirPath: string) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
+  gitDiff: (dirPath: string, filePath: string) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
+  gitCommit: (dirPath: string, message: string) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
+  gitPull: (dirPath: string) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
+  gitPush: (dirPath: string) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
+  webdavTest: (cfg: { url: string; username: string; password: string; remoteDir: string }) => Promise<{ ok: boolean; message: string }>;
+  webdavPushWorkspace: (dirPath: string, cfg: { url: string; username: string; password: string; remoteDir: string }) => Promise<{ ok: boolean; uploaded: number; message: string }>;
+  webdavPullWorkspace: (dirPath: string, cfg: { url: string; username: string; password: string; remoteDir: string }) => Promise<{ ok: boolean; downloaded: number; message: string }>;
 
   // System
   showItemInFolder: (filePath: string) => void;
@@ -152,9 +192,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('export:pdf', title, options),
   exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) =>
     ipcRenderer.invoke('export:html', title, htmlContent, options),
-  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) =>
+  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string; width?: number }) =>
     ipcRenderer.invoke('export:image', title, options),
   exportText: (title: string, content: string, ext?: string) => ipcRenderer.invoke('export:text', title, content, ext),
+  exportCards: (title: string, cardsHtml: string[], options?: { theme?: 'light' | 'dark'; baseHref?: string; width?: number }) =>
+    ipcRenderer.invoke('export:cards', title, cardsHtml, options),
+  copyRichText: (html: string, text: string) => ipcRenderer.invoke('system:copyRichText', html, text),
+
+  scanWorkspaceLinks: (dirPath: string) => ipcRenderer.invoke('workspace:scanLinks', dirPath),
+  gitStatus: (dirPath: string) => ipcRenderer.invoke('git:status', dirPath),
+  gitInit: (dirPath: string) => ipcRenderer.invoke('git:init', dirPath),
+  gitDiff: (dirPath: string, filePath: string) => ipcRenderer.invoke('git:diff', dirPath, filePath),
+  gitCommit: (dirPath: string, message: string) => ipcRenderer.invoke('git:commit', dirPath, message),
+  gitPull: (dirPath: string) => ipcRenderer.invoke('git:pull', dirPath),
+  gitPush: (dirPath: string) => ipcRenderer.invoke('git:push', dirPath),
+  webdavTest: (cfg: any) => ipcRenderer.invoke('webdav:test', cfg),
+  webdavPushWorkspace: (dirPath: string, cfg: any) => ipcRenderer.invoke('webdav:pushWorkspace', dirPath, cfg),
+  webdavPullWorkspace: (dirPath: string, cfg: any) => ipcRenderer.invoke('webdav:pullWorkspace', dirPath, cfg),
 
   showItemInFolder: (filePath: string) => ipcRenderer.invoke('system:showItem', filePath),
   openExternal: (url: string) => ipcRenderer.invoke('system:openExternal', url),

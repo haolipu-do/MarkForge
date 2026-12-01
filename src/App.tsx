@@ -7,7 +7,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Minimize2 } from 'lucide-react';
 import { Header } from './components/Header';
 import { Tabs } from './components/Tabs';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, type SidebarTabType } from './components/Sidebar';
 import { Editor, EditorMode } from './components/Editor';
 import { SlideViewer } from './components/SlideViewer';
 import { StatusBar } from './components/StatusBar';
@@ -19,6 +19,9 @@ import { ReleaseNotesModal } from './components/ReleaseNotesModal';
 import { AboutModal } from './components/AboutModal';
 import { FileActionModal } from './components/FileActionModal';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
+import { PublishModal } from './components/PublishModal';
+import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
+import { SyncCenterModal } from './components/SyncCenterModal';
 import { applyLineEnding, detectLineEnding, useTabs } from './hooks/useTabs';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
@@ -58,10 +61,16 @@ export const App: React.FC = () => {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [publishModal, setPublishModal] = useState<{ isOpen: boolean; initialTab: 'rich' | 'cards' }>({
+    isOpen: false,
+    initialTab: 'rich',
+  });
+  const [isGraphOpen, setIsGraphOpen] = useState(false);
+  const [isSyncOpen, setIsSyncOpen] = useState(false);
   const [previewImagePath, setPreviewImagePath] = useState<string | null>(null);
   const [lineEnding, setLineEnding] = useState<'CRLF' | 'LF'>('CRLF');
   const [sidebarOpen, setSidebarOpen] = useState(() => initialSessionRef.current?.sidebarOpen ?? true);
-  const [sidebarTab, setSidebarTab] = useState<'files' | 'outline' | 'search'>('files');
+  const [sidebarTab, setSidebarTab] = useState<SidebarTabType>('files');
   const [searchFocusTrigger, setSearchFocusTrigger] = useState(0);
   const [editorMode, setEditorMode] = useState<EditorMode>(() => initialSessionRef.current?.editorMode ?? 'wysiwyg');
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => initialSessionRef.current?.recentFiles ?? []);
@@ -259,6 +268,33 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('markforge-local-search', handleLocalSearch);
   }, []);
 
+  const handleOpenPublish = useCallback((tab: 'rich' | 'cards' = 'rich') => {
+    setPublishModal({ isOpen: true, initialTab: tab });
+  }, []);
+
+  const handleCreateWikiNote = useCallback(
+    async (targetName: string) => {
+      const cleanName = targetName.trim().replace(/[\\/:*?"<>|]/g, '-');
+      if (!cleanName) return;
+      const fileName = /\.(md|markdown)$/i.test(cleanName) ? cleanName : `${cleanName}.md`;
+      const baseDir =
+        folderPath ||
+        (activeTab?.path ? activeTab.path.replace(/[\\/][^\\/]+$/, '') : null);
+      if (!baseDir || !window.electronAPI?.createFile) {
+        alert('请先打开工作区文件夹或保存当前文档，再创建双链笔记。');
+        return;
+      }
+      const res = await window.electronAPI.createFile(baseDir, fileName);
+      if (res?.path) {
+        await openFileByPath(res.path);
+        handleRefreshFolder();
+      } else {
+        alert(`无法创建笔记「${fileName}」（文件可能已存在或路径无权限）。`);
+      }
+    },
+    [folderPath, activeTab?.path, openFileByPath, handleRefreshFolder]
+  );
+
   const handleSetEditorMode = useCallback((mode: EditorMode) => {
     setEditorMode(mode);
     window.dispatchEvent(new CustomEvent('markforge-set-editor-mode', { detail: { mode } }));
@@ -348,6 +384,8 @@ export const App: React.FC = () => {
       { id: 'cmd-exp-img', category: '导出', label: '导出为全文档长图 (PNG)', onExecute: handleExportImage },
       { id: 'cmd-exp-md', category: '导出', label: '导出为 Markdown (.md)', onExecute: () => handleExportText('md') },
       { id: 'cmd-exp-txt', category: '导出', label: '导出为纯文本 (.txt)', onExecute: () => handleExportText('txt') },
+      { id: 'cmd-pub-rich', category: '导出', label: '公众号 / 知乎富文本排版中心', onExecute: () => handleOpenPublish('rich') },
+      { id: 'cmd-pub-cards', category: '导出', label: '生成社交知识卡片 (3:4 / 1:1 PNG)', onExecute: () => handleOpenPublish('cards') },
       { id: 'cmd-mode-wysiwyg', category: '视图', label: '切换为所见即所得模式 (WYSIWYG)', onExecute: () => handleSetEditorMode('wysiwyg') },
       { id: 'cmd-mode-ir', category: '视图', label: '切换为即时渲染模式 (IR)', onExecute: () => handleSetEditorMode('ir') },
       { id: 'cmd-mode-source', category: '视图', label: '切换源代码模式', shortcut: 'Ctrl+/', onExecute: handleToggleSourceMode },
@@ -370,6 +408,17 @@ export const App: React.FC = () => {
           setSearchFocusTrigger(Date.now());
         },
       },
+      {
+        id: 'cmd-links',
+        category: '导航',
+        label: '打开侧栏双向链接与出链面板',
+        onExecute: () => {
+          setSidebarOpen(true);
+          setSidebarTab('links');
+        },
+      },
+      { id: 'cmd-graph', category: '工具', label: '打开双链知识图谱 (Knowledge Graph)', onExecute: () => setIsGraphOpen(true) },
+      { id: 'cmd-sync', category: '工具', label: '打开 Git / WebDAV 同步中心', onExecute: () => setIsSyncOpen(true) },
       { id: 'cmd-shortcuts', category: '帮助', label: '查看快捷键速查手册', shortcut: 'F1', onExecute: () => setIsShortcutsOpen(true) },
       { id: 'cmd-release', category: '帮助', label: '查看版本更新日志', onExecute: () => setIsReleaseNotesOpen(true) },
       { id: 'cmd-devtools', category: '帮助', label: '切换开发者模式 (DevTools)', shortcut: 'F12', onExecute: handleToggleDevTools },
@@ -381,6 +430,7 @@ export const App: React.FC = () => {
       handleSaveFile,
       handleSaveFileAs,
       handleRevealInExplorer,
+      handleOpenPublish,
       handleSetEditorMode,
       handleToggleSourceMode,
       handleToggleTheme,
@@ -461,6 +511,9 @@ export const App: React.FC = () => {
           onSetEditorMode={handleSetEditorMode}
           isDevToolsOpen={isDevToolsOpen}
           onToggleDevTools={handleToggleDevTools}
+          onOpenPublish={handleOpenPublish}
+          onOpenGraph={() => setIsGraphOpen(true)}
+          onOpenSyncCenter={() => setIsSyncOpen(true)}
         />
       )}
 
@@ -494,6 +547,10 @@ export const App: React.FC = () => {
             onLoadFolderChildren={handleLoadFolderChildren}
             onOpenWorkspaceMatch={handleOpenWorkspaceMatch}
             markdownContent={activeTab?.content || ''}
+            activeFilePath={activeTab?.path}
+            onOpenWikiNote={openFileByPath}
+            onCreateWikiNote={handleCreateWikiNote}
+            onOpenGraph={() => setIsGraphOpen(true)}
             activeTab={sidebarTab}
             onTabChange={setSidebarTab}
             searchFocusTrigger={searchFocusTrigger}
@@ -528,6 +585,8 @@ export const App: React.FC = () => {
               documentPath={activeTab?.path}
               workspacePath={folderPath}
               onPreviewImage={setPreviewImagePath}
+              fileTree={fileTree}
+              onOpenWikiNote={openFileByPath}
             />
           </div>
         </main>
@@ -592,6 +651,30 @@ export const App: React.FC = () => {
       <ImagePreviewModal
         imagePath={previewImagePath}
         onClose={() => setPreviewImagePath(null)}
+      />
+
+      <PublishModal
+        isOpen={publishModal.isOpen}
+        onClose={() => setPublishModal(prev => ({ ...prev, isOpen: false }))}
+        markdown={activeTab?.content || ''}
+        docTitle={baseDocTitle}
+        docPath={activeTab?.path}
+        initialTab={publishModal.initialTab}
+      />
+
+      <KnowledgeGraphModal
+        isOpen={isGraphOpen}
+        onClose={() => setIsGraphOpen(false)}
+        folderPath={folderPath}
+        activeFilePath={activeTab?.path}
+        onSelectNote={openFileByPath}
+      />
+
+      <SyncCenterModal
+        isOpen={isSyncOpen}
+        onClose={() => setIsSyncOpen(false)}
+        folderPath={folderPath}
+        onRefreshWorkspace={handleRefreshFolder}
       />
     </div>
   );
