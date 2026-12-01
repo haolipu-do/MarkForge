@@ -127,7 +127,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     setCoords({ left, top, flipLeft, flipUp });
   }, [isOpen, x, y, isInTable, targetLink, targetImage]);
 
-  // Clamp active submenu vertically inside the viewport so bottom items are never clipped
+  // 在视口内垂直钳制子菜单位置，防止底部菜单项被裁切遮挡
   useLayoutEffect(() => {
     const el = submenuRef.current;
     if (!isOpen || !activeSubmenu || !el) return;
@@ -236,7 +236,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           </div>
         )}
 
-        {/* Quick Actions Bar */}
+        {/* 快捷剪贴操作栏 */}
         <div className="flex items-center justify-between px-1 py-1 bg-white/[0.04] rounded-lg mb-1.5 border border-white/5">
           {[
             { cmd: 'cut', label: '剪切', shortcut: 'Ctrl+X', icon: Scissors, needSel: true },
@@ -267,7 +267,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           })}
         </div>
 
-        {/* Copy / Paste As Submenu */}
+        {/* 多格式复制子菜单 */}
         {renderSubmenu(
           'copy-as',
           <>
@@ -293,7 +293,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
         <div className="h-[1px] bg-white/10 my-1" />
 
-        {/* Formatting Icon Matrix */}
+        {/* 行内格式图标矩阵 */}
         <div className="p-1 bg-white/[0.03] rounded-lg border border-white/5 space-y-1 mb-1">
           {[ROW1_TOOLS, ROW2_TOOLS].map((row, rIdx) => (
             <div key={rIdx} className="flex items-center justify-between gap-1">
@@ -319,7 +319,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
         <div className="h-[1px] bg-white/10 my-1" />
 
-        {/* Paragraph Submenu */}
+        {/* 段落结构子菜单 */}
         {renderSubmenu(
           'paragraph',
           <>
@@ -350,7 +350,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           </>
         )}
 
-        {/* Insert Submenu */}
+        {/* 插入块元素子菜单 */}
         {renderSubmenu(
           'insert',
           <>
@@ -374,7 +374,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           </>
         )}
 
-        {/* Table Submenu */}
+        {/* 表格操作子菜单 */}
         {isInTable && (
           <>
             <div className="h-[1px] bg-white/10 my-1" />

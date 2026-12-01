@@ -33,6 +33,9 @@ export interface SessionSnapshot {
   recentFiles: RecentFileEntry[];
 }
 
+/**
+ * 将文件路径去重并置顶加入最近打开历史列表（受最大保留条数限制）
+ */
 export function addRecentFile(list: RecentFileEntry[], filePath: string): RecentFileEntry[] {
   const clean = filePath.trim();
   if (!clean) return list;
@@ -42,6 +45,9 @@ export function addRecentFile(list: RecentFileEntry[], filePath: string): Recent
   return [{ path: clean, name, openedAt: Date.now() }, ...filtered].slice(0, MAX_RECENT_FILES);
 }
 
+/**
+ * 将当前工作区目录、打开的标签页、草稿内容与最近文件快照持久化至 localStorage
+ */
 export function saveSessionSnapshot(snapshot: SessionSnapshot): void {
   try {
     const compactTabs: PersistedTab[] = snapshot.tabs.map(tab => {
@@ -70,6 +76,9 @@ export function saveSessionSnapshot(snapshot: SessionSnapshot): void {
   }
 }
 
+/**
+ * 从 localStorage 读取并校验上一次保存的工作区会话快照
+ */
 export function loadSessionSnapshot(): SessionSnapshot | null {
   try {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY);

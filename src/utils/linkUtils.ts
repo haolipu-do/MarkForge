@@ -10,8 +10,7 @@ export interface ExtractedLinkInfo {
 }
 
 /**
- * Extracts link href/text from standard `<a>` tags, Vditor IR `[data-type="a"]` nodes,
- * or fallback `[data-href]` elements.
+ * 从标准 `<a>` 标签、Vditor IR `[data-type="a"]` 节点或兜底 `[data-href]` 元素中提取链接地址与文本。
  */
 export function extractLinkInfo(target: HTMLElement | null): ExtractedLinkInfo | null {
   if (!target) return null;
@@ -47,8 +46,7 @@ export function extractLinkInfo(target: HTMLElement | null): ExtractedLinkInfo |
 }
 
 /**
- * Smoothly scrolls an editor reset container to the matching heading anchor or title text
- * and highlights the target heading briefly.
+ * 平滑滚动编辑区容器至匹配的标题锚点或标题文本位置，并对目标标题执行短暂高亮提示。
  */
 export function scrollToHeadingByAnchor(
   targetHref: string,
@@ -131,7 +129,9 @@ export function scrollToHeadingByAnchor(
   return true;
 }
 
-/** Opens an external URL via Electron's shell handler or browser fallback. */
+/**
+ * 通过 Electron 外链处理器或浏览器降级方案打开外部 URL
+ */
 export function openExternalLink(href: string) {
   if (window.electronAPI?.openExternal) {
     window.electronAPI.openExternal(href);

@@ -15,20 +15,26 @@ interface UseTabsOptions {
   onFileOpened?: (filePath: string) => void;
 }
 
+/**
+ * 自动探测文档文本当前使用的行尾换行符类型（CRLF 或 LF）
+ */
 export function detectLineEnding(content: string): 'CRLF' | 'LF' {
   if (content.includes('\r\n')) return 'CRLF';
   if (content.includes('\n')) return 'LF';
   return 'CRLF';
 }
 
+/**
+ * 将文档正文统一转换为指定的行尾换行符格式（CRLF 或 LF）
+ */
 export function applyLineEnding(content: string, lineEnding: 'CRLF' | 'LF'): string {
   const normalized = content.replace(/\r\n/g, '\n');
   return lineEnding === 'CRLF' ? normalized.replace(/\n/g, '\r\n') : normalized;
 }
 
 /**
- * Manages open editor tabs, local auto-save, system "Open with" events,
- * and unsaved-changes close confirmation flow.
+ * 管理编辑器已打开标签页、本地静默自动保存、系统「打开方式」文件传入事件
+ * 以及未保存文档关闭前的确认弹窗流程。
  */
 export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDetected, onPreviewImage, onFileOpened }: UseTabsOptions = {}) {
   const [tabs, setTabs] = useState<TabItem[]>([
@@ -52,7 +58,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
   const pendingTab = pendingClose ? tabs.find(t => t.id === pendingClose.tabId) : null;
   const activeTabScrollTop = scrollPositionsRef.current[activeTabId] || 0;
 
-  // Auto-save debounce for opened local files
+  // 已打开本地文件的防抖自动保存
   useEffect(() => {
     if (!activeTab || !activeTab.path || !activeTab.isDirty) return;
     const timer = setTimeout(async () => {
@@ -71,7 +77,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     return () => clearTimeout(timer);
   }, [activeTab?.content, activeTab?.isDirty, activeTab?.path, lineEnding]);
 
-  // Store per-tab scroll position in a ref to avoid triggering full React tree re-renders on scroll
+  // 使用 ref 记录每个标签页的滚动位置，避免滚动时触发整棵 React 组件树重渲染
   const handleScrollChange = useCallback((scrollTop: number) => {
     scrollPositionsRef.current[activeTabId] = scrollTop;
   }, [activeTabId]);
@@ -226,7 +232,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
           setActiveTabId(existing.id);
           return prev;
         }
-        // Replace pristine welcome tab directly so external open shows user's file right away
+        // 若当前仅有未修改的欢迎页，直接替换之以立即呈现外部打开的文档
         if (prev.length === 1 && prev[0].name === '欢迎使用.md' && !prev[0].path && !prev[0].isDirty) {
           setActiveTabId(newTabId);
           return [newTab];
@@ -239,7 +245,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     }
   }, []);
 
-  // Listen to external OS "Open with" or cold start file arguments
+  // 监听操作系统外部「打开方式」传入及冷启动文件路径参数
   useEffect(() => {
     window.electronAPI?.getInitialFile?.().then(filePath => {
       if (filePath) openFileByPath(filePath);

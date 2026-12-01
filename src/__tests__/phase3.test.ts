@@ -1,3 +1,8 @@
+/**
+ * @file src/__tests__/phase3.test.ts
+ * @description Phase 3 双链（WikiLink）解析、工作区目标匹配、富文本排版主题与知识卡片构建单元测试
+ * @module 自动化测试套件
+ */
 import { describe, expect, it } from 'vitest';
 import { extractWikiLinks, resolveWikiTarget } from '../utils/wikiLinks';
 import {

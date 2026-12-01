@@ -46,12 +46,12 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // Theme state
+  // 昼夜主题状态
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return (localStorage.getItem('markforge-theme') as 'light' | 'dark') || 'dark';
   });
 
-  // Layout & UI state
+  // 布局与界面弹窗状态
   const [isZenMode, setIsZenMode] = useState(false);
   const [isSlideMode, setIsSlideMode] = useState(false);
   const [isTypewriterMode, setIsTypewriterMode] = useState(false);
@@ -82,7 +82,7 @@ export const App: React.FC = () => {
     setRecentFiles(prev => addRecentFile(prev, filePath));
   }, []);
 
-  // Decoupled Tabs & Workspace hooks (linked cleanly via ref to avoid circular deps)
+  // 解耦标签页与工作区状态 Hooks（通过 ref 衔接以避免循环依赖）
   const refreshFolderRef = useRef<() => void>();
   const {
     tabs,
@@ -134,7 +134,7 @@ export const App: React.FC = () => {
 
   refreshFolderRef.current = handleRefreshFolder;
 
-  // Restore last workspace, tabs, and unsaved drafts once on startup
+  // 启动时一次性恢复上次打开的工作区、标签页与未保存草稿
   useEffect(() => {
     if (isInstaller || sessionRestoredRef.current) return;
     const saved = initialSessionRef.current;
@@ -166,7 +166,7 @@ export const App: React.FC = () => {
                   restored.push({ id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false });
                 }
               } catch {
-                // File no longer exists on disk
+                // 磁盘上的文件已不存在
               }
             } else if (typeof t.content === 'string') {
               restored.push({
@@ -208,7 +208,7 @@ export const App: React.FC = () => {
     };
   }, [isInstaller, setActiveTabId, setFileTree, setFolderPath, setTabs]);
 
-  // Persist workspace session & drafts cleanly (debounced)
+  // 防抖持久化工作区会话现场与草稿内容
   useEffect(() => {
     if (isInstaller || !sessionRestoredRef.current) return;
     const timer = setTimeout(() => {
@@ -238,7 +238,7 @@ export const App: React.FC = () => {
     [openFileByPath]
   );
 
-  // Sync active document / workspace directory context to Electron main process for relative local image rendering
+  // 向 Electron 主进程同步当前活动文档与工作区目录上下文，用于相对路径本地图片渲染
   useEffect(() => {
     window.electronAPI?.setWorkspaceContext?.({
       docPath: activeTab?.path || null,
@@ -246,7 +246,7 @@ export const App: React.FC = () => {
     });
   }, [activeTab?.path, folderPath]);
 
-  // Sync DevTools state from Electron main process
+  // 从 Electron 主进程同步开发者工具 (DevTools) 开关状态
   useEffect(() => {
     window.electronAPI?.isDevToolsOpened?.().then(open => {
       if (typeof open === 'boolean') setIsDevToolsOpen(open);
@@ -257,7 +257,7 @@ export const App: React.FC = () => {
     return () => cleanup?.();
   }, []);
 
-  // Local Search event listener from Editor context menu
+  // 监听编辑器右键菜单派发的本地搜索事件
   useEffect(() => {
     const handleLocalSearch = () => {
       setSidebarOpen(true);

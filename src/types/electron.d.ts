@@ -100,7 +100,7 @@ export interface ElectronAPI {
   exportCards?: (title: string, cardsHtml: string[], options?: { theme?: 'light' | 'dark'; baseHref?: string; width?: number }) => Promise<string[] | null>;
   copyRichText?: (html: string, text: string) => Promise<boolean>;
 
-  // WikiLinks & Sync
+  // 双链与同步中心
   scanWorkspaceLinks?: (dirPath: string) => Promise<{ nodes: ScannedWikiNode[]; edges: ScannedWikiEdge[] }>;
   gitStatus?: (dirPath: string) => Promise<GitStatusResult>;
   gitInit?: (dirPath: string) => Promise<{ ok: boolean; stdout: string; stderr: string }>;
@@ -112,13 +112,13 @@ export interface ElectronAPI {
   webdavPushWorkspace?: (dirPath: string, cfg: { url: string; username: string; password: string; remoteDir: string }) => Promise<{ ok: boolean; uploaded: number; message: string }>;
   webdavPullWorkspace?: (dirPath: string, cfg: { url: string; username: string; password: string; remoteDir: string }) => Promise<{ ok: boolean; downloaded: number; message: string }>;
 
-  // System
+  // 系统调用
   showItemInFolder: (filePath: string) => void;
   openExternal: (url: string) => Promise<boolean>;
   getInitialFile: () => Promise<string | null>;
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => () => void;
 
-  // Installer
+  // 安装向导
   installer?: {
     isInstallerMode: () => Promise<boolean>;
     getDefaultPath: () => Promise<string>;

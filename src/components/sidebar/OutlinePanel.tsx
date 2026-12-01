@@ -38,7 +38,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   const domHeadingsRef = useRef<HTMLElement[]>([]);
   const listContainerRef = useRef<HTMLDivElement>(null);
 
-  // Single-pass zero-split heading parser (handles 300k+ char docs without allocating line arrays)
+  // 单遍零分割标题解析器（无需分配行数组即可极速解析 30 万+ 字符大文档）
   const headings = useMemo(() => {
     if (!markdownContent) return [];
     const list: { level: number; text: string; line: number; index: number }[] = [];
@@ -101,7 +101,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, [isVirtualized]);
 
-  // Track active heading via IntersectionObserver (zero forced layout / offsetTop reflows on 300k+ docs)
+  // 通过 IntersectionObserver 追踪当前活动标题（避免 30 万+ 字符文档上 offsetTop 引发强制重排）
   useEffect(() => {
     if (!isActive) return;
 
@@ -212,7 +212,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
 
       if (!targetH) return;
 
-      // Use instant scroll on large documents (>80 headings) and skip pre-scroll getBoundingClientRect reflow
+      // 超大文档（>80 个标题）采用即时滚动并跳过滚动前的 getBoundingClientRect 重排计算
       const useInstant = headings.length > 80 || Math.abs(targetH.getBoundingClientRect().top) > 800;
 
       isNavigatingRef.current = true;

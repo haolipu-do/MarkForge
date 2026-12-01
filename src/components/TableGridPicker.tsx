@@ -37,7 +37,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
         e.preventDefault();
         onClose();
       } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) {
-        // Direct Enter inserts
+        // 直接回车确认插入表格
         onInsert(hoverRows, hoverCols);
         onClose();
       }
@@ -45,7 +45,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
 
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        // Check if click was on the toolbar table button
+        // 判断点击是否落在工具栏表格按钮上
         const target = e.target as HTMLElement;
         if (target.closest('.vditor-toolbar button[data-type="table"]')) return;
         onClose();
@@ -82,7 +82,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
       style={style}
       className="table-toolbar-popover rounded-xl shadow-2xl p-3.5 w-72 text-xs select-none backdrop-blur animate-in fade-in duration-150"
     >
-      {/* Title Header */}
+      {/* 顶部标题栏 */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)] text-[var(--text-heading)]">
         <div className="flex items-center gap-1.5 font-semibold text-xs">
           <Table className="w-4 h-4 text-sky-400" />
@@ -92,7 +92,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
         <CloseButton onClick={onClose} size="sm" />
       </div>
 
-      {/* Grid Hover Dimension Display */}
+      {/* 悬停维度实时提示 */}
       <div className="flex items-center justify-between mb-2 px-1 text-[var(--text-primary)]">
         <span className="text-[11px] text-[var(--text-muted)]">滑动选择尺寸：</span>
         <span className="font-bold text-sky-400 text-xs font-mono">
@@ -100,7 +100,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
         </span>
       </div>
 
-      {/* Visual Interactive Matrix */}
+      {/* 可视化交互式网格矩阵 */}
       <div 
         className="grid gap-1 p-1 bg-zinc-900/60 dark:bg-black/40 rounded-lg border border-[var(--border-subtle)] mb-3"
         style={{
@@ -136,7 +136,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
         )}
       </div>
 
-      {/* Quick Presets */}
+      {/* 常用规格快捷预设 */}
       <div className="flex items-center gap-1.5 mb-3">
         <span className="text-[10px] text-[var(--text-muted)] shrink-0">预设：</span>
         {[
@@ -157,7 +157,7 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
         ))}
       </div>
 
-      {/* Custom Dimension Input */}
+      {/* 自定义行列维度输入 */}
       <form onSubmit={handleCustomInsert} className="flex items-center gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
         <div className="flex items-center gap-1 flex-1">
           <input

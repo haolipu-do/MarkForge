@@ -28,7 +28,7 @@ html:not(.dark) .vditor-wysiwyg__block[data-type="code-block"] {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
 }
 
-/* Remove wrapping backticks & ugly WYSIWYG gutter markers (</>) */
+/* 移除包裹反引号及多余的 WYSIWYG 边栏标记 (</>) */
 .vditor-ir__node[data-type="code-block"]::before,
 .vditor-ir__node[data-type="code-block"]::after,
 .vditor-ir__node--expand[data-type="code-block"]::before,
@@ -46,7 +46,7 @@ html:not(.dark) .vditor-wysiwyg__block[data-type="code-block"] {
   pointer-events: none !important;
 }
 
-/* Bottom-right Language Selector Pill (IR & WYSIWYG) */
+/* 右下角语言选择徽章（IR 与 WYSIWYG 模式） */
 .vditor-ir__node[data-type="code-block"] [data-type="code-block-info"],
 .vditor-ir__node:not(.vditor-ir__node--expand)[data-type="code-block"] [data-type="code-block-info"],
 .vditor-ir__node--expand[data-type="code-block"] [data-type="code-block-info"],
@@ -130,7 +130,7 @@ html:not(.dark) .vditor-ir__node[data-type="code-block"] [data-type="code-block-
   box-shadow: 0 2px 8px rgba(2, 132, 199, 0.2) !important;
 }
 
-/* WYSIWYG block floating toolbar */
+/* WYSIWYG 代码块悬浮工具栏 */
 .vditor-wysiwyg .vditor-panel.vditor-panel--none {
   background-color: rgba(32, 33, 39, 0.95) !important;
   backdrop-filter: blur(8px) !important;
@@ -167,7 +167,7 @@ html:not(.dark) .vditor-wysiwyg .vditor-panel.vditor-panel--none .vditor-input {
   border-color: #cbd5e1 !important;
 }
 
-/* Unified Code Block Grid Overlay (Regular Code Blocks: IR & WYSIWYG) */
+/* 统一代码块网格叠加层（普通代码块：IR 与 WYSIWYG 模式） */
 .vditor-ir__node[data-type="code-block"]:not(.mf-code-special),
 .vditor-wysiwyg__block[data-type="code-block"]:not(.mf-code-special) {
   display: grid !important;
@@ -299,7 +299,7 @@ html:not(.dark) .vditor-wysiwyg__block[data-type="code-block"] .vditor-wysiwyg__
   font-family: var(--font-mono) !important;
 }
 
-/* Zero-Jitter Copy Button */
+/* 零抖动复制按钮 */
 .vditor-copy {
   position: absolute !important;
   top: 10px !important;
@@ -374,7 +374,7 @@ html:not(.dark) .vditor-copy span:hover {
   display: none !important;
 }
 
-/* Pure Source Code Mode (.vditor-sv) */
+/* 纯源码模式 (.vditor-sv) */
 .vditor-sv {
   font-family: var(--font-mono) !important;
   font-size: 13px !important;
@@ -392,7 +392,7 @@ html:not(.dark) .vditor-sv {
   color: #18181b !important;
 }
 
-/* Line Numbers */
+/* 行号列样式 */
 .vditor-linenumber__rows {
   top: 1em !important;
   left: 0 !important;

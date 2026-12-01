@@ -724,13 +724,13 @@ namespace MarkForgeInstaller
             int w = ClientSize.Width;
             int h = ClientSize.Height;
 
-            // Deep dark studio background
+            // 深色工作室风格背景
             using (var bgBrush = new SolidBrush(Color.FromArgb(18, 19, 24)))
             {
                 g.FillRectangle(bgBrush, 0, 0, w, h);
             }
 
-            // Subtle top ambient spotlight
+            // 顶部柔和环境光晕
             using (var glowPath = new GraphicsPath())
             {
                 glowPath.AddEllipse(w / 2 - S(220), -S(90), S(440), S(240));
@@ -742,7 +742,7 @@ namespace MarkForgeInstaller
                 }
             }
 
-            // Minimal floating top chrome (no thick divider bar)
+            // 极简悬浮顶栏（无粗分割线）
             using (var fVer = new Font("Consolas", 8.5f, FontStyle.Regular))
             using (var bVer = new SolidBrush(Color.FromArgb(92, 92, 102)))
             {
@@ -784,7 +784,7 @@ namespace MarkForgeInstaller
             else if (_state == State.Completed) PaintCompleted(g, w, h);
             else PaintError(g, w, h);
 
-            // Outer rounded card border
+            // 外层圆角卡片边框
             using (var gp = RoundRect(new Rectangle(0, 0, w - 1, h - 1), S(16)))
             using (var bp = new Pen(Color.FromArgb(63, 63, 72), 1))
             {
@@ -872,7 +872,7 @@ namespace MarkForgeInstaller
             Rectangle btnRect = new Rectangle(w / 2 - S(140), S(288) - shift, S(280), S(44));
             PaintPrimaryButton(g, btnRect, "install", _isUpgradeMode ? "覆 盖 更 新" : "立 即 安 装");
 
-            // Collapsible Custom Directory Drawer (580px centered)
+            // 可折叠的自定义安装路径抽屉面板（580px 居中）
             int boxW = S(580);
             int boxX = (w - boxW) / 2;
             int footY = h - S(56);
@@ -929,7 +929,7 @@ namespace MarkForgeInstaller
                 _pathBox.Visible = false;
             }
 
-            // Minimal Footer Bar (580px centered)
+            // 极简底部操作栏（580px 居中）
             using (var p = new Pen(Color.FromArgb(38, 39, 48), 1))
             {
                 g.DrawLine(p, boxX, footY, boxX + boxW, footY);

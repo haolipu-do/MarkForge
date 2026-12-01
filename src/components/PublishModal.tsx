@@ -39,7 +39,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [renderedBodyHtml, setRenderedBodyHtml] = useState('');
   const [copied, setCopied] = useState(false);
 
-  // Knowledge card options
+  // 知识卡片导出参数
   const [cardRatio, setCardRatio] = useState<'3:4' | '1:1'>('3:4');
   const [cardAuthor, setCardAuthor] = useState('MarkForge 墨拓笔记');
   const [cardIndex, setCardIndex] = useState(0);
@@ -55,7 +55,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     }
   }, [isOpen, initialTab]);
 
-  // Render full document HTML for WeChat / Zhihu tab
+  // 渲染公众号 / 知乎标签页对应的完整文档 HTML
   useEffect(() => {
     if (!isOpen || activeTab !== 'rich') return;
     let cancelled = false;
@@ -71,7 +71,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     return formatHtmlForPublish(renderedBodyHtml, themeId, { convertLinksToFootnotes });
   }, [renderedBodyHtml, themeId, convertLinksToFootnotes]);
 
-  // Render slides for Knowledge Cards tab
+  // 按分页符渲染知识卡片列表
   const cardSlides = useMemo(() => splitMarkdownSlides(markdown), [markdown]);
 
   useEffect(() => {
@@ -168,7 +168,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="内容出版与分发中心" maxWidthClass="max-w-5xl" className="h-[84vh] rounded-xl">
-      {/* Header */}
+      {/* 弹窗头部 */}
       <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <div className="p-1.5 rounded-lg bg-sky-500/15 text-sky-400">
@@ -205,9 +205,9 @@ export const PublishModal: React.FC<PublishModalProps> = ({
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* 主内容区 */}
       <div className="flex-1 flex overflow-hidden min-h-0">
-        {/* Left Controls */}
+        {/* 左侧参数控制区 */}
         <div className="w-64 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-4 flex flex-col justify-between shrink-0 overflow-y-auto">
           <div className="space-y-4">
             <div>
@@ -321,7 +321,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           </div>
         </div>
 
-        {/* Right Live Preview */}
+        {/* 右侧实时效果预览区 */}
         <div className="flex-1 bg-zinc-200/70 dark:bg-zinc-950/70 overflow-y-auto p-6 flex flex-col items-center">
           {activeTab === 'rich' ? (
             <div className="w-full max-w-[700px] bg-white rounded-xl shadow-xl border border-zinc-200 p-8">

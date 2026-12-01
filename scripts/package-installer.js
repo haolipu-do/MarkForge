@@ -19,7 +19,7 @@ if (!fs.existsSync(unpackedDir)) {
   process.exit(1);
 }
 
-// Remove any stale installer binary or temp payload
+// 移除残留的旧安装器二进制文件或临时压缩包
 try { fs.unlinkSync(path.join(unpackedDir, 'MarkForge-Installer.exe')); } catch {}
 try { fs.unlinkSync(payloadZip); } catch {}
 try { fs.unlinkSync(outExe); } catch {}
@@ -58,7 +58,7 @@ const cscCmd = [
 
 execSync(cscCmd, { stdio: 'inherit' });
 
-// Cleanup temporary payload.zip
+// 清理临时压缩包 payload.zip
 try { fs.unlinkSync(payloadZip); } catch {}
 
 const finalSizeMB = (fs.statSync(outExe).size / 1048576).toFixed(2);

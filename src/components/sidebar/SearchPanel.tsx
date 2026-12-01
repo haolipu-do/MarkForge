@@ -30,6 +30,9 @@ function stripMarkdownForJump(s: string): string {
     .toLowerCase();
 }
 
+/**
+ * 在编辑区 DOM 中定位检索命中文本，平滑滚动至视野居中并执行短暂背景高亮提示
+ */
 export function scrollAndHighlightInEditor(
   editorEl: HTMLElement | null,
   lineText: string,
@@ -101,7 +104,7 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Zero-split single-pass scan for current document
+  // 当前文档零行数组单遍扫描
   const { matches, truncated } = useMemo(() => {
     if (scope !== 'current') return { matches: [], truncated: false };
     const trimmed = debouncedQuery.trim();
@@ -141,7 +144,7 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
     return { matches: results, truncated: hasMore };
   }, [scope, debouncedQuery, markdownContent, caseSensitive]);
 
-  // Cross-file workspace search via Electron IPC
+  // 通过 Electron IPC 执行工作区跨文件检索
   useEffect(() => {
     if (scope !== 'workspace' || !folderPath || !debouncedQuery.trim()) {
       setWorkspaceMatches([]);
@@ -193,7 +196,7 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
 
   return (
     <div className="space-y-2.5">
-      {/* Scope Switcher */}
+      {/* 检索范围切换器 */}
       <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px]">
         <button
           type="button"
@@ -225,7 +228,7 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
         </button>
       </div>
 
-      {/* Search Input + Case Toggle */}
+      {/* 搜索输入框与大小写切换 */}
       <div className="flex items-center gap-1 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] focus-within:border-sky-500 rounded px-2 py-1">
         <input
           ref={searchRef}

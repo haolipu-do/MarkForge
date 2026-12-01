@@ -130,10 +130,10 @@ export const Installer: React.FC = () => {
 
   return (
     <div className="w-[800px] h-[500px] bg-[#121318] text-zinc-100 rounded-2xl border border-zinc-700/60 shadow-[0_32px_90px_rgba(0,0,0,0.75)] flex flex-col select-none overflow-hidden font-sans relative">
-      {/* Subtle Top Spotlight */}
+      {/* 顶部柔和光晕装饰 */}
       <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[440px] h-[240px] bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Minimal Floating Top Chrome */}
+      {/* 极简悬浮顶部栏 */}
       <div
         className="relative z-20 h-12 px-5 flex items-center justify-between shrink-0"
         style={{ WebkitAppRegion: 'drag' } as any}
@@ -161,7 +161,7 @@ export const Installer: React.FC = () => {
         </div>
       </div>
 
-      {/* Unified Centered Content */}
+      {/* 居中主安装流程区 */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-between px-12 pb-8 pt-2">
         {installState === 'ready' && (
           <div className="w-full max-w-[580px] flex-1 flex flex-col items-center justify-between">

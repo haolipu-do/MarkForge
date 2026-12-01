@@ -100,7 +100,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
       style={style}
       className="table-toolbar-popover rounded-xl shadow-2xl p-3 w-80 text-xs select-none backdrop-blur animate-in fade-in duration-150"
     >
-      {/* Title Header with Row/Col indicator */}
+      {/* 顶部标题与当前行列坐标指示器 */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)] text-[var(--text-heading)]">
         <div className="flex items-center gap-1.5 font-semibold text-xs">
           <Table className="w-4 h-4 text-sky-400" />
@@ -114,7 +114,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         <CloseButton onClick={onClose} size="sm" />
       </div>
 
-      {/* Row & Column Insertion Group */}
+      {/* 插入行/列操作组 */}
       <div className="mb-2.5">
         <div className="text-[10px] font-semibold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
           行列插入
@@ -159,7 +159,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         </div>
       </div>
 
-      {/* Row & Column Movement Group */}
+      {/* 移动行/列操作组 */}
       <div className="mb-2.5">
         <div className="text-[10px] font-semibold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
           行列位置移动
@@ -211,7 +211,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         </div>
       </div>
 
-      {/* Alignment Group */}
+      {/* 列对齐方式操作组 */}
       <div className="mb-2.5">
         <div className="text-[10px] font-semibold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
           当前列对齐
@@ -250,7 +250,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         </div>
       </div>
 
-      {/* Format & Copy Group */}
+      {/* 表格源码格式化与复制操作组 */}
       <div className="grid grid-cols-2 gap-1.5 mb-2.5 pt-2 border-t border-[var(--border-subtle)]">
         <button
           onClick={handleCopy}
@@ -287,7 +287,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         </button>
       </div>
 
-      {/* Deletion Group */}
+      {/* 删除行/列/整表操作组 */}
       <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-1.5">
         <button
           onClick={() => { onAction('delete-row'); onClose(); }}

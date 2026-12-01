@@ -16,7 +16,9 @@ export interface HoverLinkTooltipState {
   isInternal: boolean;
 }
 
-/** Floating Ctrl+Click guidance tooltip shown when hovering internal or external links. */
+/**
+ * 鼠标悬停于内部或外部链接时展示的 Ctrl+Click 跳转引导浮窗
+ */
 export const LinkHoverTooltip: React.FC<{ tooltip: HoverLinkTooltipState | null }> = ({ tooltip }) => {
   if (!tooltip || !tooltip.visible) return null;
 

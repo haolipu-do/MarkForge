@@ -14,8 +14,7 @@ function escapeHtmlFallback(text: string): string {
 }
 
 /**
- * Computes a `file://` base directory URL for resolving relative local assets (such as `./assets/image.png`)
- * inside exported HTML/PDF/PNG documents.
+ * 计算文档所在目录的 `file://` 基准路径，用于解析导出 HTML/PDF/PNG 中的相对本地图片资产（如 `./assets/image.png`）。
  */
 export function getDocumentBaseHref(filePath?: string): string | undefined {
   if (!filePath) return undefined;
@@ -60,10 +59,9 @@ function restoreHeadLink(id: string, snap: { existed: boolean; href: string | nu
 }
 
 /**
- * Renders raw Markdown offscreen using Vditor.preview so KaTeX, highlight.js, Mermaid SVGs,
- * task lists, and tables are fully materialized regardless of the current editor view mode.
- * Preserves the live editor's global #vditorContentTheme and #vditorHljsStyle <link> tags
- * so exporting light-themed PDFs in dark mode never mutates the main window appearance.
+ * 使用 Vditor.preview 离屏渲染原始 Markdown，使 KaTeX 公式、highlight.js 高亮、Mermaid SVG、
+ * 任务列表与表格在任意编辑视图下都能完整产出；同时保留主窗口全局 #vditorContentTheme 与 #vditorHljsStyle 标签，
+ * 避免深色模式下导出浅色 PDF 时影响主编辑区配色。
  */
 export async function renderMarkdownForExport(
   markdown: string,
@@ -102,7 +100,7 @@ export async function renderMarkdownForExport(
       },
     });
 
-    // Wait briefly so async Mermaid/chart SVG layout settles cleanly
+    // 短暂等待异步 Mermaid/图表 SVG 布局完全稳定
     await new Promise<void>(resolve => {
       requestAnimationFrame(() => setTimeout(resolve, 120));
     });

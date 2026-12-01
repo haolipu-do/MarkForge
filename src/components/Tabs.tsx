@@ -49,7 +49,7 @@ export const Tabs: React.FC<TabsProps> = ({
             key={tab.id}
             onClick={() => onSelectTab(tab.id)}
             onMouseDown={(e) => {
-              // Middle click to close tab
+              // 鼠标中键点击关闭标签页
               if (e.button === 1) {
                 e.preventDefault();
                 e.stopPropagation();
@@ -67,7 +67,7 @@ export const Tabs: React.FC<TabsProps> = ({
             <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-sky-600 dark:text-sky-400' : 'text-zinc-500'}`} />
             <span className="truncate">{tab.name}</span>
 
-            {/* Dirty indicator / Close button */}
+            {/* 未保存状态圆点与关闭按钮 */}
             <div className="flex items-center ml-1">
               {tab.isDirty && (
                 <span className="w-2 h-2 rounded-full bg-sky-600 dark:bg-sky-400 group-hover:hidden" />
@@ -86,7 +86,7 @@ export const Tabs: React.FC<TabsProps> = ({
         );
       })}
 
-      {/* New Tab Button */}
+      {/* 新建文档标签页按钮 */}
       <button
         onClick={onNewTab}
         className="p-1 ml-1 text-zinc-400 hover:text-zinc-200 hover:bg-[var(--bg-hover)] rounded transition-colors"

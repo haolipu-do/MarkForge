@@ -8,6 +8,9 @@ import path from 'path';
 import fs from 'fs';
 import { execSync, spawn } from 'child_process';
 
+/**
+ * 注册图形化安装向导模式所需的 IPC 通信通道
+ */
 export function registerInstallerIpc(
   isInstallerMode: boolean,
   getMainWindow: () => BrowserWindow | null,

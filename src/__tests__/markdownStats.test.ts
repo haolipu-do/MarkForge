@@ -1,3 +1,8 @@
+/**
+ * @file src/__tests__/markdownStats.test.ts
+ * @description Markdown 中英文字数统计、阅读时长与多级大纲解析单元测试
+ * @module 自动化测试套件
+ */
 import { describe, expect, it } from 'vitest';
 import { analyzeMarkdownContent } from '../utils/markdownStats';
 

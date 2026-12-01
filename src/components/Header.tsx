@@ -103,7 +103,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
       onDoubleClick={() => handleMaximize()}
       className="titlebar-drag select-none h-[42px] bg-[var(--bg-header)] border-b border-[var(--border-subtle)] flex items-center justify-between pl-3 pr-0 text-sm z-50 shrink-0"
     >
-      {/* Left: Brand & Data-Driven Radix Dropdown Menus */}
+      {/* 左侧：品牌标识与数据驱动 Radix 下拉菜单栏 */}
       <div className="titlebar-no-drag flex items-center gap-0.5 shrink-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
         <div
           onClick={onShowAbout}
@@ -125,7 +125,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
         />
       </div>
 
-      {/* Middle: Breadcrumb & Active Document */}
+      {/* 中部：面包屑与当前活动文档标题 */}
       <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] min-w-0 flex-1 justify-center px-2 overflow-hidden">
         <span className="hidden xl:inline shrink-0 text-zinc-500">知识库</span>
         <ChevronRight className="w-3 h-3 hidden xl:inline shrink-0 text-zinc-600" />
@@ -135,7 +135,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
         </span>
       </div>
 
-      {/* Right: Feature Toggles & Window Controls */}
+      {/* 右侧：功能快捷开关与窗口控制按钮 */}
       <div className="titlebar-no-drag flex items-center gap-1 h-full shrink-0" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
         <button
           onClick={onToggleSlideMode}

@@ -26,16 +26,25 @@ interface UseWorkspaceOptions {
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 const FILE_EXT_RE = /\.(md|markdown|txt|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
+/**
+ * 规范化文件或目录路径（统一正斜杠、去除末尾斜杠并转为小写以便跨平台比较）
+ */
 export function normalizePath(p: string): string {
   return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 }
 
+/**
+ * 判断候选路径是否与目标目录路径相同或位于其子层级内
+ */
 export function isSameOrChildPath(candidate: string, target: string): boolean {
   const c = normalizePath(candidate);
   const t = normalizePath(target);
   return c === t || c.startsWith(t + '/');
 }
 
+/**
+ * 在目录重命名后将子路径前缀重映射为新的目录前缀
+ */
 export function remapPathPrefix(candidate: string, oldPrefix: string, newPrefix: string): string {
   const sep = oldPrefix.includes('\\') ? '\\' : '/';
   const normOld = normalizePath(oldPrefix);
@@ -48,6 +57,9 @@ export function remapPathPrefix(candidate: string, oldPrefix: string, newPrefix:
   return candidate;
 }
 
+/**
+ * 递归将懒加载获得的子节点挂载到文件树中指定目录节点下
+ */
 export function attachChildrenToNode(items: FileItem[], dirPath: string, children: FileItem[]): FileItem[] {
   const targetNorm = normalizePath(dirPath);
   return items.map(item => {
@@ -63,7 +75,7 @@ export function attachChildrenToNode(items: FileItem[], dirPath: string, childre
 }
 
 /**
- * Manages workspace folder state, file tree updates, and CRUD file-action modal state.
+ * 管理本地知识库目录状态、文件树懒加载更新与文件增删改弹窗状态。
  */
 export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSidebarOpen }: UseWorkspaceOptions) {
   const [folderPath, setFolderPath] = useState<string | null>(null);

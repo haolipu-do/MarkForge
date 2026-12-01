@@ -51,7 +51,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
   return (
     <footer className="h-6 bg-[var(--status-bar-bg)] border-t border-[var(--border-subtle)] flex items-center justify-between px-3 text-[11px] text-[var(--text-muted)] select-none shrink-0">
-      {/* Left status & mode indicators (Typora-inspired </> Source toggle & DevTools trigger) */}
+      {/* 左侧：编辑模式切换、源码快捷键及 DevTools 触发器 */}
       <div className="flex items-center gap-2">
         <button
           onClick={onToggleSourceMode}
@@ -102,7 +102,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <span>{isSaved ? '已保存至本地' : '未保存变更'}</span>
         </div>
 
-        {/* Creative Mode Badges */}
+        {/* 创作辅助模式徽章 */}
         {(isTypewriterMode || isFocusMode || isAlwaysOnTop) && (
           <div className="hidden sm:flex items-center gap-1.5 ml-1">
             {isTypewriterMode && (
@@ -125,7 +125,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         )}
       </div>
 
-      {/* Right statistics */}
+      {/* 右侧：字数统计、换行符与实时保存状态 */}
       <div className="flex items-center gap-2.5">
         <div className="flex items-center gap-1">
           <AlignLeft className="w-3 h-3" />

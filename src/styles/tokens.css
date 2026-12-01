@@ -7,7 +7,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Base reset & typography */
+/* 基础样式重置与排版 */
 :root {
   --bg-canvas: #ffffff;
   --bg-sidebar: #f4f4f6;
@@ -33,9 +33,9 @@ html.dark {
   --bg-header: #121214;
   --bg-hover: #27272a;
   --bg-card: #202127;
-  --text-primary: #f4f4f5; /* High Contrast 13.5:1 */
-  --text-heading: #ffffff; /* 100% Pure Luminous White */
-  --text-muted: #a1a1aa;   /* Crisp Muted Text */
+  --text-primary: #f4f4f5; /* 高对比度 13.5:1 */
+  --text-heading: #ffffff; /* 100% 纯净亮白标题 */
+  --text-muted: #a1a1aa;   /* 清晰次要文本 */
   --border-subtle: #2e2e33;
   --border-strong: #3f3f46;
   --accent: #38bdf8;
@@ -63,7 +63,7 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Frameless Transparent Installer Mode */
+/* 无边框透明安装器模式 */
 html.installer-mode,
 body.installer-mode {
   background: transparent !important;
@@ -71,7 +71,7 @@ body.installer-mode {
   overflow: hidden;
 }
 
-/* Scrollbars */
+/* 全局滚动条样式 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -87,7 +87,7 @@ body.installer-mode {
   background: rgba(161, 161, 170, 0.6);
 }
 
-/* Electron App Region Drag */
+/* Electron 窗口可拖拽区域 */
 .titlebar-drag {
   -webkit-app-region: drag;
 }
@@ -99,7 +99,7 @@ button, input, select, textarea, .no-drag, [role="button"] {
   -webkit-app-region: no-drag !important;
 }
 
-/* No scrollbar utility */
+/* 隐藏滚动条工具类 */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

@@ -17,7 +17,7 @@ interface AboutModalProps {
 export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="关于 MarkForge" maxWidthClass="max-w-md">
-      {/* Header decoration banner */}
+      {/* 顶部装饰横幅 */}
       <div className="relative bg-gradient-to-br from-sky-500/20 via-sky-600/10 to-transparent p-6 pb-4 border-b border-[var(--border-subtle)]">
         <CloseButton onClick={onClose} className="absolute top-4 right-4" />
 
@@ -34,7 +34,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
         </div>
       </div>
 
-      {/* Content body */}
+      {/* 主体内容区 */}
       <div className="p-6 space-y-4 text-xs">
         <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-start gap-2.5">
           <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5 text-emerald-400" />
@@ -73,7 +73,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
         </div>
       </div>
 
-      {/* Footer */}
+      {/* 底部信息栏 */}
       <div className="px-6 py-3 border-t border-[var(--border-subtle)] bg-[var(--status-bar-bg)] flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
           <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />

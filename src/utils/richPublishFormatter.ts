@@ -85,13 +85,15 @@ export const PUBLISH_THEMES: PublishThemeConfig[] = [
   },
 ];
 
+/**
+ * 根据主题 ID 获取富文本发布主题配置（若未匹配则回退至默认主题）
+ */
 export function getPublishTheme(themeId: PublishThemeId): PublishThemeConfig {
   return PUBLISH_THEMES.find(t => t.id === themeId) || PUBLISH_THEMES[0];
 }
 
 /**
- * Converts rendered Markdown HTML into inline-styled HTML safe for pasting into
- * WeChat Official Account, Zhihu, Feishu, and other rich-text editors that strip `<style>` tags.
+ * 将渲染后的 Markdown HTML 转换为安全内联样式 HTML，适配微信公众号、知乎、飞书等会剥离 `<style>` 标签的富文本编辑器。
  */
 export function formatHtmlForPublish(
   rawHtml: string,
@@ -238,8 +240,7 @@ export function formatHtmlForPublish(
 }
 
 /**
- * Wraps a single slide/card's inline-styled HTML into a crisp social knowledge card layout
- * ready for PNG capture.
+ * 将单页知识卡片的内联样式 HTML 包裹为适合 PNG 截图的社交知识卡片外框。
  */
 export function buildKnowledgeCardBodyHtml(
   cardInlineHtml: string,

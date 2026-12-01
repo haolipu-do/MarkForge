@@ -33,7 +33,9 @@ export interface TableActionDeps {
   setTableContext: (ctx: TableContext) => void;
 }
 
-/** Dispatches unified table toolbar/shortcut/menu actions against a Vditor instance. */
+/**
+ * 统一向 Vditor 实例分发来自表格工具栏、快捷键与菜单的操作指令
+ */
 export function dispatchTableAction(action: string, payload: any, deps: TableActionDeps) {
   const { vditor: vd, onUpdate, openGridPicker, setTableContext } = deps;
 
@@ -84,7 +86,9 @@ const TOOLBAR_FORWARD_CMDS = new Set([
   'bold', 'italic', 'strike', 'inline-code', 'link', 'quote', 'list', 'ordered-list', 'check',
 ]);
 
-/** Dispatches right-click context menu commands for clipboard, formatting, links, and images. */
+/**
+ * 分发右键上下文菜单中的剪贴板、格式排版、超链接与图片操作指令
+ */
 export function dispatchContextMenuCommand(command: string, payload: any, deps: ContextCommandDeps) {
   const {
     vditor,
@@ -255,7 +259,9 @@ const FORMAT_FORWARD_CMDS = new Set([
   'bold', 'italic', 'strike', 'inline-code', 'link', 'quote', 'list', 'ordered-list', 'check', 'code', 'undo', 'redo',
 ]);
 
-/** Dispatches Header / menu bar formatting, heading adjustment, and copy actions. */
+/**
+ * 分发顶部标题栏及主菜单中的格式化、标题升降级与复制指令
+ */
 export function dispatchFormatAction(action: string, payload: any, deps: FormatActionDeps) {
   const { vditor: vd, editorContainer, applyHeading, onChange, toggleSourceMode } = deps;
   const resetEl = editorContainer?.querySelector('.vditor-reset') as HTMLElement | null;

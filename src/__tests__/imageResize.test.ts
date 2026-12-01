@@ -1,3 +1,8 @@
+/**
+ * @file src/__tests__/imageResize.test.ts
+ * @description 图片 alt 尺寸元数据解析、格式化与重置工具单元测试
+ * @module 自动化测试套件
+ */
 import { describe, expect, it } from 'vitest';
 import { formatAltWithSize, parseImageSizeFromAlt } from '../utils/imageResize';
 

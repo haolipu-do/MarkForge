@@ -26,6 +26,9 @@ const IMAGE_ASSET_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bm
 const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.vscode', 'dist', 'dist-electron', 'release']);
 
+/**
+ * 递归扫描工作区目录树中的 Markdown、纯文本与常见图片文件（跳过构建与依赖目录）
+ */
 export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] {
   try {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -69,6 +72,9 @@ export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] 
   }
 }
 
+/**
+ * 注册文件系统打开、保存、目录扫描、本地图片落盘与工作区全文检索 IPC 处理器
+ */
 export function registerFileIpc(
   getMainWindow: () => BrowserWindow | null,
   onAssetContextChange?: (docPath?: string | null, workspacePath?: string | null) => void

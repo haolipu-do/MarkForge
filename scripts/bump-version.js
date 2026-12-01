@@ -11,7 +11,7 @@ const pkgPath = path.join(rootDir, 'package.json');
 const changelogPath = path.join(rootDir, 'src', 'data', 'changelog.json');
 const installerCsPath = path.join(rootDir, 'scripts', 'build-installer.cs');
 
-// Parse CLI arguments
+// 解析命令行参数
 const args = process.argv.slice(2);
 let customVersion = null;
 let descriptions = [];
@@ -29,7 +29,7 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
-// Read current data
+// 读取当前配置文件与日志数据
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
 let changelog = JSON.parse(fs.readFileSync(changelogPath, 'utf-8'));
 
@@ -54,12 +54,12 @@ if (!targetVersion && needInsertNewRelease) {
   targetVersion = getNextPatchVersion(pkg.version);
 }
 
-// If user supplied descriptions, create a new release entry in changelog.json
+// 若命令行传入更新描述，则在 changelog.json 顶部自动插入新版本记录
 if (needInsertNewRelease) {
   const verTag = targetVersion.startsWith('v') ? targetVersion : `v${targetVersion}`;
   const today = getTodayString();
 
-  // Mark all previous as not latest
+  // 将所有历史版本的 isLatest 置为 false
   changelog.forEach(r => { r.isLatest = false; });
 
   const features = descriptions.map(desc => {
@@ -95,7 +95,7 @@ if (needInsertNewRelease) {
   console.log(`[Changelog] 已在 src/data/changelog.json 插入新版本 ${verTag} (${today})`);
 }
 
-// Sync latest version from changelog to package.json and installer
+// 从 changelog.json 同步最新版本号至 package.json 与安装脚本
 const latestInChangelog = changelog[0];
 const finalVersion = (latestInChangelog ? latestInChangelog.version.replace(/^v/, '') : pkg.version);
 
@@ -107,7 +107,7 @@ if (pkg.version !== finalVersion) {
   console.log(`[Package] 当前 package.json 版本为最新: ${finalVersion}`);
 }
 
-// Sync version in scripts/build-installer.cs
+// 同步更新 scripts/build-installer.cs 中的版本号
 if (fs.existsSync(installerCsPath)) {
   let csContent = fs.readFileSync(installerCsPath, 'utf-8');
   const fourDigit = `${finalVersion}.0`;

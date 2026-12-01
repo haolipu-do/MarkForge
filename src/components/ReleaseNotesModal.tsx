@@ -99,7 +99,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({ isOpen, on
         </div>
       </div>
 
-      {/* Multi-Version Timeline Selector Bar */}
+      {/* 多版本时间线切换栏 */}
       <div className="px-5 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--status-bar-bg)] flex items-center justify-between gap-3 text-xs overflow-x-auto shrink-0 select-none">
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[var(--text-muted)] text-[11px] font-medium mr-1 shrink-0">版本选择:</span>
@@ -133,7 +133,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({ isOpen, on
         </div>
       </div>
 
-      {/* Feature Type Filter Bar */}
+      {/* 更新条目类型筛选栏 */}
       <div className="px-5 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs bg-[var(--bg-header)] shrink-0">
         <div className="flex items-center gap-1.5">
           <span className="text-[var(--text-muted)] text-[11px] mr-1">类型筛选:</span>
@@ -162,7 +162,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({ isOpen, on
         </span>
       </div>
 
-      {/* Scrollable Content Body */}
+      {/* 可滚动更新明细主体 */}
       <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
         <div className="p-3.5 rounded-xl bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-transparent border border-sky-500/25 space-y-1.5">
           <div className="flex items-center justify-between gap-2">

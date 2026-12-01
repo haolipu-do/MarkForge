@@ -1,6 +1,6 @@
 /**
  * @file electron/ipc/exportIpc.ts
- * @description 注册文档多格式导出 IPC 处理器（A4 纯净 PDF 导出、离线自包含主题化 HTML 导出、整页长图 PNG 拼接导出及纯文本/Markdown 导出）
+ * @description 注册文档多格式导出与剪贴板 IPC 处理器（PDF、离线主题化 HTML、整页长图 PNG、知识卡片批导出、纯文本及富文本复制）
  * @module Electron IPC 通信层
  */
 import { BrowserWindow, clipboard, dialog, ipcMain, nativeImage } from 'electron';
@@ -292,7 +292,7 @@ async function captureFullDocumentPng(offscreenWin: BrowserWindow, width: number
     const pixelWidth = Math.max(1, Math.round(size.width * pixelScale));
     const pixelHeight = Math.max(1, Math.round(bitmap.length / (4 * pixelWidth)));
 
-    // Trim top overlap if browser clamped scrollY near bottom
+    // 接近页面底部时浏览器可能钳制 scrollY，裁剪顶部重叠区域避免接缝重复
     const overlapCss = Math.max(0, y - actualScrollY);
     const trimTopPx = Math.min(pixelHeight - 1, Math.round((overlapCss / Math.max(1, stepCss)) * pixelHeight));
     const stride = pixelWidth * 4;
@@ -314,6 +314,9 @@ async function captureFullDocumentPng(offscreenWin: BrowserWindow, width: number
   return nativeImage.createFromBitmap(combined, { width: finalWidth, height: finalHeight }).toPNG();
 }
 
+/**
+ * 注册文档多格式导出（PDF / HTML / PNG 长图 / 知识卡片 / 文本）与富文本剪贴板 IPC 处理器
+ */
 export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
   ipcMain.handle('export:pdf', async (event, defaultTitle: string, options?: ExportRenderOptions) => {
     const win = BrowserWindow.fromWebContents(event.sender) || getMainWindow();

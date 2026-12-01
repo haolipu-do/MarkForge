@@ -3,7 +3,7 @@
  * @description 编辑器工具栏图标、下拉菜单、语言提示弹出层、自定义右键菜单与快速指令面板专属样式
  * @module 全局样式架构
  */
-/* Vditor Toolbar Icons & Tooltips */
+/* Vditor 工具栏图标与气泡提示 */
 .vditor-toolbar {
   padding: 4px 8px !important;
   padding-left: clamp(28px, 3.5vw, 48px) !important;
@@ -33,7 +33,7 @@
   fill: currentColor !important;
 }
 
-/* High-Contrast Beautiful Tooltips */
+/* 高对比度气泡提示框 */
 .vditor-tooltipped {
   position: relative !important;
 }
@@ -110,7 +110,7 @@ html:not(.dark) .vditor-tooltipped::after {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15) !important;
 }
 
-/* Headings & View Mode Dropdown Menus */
+/* 标题级别与视图模式下拉菜单 */
 .vditor-toolbar__item .vditor-panel--arrow {
   position: absolute !important;
   top: 100% !important;
@@ -205,7 +205,7 @@ html:not(.dark) .vditor-toolbar__item .vditor-panel--arrow button.vditor-menu--c
   color: #0284c7 !important;
 }
 
-/* Table Toolbar & Popovers */
+/* 表格工具栏与弹出气泡 */
 .vditor-toolbar__item button[data-type="table"] {
   pointer-events: auto !important;
   opacity: 1 !important;
@@ -251,7 +251,7 @@ html:not(.dark) .table-toolbar-popover {
   color: #18181b !important;
 }
 
-/* High-Contrast Context Menu */
+/* 高对比度右键上下文菜单 */
 .context-menu-popover,
 .context-menu-submenu {
   background-color: #1c1d25 !important;
@@ -298,7 +298,7 @@ html:not(.dark) .context-menu-popover .hover\:bg-white\/10:hover {
   background-color: #e2e8f0 !important;
 }
 
-/* Switch Component Animations */
+/* 开关组件平滑过渡动画 */
 .theme-switch {
   position: relative;
   width: 48px;
@@ -334,7 +334,7 @@ html:not(.dark) .context-menu-popover .hover\:bg-white\/10:hover {
   color: #38bdf8;
 }
 
-/* High-Contrast Modern Language Autocomplete Popup (.vditor-hint) */
+/* 高对比度代码语言自动补全弹窗 (.vditor-hint) */
 .vditor-hint {
   background-color: #202127 !important;
   border: 1px solid #3f3f46 !important;

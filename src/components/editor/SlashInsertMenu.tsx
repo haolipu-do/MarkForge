@@ -65,7 +65,9 @@ const SLASH_ITEMS = [
   },
 ];
 
-/** Floating bottom-right quick block insertion menu. */
+/**
+ * 右下角悬浮快捷排版插块菜单
+ */
 export const SlashInsertMenu: React.FC<SlashInsertMenuProps> = ({
   menuRef,
   isOpen,

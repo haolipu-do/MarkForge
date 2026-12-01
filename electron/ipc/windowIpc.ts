@@ -5,6 +5,9 @@
  */
 import { BrowserWindow, ipcMain } from 'electron';
 
+/**
+ * 注册窗口最小化、最大化、置顶控制及开发者工具开关等桌面窗口 IPC 通道
+ */
 export function registerWindowIpc(
   getMainWindow: () => BrowserWindow | null,
   setForceClosing: (val: boolean) => void

@@ -140,7 +140,7 @@ export const KnowledgeGraphModal: React.FC<KnowledgeGraphModalProps> = ({
               </marker>
             </defs>
 
-            {/* Edges */}
+            {/* 关系连线 */}
             {validEdges.map((edge, idx) => {
               const s = nodeMap.get(edge.sourcePath);
               const t = edge.resolvedPath ? nodeMap.get(edge.resolvedPath) : null;
@@ -161,7 +161,7 @@ export const KnowledgeGraphModal: React.FC<KnowledgeGraphModalProps> = ({
               );
             })}
 
-            {/* Nodes */}
+            {/* 笔记节点 */}
             {positionedNodes.map((node) => {
               const isActive = activeFilePath && node.path.toLowerCase() === activeFilePath.toLowerCase();
               const isDimmed = Boolean(hoveredPath && !connectedToHovered.has(node.path));

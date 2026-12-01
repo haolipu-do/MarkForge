@@ -18,6 +18,9 @@ const IMAGE_ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 let activeDocDir: string | null = null;
 let activeWorkspaceDir: string | null = null;
 
+/**
+ * 更新当前活动文档目录与工作区根目录上下文，供 mf-asset:// 本地图片协议及相对路径重定向解析
+ */
 export function setActiveAssetContext(docPath?: string | null, workspacePath?: string | null) {
   activeDocDir = docPath ? path.dirname(docPath) : null;
   activeWorkspaceDir = workspacePath || null;
@@ -73,8 +76,8 @@ let frontBoostTimer: ReturnType<typeof setTimeout> | null = null;
 let frontBoostRestoreTop = false;
 
 /**
- * Raise an Electron BrowserWindow unconditionally to the top-most Z-order on open/re-open,
- * briefly promoting HWND_TOPMOST so Windows background-focus restrictions cannot hide it behind other apps.
+ * 在打开或二次唤醒时无条件将 Electron 窗口提升至最顶层 Z 序，
+ * 短暂设置 HWND_TOPMOST 以避免被 Windows 后台焦点限制压在其他应用窗口之后。
  */
 function bringWindowToFront(win: BrowserWindow | null) {
   if (!win || win.isDestroyed()) return;

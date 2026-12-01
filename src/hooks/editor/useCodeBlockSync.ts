@@ -20,9 +20,8 @@ function fastHash(str: string): number {
 }
 
 /**
- * Lazily synchronizes highlight.js syntax highlighting, line numbers, and horizontal scroll
- * only for visible/nearby code blocks (`IntersectionObserver`) and mutated dirty blocks,
- * preventing main-thread freezes on huge multi-hundred-kilobyte documents.
+ * 基于可视区侦测 (`IntersectionObserver`) 与变更脏块队列按需惰性同步 highlight.js 语法高亮、行号与横向滚动，
+ * 避免在数百 KB 超大文档上同步全部代码块导致主线程卡顿。
  */
 export function useCodeBlockSync(
   editorRef: RefObject<HTMLDivElement>,
@@ -122,7 +121,7 @@ export function useCodeBlockSync(
       }
     };
 
-    // Lazily highlight code blocks only when near or inside the viewport
+    // 仅当代码块进入或接近可视区域时才执行高亮同步
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -220,7 +219,7 @@ export function useCodeBlockSync(
     const hljsPoll = setInterval(() => {
       pollCount++;
       if ((window as any).hljs) {
-        // Re-trigger IntersectionObserver asynchronously without querying getBoundingClientRect on all blocks
+        // 异步重新触发 IntersectionObserver，避免全量查询 getBoundingClientRect 引发重排
         intersectionObserver.disconnect();
         container.querySelectorAll<HTMLElement>('[data-type="code-block"]').forEach((blockEl) => {
           intersectionObserver.observe(blockEl);

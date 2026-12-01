@@ -16,8 +16,8 @@ interface SlideViewerProps {
 }
 
 /**
- * Splits Markdown into presentation slides by standalone `---` separators,
- * ignoring leading YAML front matter and `---` lines inside fenced code blocks.
+ * 按独立 `---` 分割符将 Markdown 拆分为幻灯片分页，
+ * 自动忽略文首 YAML Front Matter 与围栏代码块内的 `---`。
  */
 export function splitMarkdownSlides(markdown: string): string[] {
   const lines = (markdown || '').split(/\r?\n/);
@@ -26,7 +26,7 @@ export function splitMarkdownSlides(markdown: string): string[] {
   let inCodeFence = false;
   let i = 0;
 
-  // Skip leading YAML front matter block if present
+  // 若存在文首 YAML Front Matter 块则自动跳过
   if (lines[0]?.trim() === '---') {
     let endIdx = -1;
     for (let j = 1; j < lines.length; j++) {
@@ -74,12 +74,12 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
 
   const slides = React.useMemo(() => splitMarkdownSlides(content), [content]);
 
-  // Clamp currentSlide when slide count changes or viewer opens
+  // 分页数量变化或打开演示时钳制当前页码防止越界
   useEffect(() => {
     setCurrentSlide(prev => Math.min(prev, Math.max(0, slides.length - 1)));
   }, [slides.length, isOpen]);
 
-  // Keyboard navigation
+  // 键盘翻页与退出导航
   useEffect(() => {
     if (!isOpen) return;
 
@@ -101,7 +101,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
 
   const currentContent = slides[currentSlide] || '';
 
-  // Render active slide via full Vditor pipeline (KaTeX, hljs, Mermaid, tables, callouts)
+  // 通过完整 Vditor 管线渲染当前页（支持 KaTeX、代码高亮、Mermaid、表格与 Callout）
   useEffect(() => {
     if (!isOpen) return;
     const cacheKey = `${theme}::${currentContent}`;
@@ -131,7 +131,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-[var(--bg-canvas)] flex flex-col justify-between p-8 select-none animate-in fade-in duration-200">
-      {/* Top Bar */}
+      {/* 顶部控制栏 */}
       <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
         <div className="flex items-center gap-2">
           <span className="font-bold text-sky-400">MarkForge Slide View</span>
@@ -142,7 +142,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
         <CloseButton onClick={onClose} title="退出幻灯片 (ESC)" size="lg" />
       </div>
 
-      {/* Main Slide Canvas */}
+      {/* 幻灯片主画布 */}
       <div className="flex-1 flex items-center justify-center p-6 overflow-hidden">
         <div
           className="vditor-reset w-full max-w-4xl max-h-full overflow-y-auto px-8 py-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/40 shadow-xl select-text"
@@ -151,7 +151,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
         />
       </div>
 
-      {/* Bottom Controls */}
+      {/* 底部翻页控制器 */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button

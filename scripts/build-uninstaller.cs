@@ -43,7 +43,7 @@ namespace MarkForgeUninstaller
             string appTitle = "MarkForge 卸载向导";
             string installDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
 
-            // Safety guard: prevent deleting root drives or system folders
+            // 安全防线：防止误删磁盘根目录或系统关键文件夹
             if (string.IsNullOrEmpty(installDir) || installDir.Length <= 3 ||
                 installDir.IndexOf("Windows", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 installDir.IndexOf("System32", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -71,7 +71,7 @@ namespace MarkForgeUninstaller
                 }
             }
 
-            // Close any running MarkForge instances
+            // 强制关闭所有正在运行的 MarkForge 实例
             try
             {
                 foreach (var p in Process.GetProcessesByName("MarkForge"))
@@ -102,16 +102,16 @@ namespace MarkForgeUninstaller
             sb.AppendLine(")");
             sb.AppendLine("timeout /t 1 /nobreak >nul");
 
-            // 1. Delete Desktop shortcuts (user and common)
+            // 1. 删除桌面快捷方式（当前用户与公共桌面）
             sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -Command \"[System.IO.File]::Delete([System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Desktop), 'MarkForge.lnk')); [System.IO.File]::Delete([System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonDesktopDirectory), 'MarkForge.lnk'))\" 2>nul");
 
-            // 2. Delete Start Menu shortcuts
+            // 2. 删除开始菜单快捷方式
             sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -Command \"[System.IO.File]::Delete([System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::StartMenu), 'Programs\\MarkForge.lnk')); [System.IO.File]::Delete([System.IO.Path]::Combine([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonStartMenu), 'Programs\\MarkForge.lnk'))\" 2>nul");
 
-            // 3. Delete Registry entries
+            // 3. 清理注册表卸载项
             sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -Command \"Remove-Item -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MarkForge' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -Path 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MarkForge' -Recurse -Force -ErrorAction SilentlyContinue\" 2>nul");
 
-            // 4. Delete install directory with retries
+            // 4. 带重试机制递归删除安装目录
             sb.AppendLine(string.Format("set \"TARGET_DIR={0}\"", installDir));
             sb.AppendLine("set DEL_RETRY=0");
             sb.AppendLine(":DEL_DIR_LOOP");
@@ -124,13 +124,13 @@ namespace MarkForgeUninstaller
             sb.AppendLine("    )");
             sb.AppendLine(")");
 
-            // 5. Completion notice if not silent
+            // 5. 若非静默卸载则弹出完成提示
             if (!isSilent)
             {
                 sb.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -Command \"[System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms') | Out-Null; [System.Windows.Forms.MessageBox]::Show('MarkForge (墨拓笔记) 已成功从您的计算机中完全卸载。', 'MarkForge 卸载向导', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)\" 2>nul");
             }
 
-            // 6. Self-delete the batch file
+            // 6. 自删除临时批处理脚本
             sb.AppendLine("(goto) 2>nul & del \"%~f0\"");
 
             try

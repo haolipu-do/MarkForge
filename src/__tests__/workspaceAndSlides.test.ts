@@ -1,3 +1,8 @@
+/**
+ * @file src/__tests__/workspaceAndSlides.test.ts
+ * @description 换行符探测转换、工作区路径映射/懒加载及幻灯片智能分页单元测试
+ * @module 自动化测试套件
+ */
 import { describe, expect, it } from 'vitest';
 import { detectLineEnding, applyLineEnding } from '../hooks/useTabs';
 import { attachChildrenToNode, isSameOrChildPath, remapPathPrefix } from '../hooks/useWorkspace';

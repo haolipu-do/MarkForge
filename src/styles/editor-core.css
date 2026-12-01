@@ -3,7 +3,7 @@
  * @description 正文 Markdown 排版核心样式：100% 满宽表格、专注/打字机模式、源码模式文本域及公式/引用卡片渲染
  * @module 全局样式架构
  */
-/* Table High-Contrast Sharp Styling (Default 100% Full Width) */
+/* 高对比度锐利表格样式（默认 100% 满宽） */
 .vditor-reset table {
   display: table !important;
   width: 100% !important;
@@ -92,7 +92,7 @@ html:not(.dark) .vditor-reset th:focus {
   background-color: rgba(2, 132, 199, 0.08) !important;
 }
 
-/* Generous Content Width & Overscroll (No text clipping) */
+/* 充足正文排版宽度与底部留白（防止文字裁切） */
 .vditor-reset {
   padding-left: clamp(28px, 3.5vw, 48px) !important;
   padding-right: clamp(28px, 3.5vw, 48px) !important;
@@ -103,7 +103,7 @@ html:not(.dark) .vditor-reset th:focus {
   box-sizing: border-box !important;
 }
 
-/* Skip layout/paint of offscreen blocks in huge (300k+ char) documents */
+/* 超大文档（30万+字符）中跳过屏外块的布局与绘制 */
 .vditor-wysiwyg .vditor-reset > *,
 .vditor-ir .vditor-reset > * {
   content-visibility: auto;
@@ -117,7 +117,7 @@ html:not(.dark) .vditor-reset th:focus {
   overflow: visible !important;
 }
 
-/* Vditor Dark / Light Mode Overrides */
+/* Vditor 深/浅色模式覆盖样式 */
 html.dark .vditor,
 html:not(.dark) .vditor {
   border: none !important;
@@ -169,7 +169,7 @@ html:not(.dark) .vditor-reset h2 {
   padding-bottom: 6px !important;
 }
 
-/* Inline Code (`code:not(pre code)`) */
+/* 行内代码 (`code:not(pre code)`) */
 html.dark .vditor-reset code:not(pre code) {
   background-color: #27273a !important;
   color: #f472b6 !important;
@@ -191,7 +191,7 @@ html:not(.dark) .vditor-reset code:not(pre code) {
   font-size: 13px !important;
 }
 
-/* High Contrast Blockquotes & Callouts */
+/* 高对比度引用块与 Callout 提示卡片 */
 html.dark .vditor-reset blockquote {
   border-left: 4px solid var(--accent) !important;
   background-color: rgba(56, 189, 248, 0.06) !important;
@@ -208,7 +208,7 @@ html:not(.dark) .vditor-reset blockquote {
   border-radius: 0 6px 6px 0 !important;
 }
 
-/* High Contrast Math (KaTeX) & Math Blocks */
+/* 高对比度数学公式 (KaTeX) 与公式块 */
 html.dark .vditor-ir__node[data-type="math-block"] .vditor-ir__marker--pre code {
   color: #f4f4f5 !important;
   font-family: var(--font-mono) !important;
@@ -220,7 +220,7 @@ html:not(.dark) .vditor-ir__node[data-type="math-block"] .vditor-ir__marker--pre
 html.dark .katex { color: #f8fafc !important; }
 html:not(.dark) .katex { color: #0f172a !important; }
 
-/* HTML & YAML Block Editing */
+/* HTML 与 YAML 前置块编辑区 */
 html.dark .vditor-ir__node[data-type="html-block"] .vditor-ir__marker--pre code,
 html.dark .vditor-ir__node[data-type="yaml-front-matter"] .vditor-ir__marker--pre code {
   color: #f4f4f5 !important;
@@ -232,7 +232,7 @@ html:not(.dark) .vditor-ir__node[data-type="yaml-front-matter"] .vditor-ir__mark
   font-family: var(--font-mono) !important;
 }
 
-/* Horizontal Rule (`---`) */
+/* 分割线 (`---`) */
 html.dark .vditor-reset hr {
   border: none !important;
   border-top: 1px solid #3f3f46 !important;
@@ -245,7 +245,7 @@ html:not(.dark) .vditor-reset hr {
   margin: 24px 0 !important;
 }
 
-/* Links */
+/* 超链接样式 */
 html.dark .vditor-reset a {
   color: #38bdf8 !important;
   text-decoration: none !important;
@@ -262,7 +262,7 @@ html:not(.dark) .vditor-reset a:hover {
   text-decoration: underline !important;
 }
 
-/* Sensible default image density & clean rounded rendering */
+/* 默认正文图片展示高度约束与圆角渲染 */
 .vditor-reset img {
   max-width: 100%;
   max-height: 420px;
@@ -278,7 +278,7 @@ html:not(.dark) .vditor-reset a:hover {
   height: auto;
 }
 
-/* Keyboard Keys (<kbd>) */
+/* 键盘按键徽章 (<kbd>) */
 html.dark .vditor-reset kbd {
   background-color: #27272a !important;
   color: #f4f4f5 !important;
@@ -301,7 +301,7 @@ html:not(.dark) .vditor-reset kbd {
   font-size: 12px !important;
 }
 
-/* Creative Modes */
+/* 创作辅助模式（禅模式/专注模式） */
 .typewriter-mode-active .vditor-reset {
   padding-bottom: 55vh !important;
   scroll-behavior: smooth;
@@ -343,7 +343,7 @@ html:not(.dark) .vditor-reset kbd {
   text-decoration-color: rgba(56, 189, 248, 0.6);
 }
 
-/* In-Editor Global Find Highlight API (Zero DOM mutation) */
+/* 编辑器页内查找 Highlight API 高亮（零 DOM 修改） */
 ::highlight(mf-find-match) {
   background-color: rgba(250, 204, 21, 0.35);
   color: inherit;
@@ -364,7 +364,7 @@ html:not(.dark) ::highlight(mf-find-active) {
   color: #ffffff;
 }
 
-/* Print / Direct PDF Isolation */
+/* 打印与 PDF 导出样式隔离 */
 @media print {
   header,
   aside,

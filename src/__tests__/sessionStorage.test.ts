@@ -1,3 +1,8 @@
+/**
+ * @file src/__tests__/sessionStorage.test.ts
+ * @description 工作区会话现场持久化、未保存草稿缓存与最近打开历史管理单元测试
+ * @module 自动化测试套件
+ */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addRecentFile, loadSessionSnapshot, saveSessionSnapshot } from '../utils/sessionStorage';
 

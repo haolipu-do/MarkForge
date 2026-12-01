@@ -43,7 +43,7 @@ export const SyncCenterModal: React.FC<SyncCenterModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'git' | 'webdav'>('git');
 
-  // Git state
+  // Git 版本控制状态
   const [gitInfo, setGitInfo] = useState<GitStatusResult | null>(null);
   const [gitBusy, setGitBusy] = useState(false);
   const [commitMsg, setCommitMsg] = useState('');
@@ -51,7 +51,7 @@ export const SyncCenterModal: React.FC<SyncCenterModalProps> = ({
   const [selectedDiffFile, setSelectedDiffFile] = useState<string | null>(null);
   const [gitLog, setGitLog] = useState<string | null>(null);
 
-  // WebDAV state
+  // WebDAV 同步配置与状态
   const [davCfg, setDavCfg] = useState<WebDavConfig>(loadWebDavConfig);
   const [davBusy, setDavBusy] = useState(false);
   const [davMsg, setDavMsg] = useState<{ ok: boolean; text: string } | null>(null);

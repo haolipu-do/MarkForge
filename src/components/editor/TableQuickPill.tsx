@@ -13,7 +13,9 @@ interface TableQuickPillProps {
   onToggleToolbox: () => void;
 }
 
-/** Floating quick control pill shown in the editor top-right when cursor is inside a table. */
+/**
+ * 光标位于表格内时在编辑区右上角显示的快捷控制胶囊
+ */
 export const TableQuickPill: React.FC<TableQuickPillProps> = ({
   tableContext,
   onAction,

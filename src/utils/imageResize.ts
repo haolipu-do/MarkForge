@@ -12,7 +12,7 @@ export interface ParsedImageAlt {
 }
 
 /**
- * Extracts trailing `|width` / `|percent%` size metadata from an image `alt` string.
+ * 从图片 `alt` 文本末尾提取尺寸元信息（如 `|width` 或 `|percent%`）。
  */
 export function parseImageSizeFromAlt(alt: string): ParsedImageAlt {
   const raw = alt || '';
@@ -30,7 +30,7 @@ export function parseImageSizeFromAlt(alt: string): ParsedImageAlt {
 }
 
 /**
- * Formats an image `alt` string with an optional target size (`420px` -> `|420`, `50%` -> `|50%`, `null` -> reset).
+ * 将目标尺寸格式化并拼接到图片 `alt` 字符串末尾（`420px` -> `|420`，`50%` -> `|50%`，`null` -> 重置清除）。
  */
 export function formatAltWithSize(alt: string, size: string | null): string {
   const { cleanAlt } = parseImageSizeFromAlt(alt);
@@ -46,7 +46,7 @@ export function formatAltWithSize(alt: string, size: string | null): string {
 }
 
 /**
- * Applies `alt` size metadata onto all `<img>` elements inside an editor or export container.
+ * 将 `alt` 中的尺寸元数据应用到编辑器或导出容器内的所有 `<img>` 元素上。
  */
 export function applyImageSizesInContainer(container: HTMLElement | null): void {
   if (!container) return;

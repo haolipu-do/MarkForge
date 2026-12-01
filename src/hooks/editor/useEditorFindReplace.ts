@@ -13,7 +13,9 @@ interface FindBarState {
   focusTrigger: number;
 }
 
-/** Manages in-editor find & replace bar state, shortcut trigger events, and batch replace actions. */
+/**
+ * 管理编辑器页内查找与替换浮层状态、快捷键触发事件及批量替换操作
+ */
 export function useEditorFindReplace(
   vditorInstance: MutableRefObject<Vditor | null>,
   getActiveEditorReset: () => HTMLElement | null,

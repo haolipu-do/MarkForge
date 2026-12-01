@@ -83,8 +83,11 @@ async function ensureRemoteDir(baseUrl: string, authHeader: string, remoteSubDir
   }
 }
 
+/**
+ * 注册双链全库扫描、Git 版本控制与 WebDAV 私人云增量同步 IPC 处理器
+ */
 export function registerSyncIpc() {
-  // 1. Scan Workspace WikiLinks & Backlinks Graph
+  // 1. 扫描工作区双链与反向链接图谱
   ipcMain.handle('workspace:scanLinks', async (_event, dirPath: string) => {
     if (!dirPath || !fs.existsSync(dirPath)) {
       return { nodes: [] as ScannedWikiNode[], edges: [] as ScannedWikiEdge[] };
@@ -170,7 +173,7 @@ export function registerSyncIpc() {
     return { nodes, edges };
   });
 
-  // 2. Git Integration
+  // 2. Git 版本控制集成
   ipcMain.handle('git:status', async (_event, dirPath: string) => {
     if (!dirPath || !fs.existsSync(dirPath)) {
       return { isRepo: false, gitAvailable: false, branch: '', hasRemote: false, files: [] as GitFileStatus[], error: '工作区目录不存在' };
@@ -220,7 +223,7 @@ export function registerSyncIpc() {
   ipcMain.handle('git:pull', async (_event, dirPath: string) => runGit(dirPath, ['pull']));
   ipcMain.handle('git:push', async (_event, dirPath: string) => runGit(dirPath, ['push']));
 
-  // 3. WebDAV Sync
+  // 3. WebDAV 私人云同步
   ipcMain.handle(
     'webdav:test',
     async (_event, cfg: { url: string; username: string; password: string; remoteDir: string }) => {

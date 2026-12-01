@@ -15,9 +15,9 @@ function makePng() {
   let offset = 0;
 
   for (let y = 0; y < height; y++) {
-    rawData[offset++] = 0; // Filter type: None
+    rawData[offset++] = 0; // 滤波类型：无
     for (let x = 0; x < width; x++) {
-      // Rounded rect mask (corner radius 40)
+      // 圆角矩形遮罩（圆角半径 40）
       const dx = Math.min(x, width - 1 - x);
       const dy = Math.min(y, height - 1 - y);
       const cornerDist = Math.max(0, 40 - dx) ** 2 + Math.max(0, 40 - dy) ** 2;
@@ -31,23 +31,23 @@ function makePng() {
         continue;
       }
 
-      // Deep dark sleek background (#121216 to #1e1e28)
+      // 深邃暗色渐变背景 (#121216 至 #1e1e28)
       let r = Math.floor(20 + (x / width) * 15);
       let g = Math.floor(22 + (y / height) * 20);
       let b = Math.floor(32 + ((x + y) / (width * 2)) * 30);
 
-      // Draw "M" logo
-      // Left vertical bar: x in [60, 84], y in [70, 190]
-      // Right vertical bar: x in [172, 196], y in [70, 190]
-      // Left diagonal: [84, 128]
-      // Right diagonal: [128, 172]
+      // 绘制 "M" 标志
+      // 左侧竖柱：x 位于 [60, 84]，y 位于 [70, 190]
+      // 右侧竖柱：x 位于 [172, 196]，y 位于 [70, 190]
+      // 左侧斜边：[84, 128]
+      // 右侧斜边：[128, 172]
       const inLeftBar = x >= 60 && x <= 84 && y >= 70 && y <= 190;
       const inRightBar = x >= 172 && x <= 196 && y >= 70 && y <= 190;
       const inLeftDiag = x >= 84 && x <= 128 && Math.abs(y - (70 + (x - 84) * 1.8)) <= 12;
       const inRightDiag = x >= 128 && x <= 172 && Math.abs(y - (150 - (x - 128) * 1.8)) <= 12;
 
       if (inLeftBar || inRightBar || inLeftDiag || inRightDiag) {
-        // Vibrant Cyan (#38BDF8)
+        // 亮天青色 (#38BDF8)
         r = 56;
         g = 189;
         b = 248;
@@ -104,22 +104,22 @@ function makePng() {
 
 const pngBuffer = makePng();
 
-// Make ICO file wrapping PNG
+// 生成封装 PNG 数据的多尺寸 ICO 图标文件
 function makeIco(png) {
   const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0); // reserved
-  header.writeUInt16LE(1, 2); // type: icon
-  header.writeUInt16LE(1, 4); // count: 1
+  header.writeUInt16LE(0, 0); // 保留位
+  header.writeUInt16LE(1, 2); // 资源类型：图标
+  header.writeUInt16LE(1, 4); // 图像数量：1
 
   const entry = Buffer.alloc(16);
-  entry.writeUInt8(0, 0); // width 256 -> 0
-  entry.writeUInt8(0, 1); // height 256 -> 0
-  entry.writeUInt8(0, 2); // color count
-  entry.writeUInt8(0, 3); // reserved
-  entry.writeUInt16LE(1, 4); // color planes
-  entry.writeUInt16LE(32, 6); // bits per pixel
-  entry.writeUInt32LE(png.length, 8); // image size
-  entry.writeUInt32LE(22, 12); // image offset
+  entry.writeUInt8(0, 0); // 宽度 256 -> 记为 0
+  entry.writeUInt8(0, 1); // 高度 256 -> 0
+  entry.writeUInt8(0, 2); // 调色板颜色数
+  entry.writeUInt8(0, 3); // 保留位
+  entry.writeUInt16LE(1, 4); // 色彩平面数
+  entry.writeUInt16LE(32, 6); // 每像素位数 (32-bit)
+  entry.writeUInt32LE(png.length, 8); // 图像数据大小
+  entry.writeUInt32LE(22, 12); // 图像数据偏移量
 
   return Buffer.concat([header, entry, png]);
 }

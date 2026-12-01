@@ -11,9 +11,9 @@ export interface TableContext {
   tbody: HTMLTableSectionElement | null;
   tr: HTMLTableRowElement | null;
   cell: HTMLTableCellElement | null;
-  rowIndex: number;     // 0-based across all rows (0 is thead tr)
-  bodyRowIndex: number; // 0-based in tbody (-1 if in thead)
-  colIndex: number;     // 0-based column index
+  rowIndex: number;     // 所有行中的从 0 开始索引（0 表示 thead 表头行）
+  bodyRowIndex: number; // tbody 中的从 0 开始索引（若在 thead 中则为 -1）
+  colIndex: number;     // 从 0 开始的列索引
   isHeader: boolean;
   totalRows: number;
   totalCols: number;

@@ -48,7 +48,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
         cssHighlights.delete('mf-find-active');
       }
     } catch {
-      // ignore if CSS Highlight API unavailable
+      // 若浏览器不支持 CSS Highlight API 则忽略
     }
   }, []);
 
@@ -71,7 +71,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
         cssHighlights.set('mf-find-active', new HighlightCtor(ranges[currentIdx]));
       }
     } catch {
-      // ignore highlight errors
+      // 忽略高亮选区异常
     }
   }, []);
 
@@ -90,7 +90,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
           });
         }
       } catch {
-        // ignore detached range
+        // 忽略已脱离文档的 Range
       }
     },
     [getEditorContainer]
@@ -124,7 +124,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
         const parent = node.parentElement;
         if (!parent) continue;
 
-        // Skip collapsed/invisible Vditor syntax markers and hidden containers
+        // 跳过折叠/不可见的 Vditor 语法标记与隐藏容器
         if (parent.closest('.vditor-ir__marker') && parent.offsetWidth === 0 && parent.offsetHeight === 0) {
           continue;
         }
@@ -168,7 +168,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
     [isOpen, query, caseSensitive, activeIndex, getEditorContainer, clearHighlights, applyHighlights, scrollRangeIntoView]
   );
 
-  // Focus & pre-fill when triggered via Ctrl+F / Ctrl+H
+  // 通过 Ctrl+F / Ctrl+H 触发时自动聚焦并预填选中关键词
   useEffect(() => {
     if (isOpen) {
       if (initialQuery) {
@@ -187,13 +187,13 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
     }
   }, [isOpen, focusTrigger, initialQuery, showReplaceInitially, clearHighlights]);
 
-  // Re-scan when query, case-sensitivity, or content changes
+  // 查询词、大小写设置或正文内容变化时重新扫描
   useEffect(() => {
     if (!isOpen) return;
     scanAndHighlight(false);
   }, [isOpen, query, caseSensitive, contentVersion]);
 
-  // Clean up highlights on unmount
+  // 组件卸载时清理高亮标记
   useEffect(() => {
     return () => clearHighlights();
   }, [clearHighlights]);
@@ -219,7 +219,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
     }, 20);
   }, [clearHighlights, onClose, getEditorContainer]);
 
-  // Global F3 / Shift+F3 / Escape while FindBar is open
+  // 查找栏打开时监听全局 F3 / Shift+F3 / Escape 快捷键
   useEffect(() => {
     if (!isOpen) return;
     const onGlobalKeyDown = (e: KeyboardEvent) => {
@@ -284,7 +284,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
       className="absolute top-[52px] right-6 z-40 flex items-start gap-1.5 p-2 rounded-xl bg-[var(--bg-card)]/95 border border-[var(--border-strong)] shadow-2xl backdrop-blur-md text-xs animate-in fade-in slide-in-from-top-1 duration-150"
       onMouseDown={(e) => e.stopPropagation()}
     >
-      {/* Toggle Replace Drawer Button */}
+      {/* 展开/收起替换抽屉按钮 */}
       <button
         type="button"
         onClick={() => setShowReplace(prev => !prev)}
@@ -297,7 +297,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
       </button>
 
       <div className="flex flex-col gap-1.5">
-        {/* Find Row */}
+        {/* 查找输入行 */}
         <div className="flex items-center gap-1.5">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] focus-within:border-sky-500 transition-colors w-56">
             <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
@@ -332,7 +332,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
             </button>
           </div>
 
-          {/* Match Counter */}
+          {/* 匹配计数显示 */}
           <span
             className={`min-w-[54px] text-center font-mono text-[11px] tabular-nums ${
               query && matchCount === 0 ? 'text-rose-500 font-semibold' : 'text-[var(--text-muted)]'
@@ -341,7 +341,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
             {query ? (matchCount > 0 ? `${activeIndex + 1}/${matchCount}` : '无结果') : ''}
           </span>
 
-          {/* Navigation & Close Buttons */}
+          {/* 上下跳转与关闭按钮 */}
           <div className="flex items-center gap-0.5">
             <button
               type="button"
@@ -370,7 +370,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
           </div>
         </div>
 
-        {/* Replace Row */}
+        {/* 替换输入行 */}
         {showReplace && (
           <div className="flex items-center gap-1.5">
             <div className="flex items-center px-2.5 py-1 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] focus-within:border-sky-500 transition-colors w-56">

@@ -20,7 +20,9 @@ const SIZE_CLASSES: Record<NonNullable<CloseButtonProps['size']>, { btn: string;
   lg: { btn: 'p-2 rounded-full', icon: 'w-5 h-5' },
 };
 
-/** Unified modal/popover close button without focus ring outline. */
+/**
+ * 统一的弹窗/浮层关闭按钮（移除默认聚焦外边框残留）
+ */
 export const CloseButton: React.FC<CloseButtonProps> = ({
   onClick,
   title = '关闭 (Esc)',

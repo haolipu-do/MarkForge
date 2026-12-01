@@ -1,6 +1,6 @@
 /**
  * @file src/components/Sidebar.tsx
- * @description 左侧导航停靠栏容器，支持折叠切换与文件树、大纲视图、文档检索三大面板切换
+ * @description 左侧导航停靠栏容器，支持折叠切换与文件树、大纲视图、文档检索及双链关系四大面板切换
  * @module 侧边栏导航模块
  */
 import React, { useState, useCallback } from 'react';
@@ -93,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside className="w-64 bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col h-full shrink-0 select-none">
-      {/* Top Tabs */}
+      {/* 顶部功能标签栏 */}
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-2 py-1.5 text-xs">
         <div className="flex items-center gap-1">
           <button
@@ -143,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      {/* Content Area */}
+      {/* 侧栏面板内容区 */}
       <div className="flex-1 overflow-y-auto p-2">
         {currentTab === 'files' && (
           <FileTreePanel

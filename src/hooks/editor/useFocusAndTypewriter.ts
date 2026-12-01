@@ -6,9 +6,9 @@
 import { useEffect, RefObject } from 'react';
 
 /**
- * Enables Focus Mode (dimming sibling blocks via `.vditor-focus-block`)
- * and Typewriter Mode (keeping the active cursor vertically centered).
- * Attaches zero listeners when neither mode is active.
+ * 控制专注模式（通过 `.vditor-focus-block` 淡化非当前段落）
+ * 与打字机模式（保持当前光标垂直居中于编辑视口）；
+ * 两种模式均关闭时不挂载任何监听器。
  */
 export function useFocusAndTypewriter(
   editorRef: RefObject<HTMLDivElement>,

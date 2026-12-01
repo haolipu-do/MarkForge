@@ -36,7 +36,7 @@
   font-family: var(--font-family) !important;
 }
 
-/* Light Mode Clean Modern Mermaid Aesthetics */
+/* 浅色模式清新现代 Mermaid 图表配色 */
 html:not(.dark) .language-mermaid .node rect,
 html:not(.dark) .language-mermaid .node polygon,
 html:not(.dark) .language-mermaid .node circle,
@@ -88,7 +88,7 @@ html:not(.dark) .language-mermaid .arrowheadPath {
   stroke: #64748b !important;
 }
 
-/* Dark Mode High-Contrast Luminous Mermaid Aesthetics */
+/* 深色模式高对比高亮 Mermaid 图表配色 */
 html.dark .language-mermaid .node rect,
 html.dark .language-mermaid .node polygon,
 html.dark .language-mermaid .node circle,

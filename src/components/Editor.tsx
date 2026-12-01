@@ -157,7 +157,7 @@ export const Editor: React.FC<EditorProps> = ({
     handleSyncAfterReplace,
   } = useEditorFindReplace(vditorInstance, getActiveEditorReset, onChange);
 
-  // Modern Table System State
+  // 表格交互与快捷工具栏状态
   const [showGridPicker, setShowGridPicker] = useState(false);
   const [showTablePopover, setShowTablePopover] = useState(false);
   const [activeBlockOwner, setActiveBlockOwner] = useState<HTMLElement | null>(null);
@@ -180,7 +180,7 @@ export const Editor: React.FC<EditorProps> = ({
   });
   const [tableAnchorPos, setTableAnchorPos] = useState<{ top: number; left: number } | null>(null);
 
-  // Modern Right-Click Context Menu State
+  // 自定义右键上下文菜单状态
   const [contextMenu, setContextMenu] = useState<{
     isOpen: boolean;
     x: number;
@@ -275,7 +275,7 @@ export const Editor: React.FC<EditorProps> = ({
     });
   }, [contextMenu, executeTableAction, getTableAnchorPos, openFindBar, getActiveEditorReset, onChange, handlePickAndInsertImage, resolveImageSrcForDesktop]);
 
-  // Initialize Vditor in user's preferred mode (default 'ir')
+  // 按用户偏好视图模式初始化 Vditor（默认 'wysiwyg' / 传入偏好）
   useEffect(() => {
     if (!editorRef.current) return;
 
@@ -302,8 +302,8 @@ export const Editor: React.FC<EditorProps> = ({
     const initialVditorMode = (editorMode === 'source' || editorMode === 'split') ? 'sv' : editorMode;
     const vditor = new Vditor(editorRef.current, {
       value: value || '',
-      mode: initialVditorMode, // 'ir' | 'wysiwyg' | 'sv'
-      cdn: './vditor', // 100% offline local dist!
+      mode: initialVditorMode, // 视图模式：'ir' | 'wysiwyg' | 'sv'
+      cdn: './vditor', // 100% 纯本地离线静态资源
       theme: theme === 'dark' ? 'dark' : 'classic',
       lang: 'zh_CN',
       icon: 'ant',
@@ -363,7 +363,7 @@ export const Editor: React.FC<EditorProps> = ({
         },
       },
       link: {
-        isOpen: false, // Prevent Vditor default window.open and blank Electron child windows
+        isOpen: false, // 禁用 Vditor 默认 window.open 以免弹出空白 Electron 子窗口
       },
       upload: {
         accept: 'image/*',
@@ -416,7 +416,7 @@ export const Editor: React.FC<EditorProps> = ({
         (window as any).__triggerEditorChange = (val: string) => onChange(val);
         setIsReady(true);
 
-        // Defer initial word/outline analysis by 1 frame so massive documents paint immediately
+        // 首帧推迟字数与大纲分析，确保超大文档首屏立即绘制
         requestAnimationFrame(() => {
           analyzeContent(value || '');
           applyImageSizesInContainer(editorRef.current);
@@ -428,7 +428,7 @@ export const Editor: React.FC<EditorProps> = ({
           vditor.setPreviewMode('both');
         }
 
-        // Restore scroll position & attach throttled passive scroll listeners to all mode containers
+        // 恢复滚动位置并为各视图容器挂载节流被动滚动监听
         const activeReset =
           Array.from(editorRef.current?.querySelectorAll<HTMLElement>('.vditor-reset') || []).find(
             el => el.clientHeight > 0
@@ -452,7 +452,7 @@ export const Editor: React.FC<EditorProps> = ({
           scrollCleanups.push(() => el.removeEventListener('scroll', onElScroll));
         });
 
-        // Enhance tooltips on all toolbar buttons (use aria-label only to prevent ugly browser tooltip)
+        // 优化全部工具栏按钮悬浮提示（仅使用 aria-label，避免系统默认白框 tooltip）
         const buttons = editorRef.current?.querySelectorAll<HTMLButtonElement>('.vditor-toolbar__item button');
         buttons?.forEach((btn) => {
           const type = btn.getAttribute('data-type') || '';
@@ -467,7 +467,7 @@ export const Editor: React.FC<EditorProps> = ({
         isInternalChange.current = true;
         pendingVal = val;
 
-        // Debounce full-app state & stats updates to keep typing smooth on 300k+ char files
+        // 防抖更新全局状态与字数统计，保障 30 万+ 字符文档流畅输入
         const changeDelay = val.length > 50000 || isLargeDoc ? 240 : 120;
         const statsDelay = val.length > 50000 || isLargeDoc ? 450 : 200;
 
@@ -501,12 +501,12 @@ export const Editor: React.FC<EditorProps> = ({
       try {
         vditor.destroy();
       } catch (err) {
-        // ignore
+        // 忽略异常
       }
     };
   }, []);
 
-  // Update value when active document changes externally (skip redundant 700ms+ getValue on mount)
+  // 当前活动文档外部切换时同步内容（跳过挂载期的冗余 getValue 开销）
   useEffect(() => {
     if (!isReady || !vditorInstance.current || isInternalChange.current) return;
     if (lastEmittedValueRef.current === value || lastMountedValueRef.current === value) {
@@ -520,7 +520,7 @@ export const Editor: React.FC<EditorProps> = ({
     }
   }, [value, isReady]);
 
-  // Update Theme dynamically
+  // 动态切换深/浅昼夜主题样式
   useEffect(() => {
     if (isReady && vditorInstance.current) {
       vditorInstance.current.setTheme(
@@ -531,7 +531,7 @@ export const Editor: React.FC<EditorProps> = ({
     }
   }, [theme, isReady]);
 
-  // Code Block Language Autocomplete & Interaction (Arrow keys, Enter, Click Selection)
+  // 代码块语言自动补全与键盘/点击交互（方向键、回车、点击选中）
   useEffect(() => {
     const editorContainer = editorRef.current;
     if (!isReady || !editorContainer) return;
@@ -562,10 +562,10 @@ export const Editor: React.FC<EditorProps> = ({
       const cleanLang = decodeURIComponent(selectedLang).trim().toLowerCase();
       if (!cleanLang) return;
 
-      // 1. Update text content with zero-width space
+      // 1. 更新语言标记文本内容
       infoEl.textContent = '\u200B' + cleanLang;
 
-      // 2. Update code block's code tags class
+      // 2. 更新代码块 code 标签的语言类名
       const blockEl = infoEl.closest('[data-type="code-block"]');
       if (blockEl) {
         blockEl.querySelectorAll('code').forEach((c) => {
@@ -573,7 +573,7 @@ export const Editor: React.FC<EditorProps> = ({
         });
       }
 
-      // 3. Forcibly hide and clear the hint popup
+      // 3. 强制隐藏并清空语言补全浮窗
       const hintEl = document.querySelector('.vditor-hint') as HTMLElement;
       if (hintEl) {
         hintEl.style.display = 'none';
@@ -586,7 +586,7 @@ export const Editor: React.FC<EditorProps> = ({
         vd.hint.recentLanguage = cleanLang;
       }
 
-      // 4. Blur info element and move cursor into code content
+      // 4. 失焦语言标记并将光标移入代码正文区
       infoEl.blur();
       const codeNode = blockEl?.querySelector('code');
       if (codeNode) {
@@ -598,11 +598,11 @@ export const Editor: React.FC<EditorProps> = ({
           sel?.removeAllRanges();
           sel?.addRange(range);
         } catch (e) {
-          // ignore
+          // 忽略异常
         }
       }
 
-      // 5. Sync markdown value directly without triggering processHint
+      // 5. 直接同步 Markdown 值而不触发语言提示弹窗
       if (vditorInstance.current) {
         const val = vditorInstance.current.getValue();
         onChange(val);
@@ -613,7 +613,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Track the latest active selection in the editor so toolbar clicks don't lose it
+    // 持续记录编辑器最近有效选区，防止点击工具栏导致选区丢失
     let savedSelection: {
       text: string;
       range: Range | null;
@@ -684,7 +684,7 @@ export const Editor: React.FC<EditorProps> = ({
         blocks,
       };
 
-      // Dynamically track active block owner (table, code/diagram block, math, blockquote, list, link/img, top-level block)
+      // 动态追踪当前焦点所属块节点（表格、代码块、公式块、引用块、列表、链接/图片或顶层块）
       const anchorEl =
         range.startContainer.nodeType === Node.ELEMENT_NODE
           ? (range.startContainer as HTMLElement)
@@ -720,10 +720,10 @@ export const Editor: React.FC<EditorProps> = ({
 
     document.addEventListener('selectionchange', scheduleSelectionUpdate);
 
-    // Prevent blur on mousedown so focus and selection inside code-block-info are preserved
+    // 拦截 mousedown 失焦，保护代码语言输入区焦点与文字选区
     const handleMouseDownCapture = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      // Do NOT intercept toolbar dropdowns or heading buttons!
+      // 不拦截工具栏下拉菜单或标题按钮！
       if (target?.closest?.('.vditor-toolbar') || target?.closest?.('.vditor-panel--arrow')) {
         return;
       }
@@ -734,7 +734,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Professional Heading Application Engine
+    // 标题级别应用引擎
     // 无论是聚焦光标在某一行，还是选中了文本：
     // 1. 若当前行/块已有文本：直接将该行/块转换为目标标题级别（H1~H6 或正文段落）
     // 2. 若当前行/块为空行：转换为对应级别的空标题
@@ -820,14 +820,14 @@ export const Editor: React.FC<EditorProps> = ({
           currentSel?.addRange(range);
           modeObj.range = range;
         } catch (e) {
-          // ignore
+          // 忽略异常
         }
       }
 
-      // Reset saved selection
+      // 重置已保存选区
       savedSelection = { text: '', range: null, blocks: [] };
 
-      // Dismiss heading dropdown
+      // 关闭标题下拉菜单
       const headingPanel = editorContainer.querySelector('.vditor-toolbar__item .vditor-panel--arrow') as HTMLElement;
       if (headingPanel) {
         headingPanel.style.display = 'none';
@@ -842,10 +842,10 @@ export const Editor: React.FC<EditorProps> = ({
         headingBtn.blur();
       }
 
-      // Focus back to editor
+      // 将焦点还原至编辑区
       rootEl.focus();
 
-      // Sync state and undo
+      // 同步文档状态与撤销栈
       if (vditorInstance.current) {
         const val = vditorInstance.current.getValue();
         onChange(val);
@@ -856,7 +856,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Bind main headings button: click to toggle dropdown card, NEVER cancel heading
+    // 绑定标题主按钮：点击仅展开/收起下拉面板，绝不直接取消标题
     const mainHeadingBtn = editorContainer.querySelector('[data-type="headings"]') as HTMLButtonElement;
     if (mainHeadingBtn) {
       const newMainHeadingBtn = mainHeadingBtn.cloneNode(true) as HTMLButtonElement;
@@ -878,11 +878,11 @@ export const Editor: React.FC<EditorProps> = ({
         const panel = editorContainer.querySelector('.vditor-toolbar__item .vditor-panel--arrow') as HTMLElement;
         if (!panel) return;
 
-        // Toggle card open/close (NEVER directly remove heading!)
+        // 切换面板显示状态（禁止直接移除标题）
         if (panel.style.display === 'block') {
           panel.style.display = 'none';
         } else {
-          // Close other popover panels if open
+          // 若有其他工具栏浮窗展开则先关闭
           editorContainer.querySelectorAll<HTMLElement>('.vditor-panel--arrow').forEach((p) => {
             if (p !== panel) p.style.display = 'none';
           });
@@ -898,12 +898,12 @@ export const Editor: React.FC<EditorProps> = ({
       const buttons = headingPanel.querySelectorAll<HTMLButtonElement>('button[data-tag]');
       buttons.forEach((btn, index) => {
         const level = index + 1;
-        // Clone button to completely remove Vditor's original conflicting click listener
+        // 克隆按钮节点以彻底移除 Vditor 原生冲突点击事件
         const newBtn = btn.cloneNode(false) as HTMLButtonElement;
         newBtn.innerHTML = `<span>${headingNames[index]}</span><span class="hotkey-tip">&lt;Ctrl+${level}&gt;</span>`;
         btn.parentNode?.replaceChild(newBtn, btn);
 
-        // Prevent mousedown from blurring/deselecting editor text
+        // 阻止 mousedown 导致编辑器失去焦点或取消选中
         newBtn.addEventListener('mousedown', (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -941,7 +941,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     }
 
-    // Bind main Table button: toggle Grid Picker (not in table) or Table Command Center (in table)
+    // 绑定表格主按钮：表外弹出网格选择器，表内弹出表格操作命令面板
     const mainTableBtn = editorContainer.querySelector('.vditor-toolbar button[data-type="table"]') as HTMLButtonElement;
     if (mainTableBtn) {
       const newMainTableBtn = mainTableBtn.cloneNode(true) as HTMLButtonElement;
@@ -975,10 +975,10 @@ export const Editor: React.FC<EditorProps> = ({
       });
     }
 
-    // Click on hint button: Apply language
+    // 点击语言提示项：应用所选编程语言
     const handleClickCapture = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      // Do NOT intercept toolbar dropdowns or heading buttons!
+      // 不拦截工具栏下拉菜单或标题按钮！
       if (target?.closest?.('.vditor-toolbar') || target?.closest?.('.vditor-panel--arrow')) {
         return;
       }
@@ -1030,7 +1030,7 @@ export const Editor: React.FC<EditorProps> = ({
       currentModeRef.current = targetMode;
       onEditorModeChange?.(targetMode);
 
-      // Update active indicator on custom/native edit-mode dropdown items
+      // 同步高亮自定义及原生视图切换菜单中的当前模式项
       if (editModePanel) {
         editModePanel.querySelectorAll('button').forEach(btn => {
           const m = btn.getAttribute('data-mf-mode') || btn.getAttribute('data-mode');
@@ -1050,7 +1050,7 @@ export const Editor: React.FC<EditorProps> = ({
     const editModeBtnWrap = editorContainer.querySelector('.vditor-toolbar button[data-type="edit-mode"]')?.parentElement;
     const editModePanel = editModeBtnWrap?.querySelector('.vditor-panel--arrow');
     if (editModePanel) {
-      // Keep native hidden buttons so Vditor's internal mode-switch click handlers keep working cleanly
+      // 保留隐藏的原生视图切换按钮，确保 Vditor 内部切换处理器正常运行
       const nativeWysiwyg = editModePanel.querySelector('button[data-mode="wysiwyg"]') as HTMLButtonElement | null;
       const nativeIr = editModePanel.querySelector('button[data-mode="ir"]') as HTMLButtonElement | null;
       const nativeSv = editModePanel.querySelector('button[data-mode="sv"]') as HTMLButtonElement | null;
@@ -1099,9 +1099,9 @@ export const Editor: React.FC<EditorProps> = ({
     };
     window.addEventListener('markforge-set-editor-mode', handleSetEditorModeEvent);
 
-    // Keyboard navigation (Ctrl+1..6, Ctrl+0, Ctrl+/, Ctrl+T, Ctrl+Enter, Alt+Arrows, Tab)
+    // 键盘快捷键导航（Ctrl+1..6、Ctrl+0、Ctrl+/、Ctrl+T、Ctrl+Enter、Alt+方向键、Tab）
     const handleKeyDownCapture = (e: KeyboardEvent) => {
-      // Heading & mode & table shortcuts: Ctrl+1..6, Ctrl+0, Ctrl+/, Ctrl+T, Ctrl+U
+      // 标题、视图与表格快捷键：Ctrl+1..6、Ctrl+0、Ctrl+/、Ctrl+T、Ctrl+U
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
         if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
           e.preventDefault();
@@ -1114,7 +1114,7 @@ export const Editor: React.FC<EditorProps> = ({
           e.preventDefault();
           e.stopPropagation();
           e.stopImmediatePropagation();
-          applyHeading(0); // Normal paragraph text
+          applyHeading(0); // 还原为普通正文段落
           return;
         }
         if (e.key === '/') {
@@ -1148,7 +1148,7 @@ export const Editor: React.FC<EditorProps> = ({
           }
           return;
         }
-        // Ctrl+Enter: Insert row below when in table
+        // Ctrl+Enter：位于表格内时在下方插入新行
         if (e.key === 'Enter') {
           const ctx = getTableContext(vditorInstance.current);
           if (ctx.inTable) {
@@ -1161,7 +1161,7 @@ export const Editor: React.FC<EditorProps> = ({
         }
       }
 
-      // Table row deletion: Ctrl+Shift+Backspace & Math block: Ctrl+Shift+M
+      // 删除表格行：Ctrl+Shift+Backspace；插入公式块：Ctrl+Shift+M
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault();
         e.stopPropagation();
@@ -1181,7 +1181,7 @@ export const Editor: React.FC<EditorProps> = ({
         }
       }
 
-      // Table row/column movement: Alt+ArrowUp/Down/Left/Right
+      // 移动表格行/列：Alt+方向键
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
           const ctx = getTableContext(vditorInstance.current);
@@ -1198,7 +1198,7 @@ export const Editor: React.FC<EditorProps> = ({
         }
       }
 
-      // Table cell Tab jumping & auto-append row at last cell
+      // 表格单元格 Tab 连续跳格及末格自动新增行
       if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const hintEl = (document.querySelector('.vditor-content > .vditor-hint') || document.querySelector(':not(.vditor-toolbar) > .vditor-hint')) as HTMLElement;
         const isHintVisible = hintEl && (hintEl.style.display === 'block' || (hintEl.style.display !== 'none' && window.getComputedStyle(hintEl).display !== 'none'));
@@ -1218,7 +1218,7 @@ export const Editor: React.FC<EditorProps> = ({
         }
       }
 
-      // Code block language autocomplete popup navigation
+      // 代码块语言补全浮窗键盘选择导航
       const hintEl = (document.querySelector('.vditor-content > .vditor-hint') || document.querySelector(':not(.vditor-toolbar) > .vditor-hint')) as HTMLElement;
       if (!hintEl || hintEl.closest('.vditor-toolbar')) return;
 
@@ -1276,7 +1276,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Close heading dropdown on outside click
+    // 点击外部区域时关闭标题下拉菜单
     const handleOutsideClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       if (!target?.closest?.('.vditor-toolbar__item')) {
@@ -1291,7 +1291,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // MutationObserver to enforce hint dismissal during suppression window
+    // 使用 MutationObserver 在抑制窗口期内强制维持补全浮窗关闭
     const hintElement = document.querySelector('.vditor-content > .vditor-hint') as HTMLElement;
     let observer: MutationObserver | null = null;
     if (hintElement) {
@@ -1304,7 +1304,7 @@ export const Editor: React.FC<EditorProps> = ({
       observer.observe(hintElement, { attributes: true, attributeFilter: ['style', 'class'], childList: true });
     }
 
-    // Listen to custom menu actions from Header or global events
+    // 监听来自顶部标题栏菜单或全局派发的自定义编辑事件
     const handleCustomTableAction = (e: Event) => {
       const customEvent = e as CustomEvent;
       const { action, payload } = customEvent.detail || {};
@@ -1336,7 +1336,7 @@ export const Editor: React.FC<EditorProps> = ({
     window.addEventListener('markforge-heading-action', handleCustomHeadingAction);
     window.addEventListener('markforge-format-action', handleCustomFormatAction);
 
-    // Modern Right-Click Context Menu Listener
+    // 自定义右键上下文菜单监听器
     const handleContextMenu = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const vditorContent = editorContainer.querySelector('.vditor-content');
@@ -1391,16 +1391,16 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Click on editor link: Support Ctrl+Click (External & Anchor) and seamless click on TOC links
+    // 编辑器链接点击处理：支持 Ctrl+Click 跳转外链/双链及无感点击目录锚点
     const handleEditorLinkClick = (e: MouseEvent) => {
-      if (e.button !== 0) return; // Only primary left-click
+      if (e.button !== 0) return; // 仅响应鼠标左键主点击
       const target = e.target as HTMLElement;
       if (!target) return;
       if (target.closest('.vditor-toolbar') || target.closest('.vditor-panel') || target.closest('.vditor-hint')) return;
 
       const linkInfo = extractLinkInfo(target);
       if (!linkInfo || !linkInfo.href) {
-        // Check for [[WikiLink]] Ctrl+Click jump
+        // 检测 [[WikiLink]] 双链的 Ctrl+Click 跳转
         if (e.ctrlKey || e.metaKey) {
           const textBlob = target.textContent || '';
           const wikiMatches = Array.from(textBlob.matchAll(/\[\[([^[\]|#\n]+?)(?:#[^[\]|\n]*)?(?:\|[^[\]\n]+?)?\]\]/g));
@@ -1423,8 +1423,8 @@ export const Editor: React.FC<EditorProps> = ({
       const isCtrlOrCmd = e.ctrlKey || e.metaKey;
 
       if (linkInfo.isInternal) {
-        // Internal anchor / TOC catalog link:
-        // Either user held Ctrl, OR clicked an unexpanded link node
+        // 文档内部锚点或 TOC 目录链接：
+        // 按住 Ctrl 点击或点击未展开状态的链接节点时执行跳转
         const irNode = target.closest('.vditor-ir__node');
         const isExpanded = irNode?.classList.contains('vditor-ir__node--expand');
 
@@ -1437,7 +1437,7 @@ export const Editor: React.FC<EditorProps> = ({
           return;
         }
       } else {
-        // External link (http://, https://, mailto:, etc.)
+        // 外部链接（http://、https://、mailto: 等）
           if (isCtrlOrCmd) {
           e.preventDefault();
           e.stopPropagation();
@@ -1449,7 +1449,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Hover tooltip for links to show Ctrl+Click guidance (deduplicated by target element)
+    // 链接悬停提示浮窗（展示 Ctrl+Click 操作指引并按目标元素去重）
     let lastHoverTarget: HTMLElement | null = null;
     const handleMouseMove = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
@@ -1515,7 +1515,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // Keep image size attributes synchronized whenever Vditor re-renders DOM nodes
+    // 当 Vditor 重绘 DOM 节点时保持图片 alt 缩放尺寸同步生效
     let imgSyncRaf: number | null = null;
     const scheduleImgSizeSync = () => {
       if (imgSyncRaf !== null) return;
@@ -1661,7 +1661,7 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [isReady]);
 
-  // Close slash menu on outside click or ESC
+  // 点击外部或按 ESC 时关闭斜杠快捷插块菜单
   useEffect(() => {
     if (!showSlashMenu) return;
     const handleOutside = (e: MouseEvent) => {
@@ -1685,7 +1685,7 @@ export const Editor: React.FC<EditorProps> = ({
   useFocusAndTypewriter(editorRef, isReady, isTypewriterMode, isFocusMode);
   useCodeBlockSync(editorRef, isReady, theme);
 
-  // Auto-hide all floating block panels when scrolled out of viewport or when block top scrolls above editor top edge
+  // 当激活块滑出可视区或块顶部滚过编辑区上沿时自动隐藏所有块级浮动工具栏
   useEffect(() => {
     const targetOwner = (tableContext.inTable ? tableContext.table : null) || activeBlockOwner;
     if (!isReady || !targetOwner || !targetOwner.isConnected) {

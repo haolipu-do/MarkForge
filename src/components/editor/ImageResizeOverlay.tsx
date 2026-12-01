@@ -155,7 +155,7 @@ export const ImageResizeOverlay: React.FC<ImageResizeOverlayProps> = ({
   const { size: activeSize } = parseImageSizeFromAlt(targetImg.getAttribute('alt') || '');
   const sizeLabel = dragWidthPx !== null ? `${dragWidthPx}px` : activeSize || `${Math.round(imgRect.width)}px (自适应)`;
 
-  // Compute non-clipping pill position strictly inside the editor scroll viewport
+  // 在编辑区滚动视口内严格计算不越界裁切的快捷控制胶囊位置
   const pillEstimatedWidth = 340;
   const belowSpace = clipRect.top + clipRect.height - (imgRect.top + imgRect.height);
   const aboveSpace = imgRect.top - clipRect.top;
@@ -174,7 +174,7 @@ export const ImageResizeOverlay: React.FC<ImageResizeOverlayProps> = ({
 
   return (
     <div ref={overlayRef} className="mf-no-print">
-      {/* Viewport-Clipped Selection Outline + Inner-Safe Resize Handles (never bleeds over toolbar/header/statusbar) */}
+      {/* 视口裁剪的图片选中外框与内收式缩放手柄（防止穿模遮挡工具栏/顶栏/状态栏） */}
       <div
         style={{
           top: `${clipRect.top}px`,
@@ -193,28 +193,28 @@ export const ImageResizeOverlay: React.FC<ImageResizeOverlayProps> = ({
           }}
           className="absolute border-2 border-sky-400/95 rounded-md shadow-[0_0_0_1px_rgba(0,0,0,0.25)] pointer-events-none box-border"
         >
-          {/* Right Edge Handle */}
+          {/* 右边缘缩放手柄 */}
           <div
             onMouseDown={(e) => startResizeDrag('right', e)}
             title="左右拖拽调整图片宽度"
             className="pointer-events-auto absolute top-1/2 right-1 -translate-y-1/2 w-2 h-9 rounded-full bg-sky-500 hover:bg-sky-400 border border-white/90 shadow-md cursor-ew-resize transition-transform hover:scale-110"
           />
 
-          {/* Bottom-Right Corner Handle */}
+          {/* 右下角等比缩放手柄 */}
           <div
             onMouseDown={(e) => startResizeDrag('right', e)}
             title="拖拽等比缩放图片大小"
             className="pointer-events-auto absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-sky-500 hover:bg-sky-400 border-2 border-white shadow-md cursor-nwse-resize transition-transform hover:scale-125"
           />
 
-          {/* Bottom-Left Corner Handle */}
+          {/* 左下角等比缩放手柄 */}
           <div
             onMouseDown={(e) => startResizeDrag('left', e)}
             title="拖拽等比缩放图片大小"
             className="pointer-events-auto absolute bottom-1 left-1 w-3.5 h-3.5 rounded-full bg-sky-500 hover:bg-sky-400 border-2 border-white shadow-md cursor-nesw-resize transition-transform hover:scale-125"
           />
 
-          {/* Live Dimension Pill while dragging */}
+          {/* 拖拽过程中的实时像素尺寸气泡 */}
           {dragWidthPx !== null && (
             <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-zinc-900/90 text-sky-300 font-mono text-[11px] font-semibold border border-sky-500/40 shadow">
               {dragWidthPx} × {Math.round(imgRect.height)} px
@@ -223,7 +223,7 @@ export const ImageResizeOverlay: React.FC<ImageResizeOverlayProps> = ({
         </div>
       </div>
 
-      {/* Floating Quick-Resize Control Pill */}
+      {/* 悬浮快捷缩放控制胶囊 */}
       <div
         onMouseDown={(e) => e.preventDefault()}
         style={{

@@ -109,7 +109,7 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
         </div>
       </div>
 
-      {/* Backlinks */}
+      {/* 反向链接（入链） */}
       <div className="space-y-1">
         <div className="flex items-center gap-1.5 px-1 text-[11px] font-semibold text-[var(--text-heading)]">
           <ArrowLeft className="w-3 h-3 text-emerald-400" />
@@ -135,7 +135,7 @@ export const BacklinksPanel: React.FC<BacklinksPanelProps> = ({
         )}
       </div>
 
-      {/* Outgoing Links */}
+      {/* 正向引用（出链） */}
       <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
         <div className="flex items-center gap-1.5 px-1 text-[11px] font-semibold text-[var(--text-heading)]">
           <ArrowRight className="w-3 h-3 text-sky-400" />

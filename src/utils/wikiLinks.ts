@@ -21,7 +21,7 @@ export interface WikiNoteTarget {
 const WIKI_LINK_RE = /\[\[([^[\]|#\n]+?)(?:#[^[\]|\n]*)?(?:\|([^[\]\n]+?))?\]\]/g;
 
 /**
- * Extracts `[[WikiLink]]` references from Markdown while ignoring fenced code blocks and inline code spans.
+ * 从 Markdown 中提取 `[[WikiLink]]` 双链引用，并自动忽略围栏代码块和行内代码片段。
  */
 export function extractWikiLinks(markdown: string): WikiLinkMatch[] {
   if (!markdown) return [];
@@ -38,7 +38,7 @@ export function extractWikiLinks(markdown: string): WikiLinkMatch[] {
     }
     if (inCodeFence) continue;
 
-    // Strip inline code spans on this line before matching
+    // 匹配前先剔除本行中的行内代码片段
     const cleanLine = lineStr.replace(/`[^`]*`/g, ' ');
     WIKI_LINK_RE.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -60,21 +60,21 @@ export function extractWikiLinks(markdown: string): WikiLinkMatch[] {
 }
 
 /**
- * Resolves a WikiLink target string (such as `架构设计` or `docs/架构设计.md`) to a note in the workspace.
+ * 将双链目标字符串（如 `架构设计` 或 `docs/架构设计.md`）解析匹配为工作区中的对应笔记。
  */
 export function resolveWikiTarget<T extends WikiNoteTarget>(target: string, notes: T[]): T | null {
   const clean = target.trim().replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
   if (!clean) return null;
   const cleanNoExt = clean.replace(/\.(md|markdown)$/i, '');
 
-  // 1. Exact relative path match (with or without .md)
+  // 1. 优先精确匹配相对路径（兼容带或不带 .md 后缀）
   for (const n of notes) {
     const rel = n.relPath.replace(/\\/g, '/').toLowerCase();
     const relNoExt = rel.replace(/\.(md|markdown)$/i, '');
     if (rel === clean || relNoExt === cleanNoExt) return n;
   }
 
-  // 2. Basename match (with or without .md)
+  // 2. 其次匹配文件名（兼容带或不带 .md 后缀）
   for (const n of notes) {
     const base = n.name.toLowerCase();
     const baseNoExt = base.replace(/\.(md|markdown)$/i, '');

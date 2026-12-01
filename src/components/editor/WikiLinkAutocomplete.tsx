@@ -16,6 +16,9 @@ interface WikiLinkAutocompleteProps {
   onSelect: (noteTitle: string) => void;
 }
 
+/**
+ * 将工作区文件树扁平化提取为可供双链自动补全的 Markdown 笔记列表
+ */
 export function flattenMarkdownNotes(
   tree: FileItem[],
   prefix = ''

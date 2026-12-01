@@ -30,7 +30,7 @@ interface UseGlobalShortcutsOptions {
 }
 
 /**
- * Registers global window-level keyboard shortcuts across tabs, modals, search, and view modes.
+ * 注册应用窗口级全局快捷键，覆盖标签页管理、弹窗呼出、检索与视图模式切换。
  */
 export function useGlobalShortcuts({
   activeTabId,
