@@ -134,18 +134,34 @@ export const App: React.FC = () => {
 
   refreshFolderRef.current = handleRefreshFolder;
 
-  // 启动时一次性恢复上次打开的工作区、标签页与未保存草稿
+  // 启动时协调外部传入文件与历史会话恢复：若直接双击打开文件，仅展示该文件而不加载欢迎页或历史标签页
   useEffect(() => {
     if (isInstaller || sessionRestoredRef.current) return;
-    const saved = initialSessionRef.current;
-    if (!saved) {
-      sessionRestoredRef.current = true;
-      return;
-    }
 
     let cancelled = false;
     (async () => {
       try {
+        const startupFile = await window.electronAPI?.getInitialFile?.();
+        const saved = initialSessionRef.current;
+
+        if (startupFile) {
+          if (saved?.folderPath && window.electronAPI?.readDir) {
+            try {
+              const tree = await window.electronAPI.readDir(saved.folderPath);
+              if (!cancelled && tree) {
+                setFolderPath(saved.folderPath);
+                setFileTree(tree);
+              }
+            } catch {}
+          }
+          if (!cancelled) {
+            await openFileByPath(startupFile, { replaceWelcome: true });
+          }
+          return;
+        }
+
+        if (!saved) return;
+
         if (saved.folderPath && window.electronAPI?.readDir) {
           try {
             const tree = await window.electronAPI.readDir(saved.folderPath);
@@ -206,7 +222,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isInstaller, setActiveTabId, setFileTree, setFolderPath, setTabs]);
+  }, [isInstaller, openFileByPath, setActiveTabId, setFileTree, setFolderPath, setTabs]);
 
   // 防抖持久化工作区会话现场与草稿内容
   useEffect(() => {

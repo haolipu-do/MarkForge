@@ -32,6 +32,9 @@ namespace MarkForgeInstaller
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
 
+        [DllImport("shell32.dll")]
+        public static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -530,12 +533,14 @@ namespace MarkForgeInstaller
                 string targetUninstaller = Path.Combine(targetDir, "Uninstall MarkForge.exe");
                 string iconPath = Path.Combine(targetDir, "resources", "icon.ico");
                 if (!File.Exists(iconPath)) iconPath = targetExe;
+                string fileIconPath = Path.Combine(targetDir, "resources", "file-icon.ico");
+                if (!File.Exists(fileIconPath)) fileIconPath = iconPath;
 
                 UpdateProgress(90, "正在更新快捷方式与卸载索引...");
                 CreateShortcuts(targetDir, targetExe, targetUninstaller, createDesktopAndAssoc);
 
                 UpdateProgress(96, "正在配置系统关联...");
-                RegisterWindowsIntegration(targetDir, targetExe, targetUninstaller, iconPath, createDesktopAndAssoc);
+                RegisterWindowsIntegration(targetDir, targetExe, targetUninstaller, iconPath, fileIconPath, createDesktopAndAssoc);
 
                 UpdateProgress(100, _isUpgradeMode ? "覆盖更新完成" : "安装完成");
                 Thread.Sleep(200);
@@ -601,7 +606,7 @@ namespace MarkForgeInstaller
             catch { }
         }
 
-        private void RegisterWindowsIntegration(string targetDir, string targetExe, string targetUninstaller, string iconPath, bool assocMd)
+        private void RegisterWindowsIntegration(string targetDir, string targetExe, string targetUninstaller, string iconPath, string fileIconPath, bool assocMd)
         {
             try
             {
@@ -628,6 +633,10 @@ namespace MarkForgeInstaller
                     if (appKey != null)
                     {
                         appKey.SetValue("FriendlyAppName", "MarkForge");
+                        using (var di = appKey.CreateSubKey("DefaultIcon"))
+                        {
+                            if (di != null) di.SetValue("", "\"" + fileIconPath + "\",0");
+                        }
                         using (var cmd = appKey.CreateSubKey(@"shell\open\command"))
                         {
                             if (cmd != null) cmd.SetValue("", "\"" + targetExe + "\" \"%1\"");
@@ -651,7 +660,7 @@ namespace MarkForgeInstaller
                             progKey.SetValue("", "Markdown 文档");
                             using (var di = progKey.CreateSubKey("DefaultIcon"))
                             {
-                                if (di != null) di.SetValue("", "\"" + iconPath + "\",0");
+                                if (di != null) di.SetValue("", "\"" + fileIconPath + "\",0");
                             }
                             using (var cmd = progKey.CreateSubKey(@"shell\open\command"))
                             {
@@ -678,6 +687,9 @@ namespace MarkForgeInstaller
                         mui.SetValue(targetExe + ".ApplicationCompany", "MarkForge Team");
                     }
                 }
+
+                // 通知 Windows Shell 立即刷新文件关联图标缓存
+                Program.SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
             }
             catch { }
         }

@@ -135,10 +135,18 @@ function registerWindowsOpenWith() {
   if (process.platform !== 'win32' || isDev || isInstallerMode) return;
   try {
     const currentExe = process.execPath;
+    const resDir = path.join(path.dirname(currentExe), 'resources');
+    const fileIconPath = fs.existsSync(path.join(resDir, 'file-icon.ico'))
+      ? path.join(resDir, 'file-icon.ico')
+      : (fs.existsSync(path.join(resDir, 'icon.ico')) ? path.join(resDir, 'icon.ico') : currentExe);
     const ps = `
 $appKey = 'HKCU:\\Software\\Classes\\Applications\\MarkForge.exe';
 if (-not (Test-Path $appKey)) { New-Item -Path $appKey -Force | Out-Null };
 Set-ItemProperty -Path $appKey -Name 'FriendlyAppName' -Value 'MarkForge';
+
+$appIcon = Join-Path $appKey 'DefaultIcon';
+if (-not (Test-Path $appIcon)) { New-Item -Path $appIcon -Force | Out-Null };
+Set-ItemProperty -Path $appIcon -Name '(Default)' -Value ('"' + '${fileIconPath.replace(/'/g, "''")}' + '",0');
 
 $cmdKey = Join-Path $appKey 'shell\\open\\command';
 if (-not (Test-Path $cmdKey)) { New-Item -Path $cmdKey -Force | Out-Null };
@@ -148,6 +156,13 @@ $supKey = Join-Path $appKey 'SupportedTypes';
 if (-not (Test-Path $supKey)) { New-Item -Path $supKey -Force | Out-Null };
 Set-ItemProperty -Path $supKey -Name '.md' -Value '';
 Set-ItemProperty -Path $supKey -Name '.markdown' -Value '';
+
+$progKey = 'HKCU:\\Software\\Classes\\MarkForge.Document';
+if (-not (Test-Path $progKey)) { New-Item -Path $progKey -Force | Out-Null };
+Set-ItemProperty -Path $progKey -Name '(Default)' -Value 'Markdown 文档';
+$progIcon = Join-Path $progKey 'DefaultIcon';
+if (-not (Test-Path $progIcon)) { New-Item -Path $progIcon -Force | Out-Null };
+Set-ItemProperty -Path $progIcon -Name '(Default)' -Value ('"' + '${fileIconPath.replace(/'/g, "''")}' + '",0');
 
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {
@@ -260,9 +275,6 @@ function createWindow() {
 
   mainWindow.webContents.once('did-finish-load', () => {
     bringWindowToFront(mainWindow);
-    if (fileToOpenOnStartup && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('file:opened-from-system', fileToOpenOnStartup);
-    }
   });
 
   mainWindow.on('close', (e) => {

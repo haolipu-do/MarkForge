@@ -201,7 +201,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     }
   }, [activeTab, handleSaveFileAs, lineEnding]);
 
-  const openFileByPath = useCallback(async (filePath: string) => {
+  const openFileByPath = useCallback(async (filePath: string, options?: { replaceWelcome?: boolean }) => {
     try {
       const cleanPath = filePath.trim();
       if (!cleanPath) return;
@@ -232,8 +232,9 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
           setActiveTabId(existing.id);
           return prev;
         }
-        // 若当前仅有未修改的欢迎页，直接替换之以立即呈现外部打开的文档
-        if (prev.length === 1 && prev[0].name === '欢迎使用.md' && !prev[0].path && !prev[0].isDirty) {
+        // 若当前仅有默认欢迎页（未编辑，或冷启动直接打开文件），直接替换之以立即呈现目标文档
+        const onlyWelcomeTab = prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].path;
+        if (onlyWelcomeTab && (!prev[0].isDirty || options?.replaceWelcome)) {
           setActiveTabId(newTabId);
           return [newTab];
         }
@@ -245,12 +246,8 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     }
   }, []);
 
-  // 监听操作系统外部「打开方式」传入及冷启动文件路径参数
+  // 监听操作系统外部「打开方式」运行期传入的文件路径（冷启动文件由 App 启动流程统一接管）
   useEffect(() => {
-    window.electronAPI?.getInitialFile?.().then(filePath => {
-      if (filePath) openFileByPath(filePath);
-    });
-
     const cleanup = window.electronAPI?.onFileOpenedFromSystem?.(filePath => {
       if (filePath) openFileByPath(filePath);
     });

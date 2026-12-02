@@ -58,14 +58,14 @@
         "ext": "md",
         "name": "Markdown Document",
         "description": "Markdown Document",
-        "icon": "resources/icon.ico",
+        "icon": "resources/file-icon.ico",
         "role": "Editor"
       },
       {
         "ext": "markdown",
         "name": "Markdown Document",
         "description": "Markdown Document",
-        "icon": "resources/icon.ico",
+        "icon": "resources/file-icon.ico",
         "role": "Editor"
       }
     ],
@@ -99,6 +99,14 @@
       {
         "from": "resources/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "resources/file-icon.ico",
+        "to": "file-icon.ico"
+      },
+      {
+        "from": "resources/file-icon.png",
+        "to": "file-icon.png"
       }
     ],
     "win": {

@@ -60,6 +60,13 @@ function makePng() {
     }
   }
 
+  return encodeRgbaToPng(rawData);
+}
+
+/**
+ * 将 RGBA 原始像素缓冲编码为 256x256 PNG 文件缓冲
+ */
+function encodeRgbaToPng(rawData) {
   const deflated = zlib.deflateSync(rawData);
 
   function chunk(type, data) {
@@ -102,7 +109,160 @@ function makePng() {
   ]);
 }
 
+/**
+ * 判断像素是否落在指定圆角矩形内部
+ */
+function inRoundRect(px, py, x1, y1, x2, y2, r) {
+  if (px < x1 || px > x2 || py < y1 || py > y2) return false;
+  const dx = Math.min(px - x1, x2 - px);
+  const dy = Math.min(py - y1, y2 - py);
+  if (dx < r && dy < r) {
+    return (r - dx) ** 2 + (r - dy) ** 2 <= r * r;
+  }
+  return true;
+}
+
+/**
+ * 绘制与应用暗黑工作室视觉语言一致的 Markdown 文档图标（深邃暗色折角纸张 + 文本横线 + 天青 #38BDF8 M↓ 玻璃徽章）
+ */
+function makeFilePng() {
+  const rawData = Buffer.alloc(height * (width * 4 + 1));
+  let offset = 0;
+
+  const left = 38;
+  const right = 218;
+  const top = 14;
+  const bottom = 242;
+  const foldX = 162;
+  const foldY = 70;
+  const radius = 16;
+
+  const inSheet = (px, py) => {
+    if (!inRoundRect(px, py, left, top, right, bottom, radius)) return false;
+    // 裁掉右上角折角外部区域
+    if (px > foldX && py < foldY && (px - foldX) > (py - top)) return false;
+    return true;
+  };
+
+  for (let y = 0; y < height; y++) {
+    rawData[offset++] = 0; // 滤波类型：无
+    for (let x = 0; x < width; x++) {
+      const inside = inSheet(x, y);
+      if (!inside) {
+        // 柔和边缘微投影
+        const inShadow = inSheet(x - 2, y - 3);
+        if (inShadow) {
+          rawData[offset++] = 6;
+          rawData[offset++] = 10;
+          rawData[offset++] = 18;
+          rawData[offset++] = 48;
+        } else {
+          rawData[offset++] = 0;
+          rawData[offset++] = 0;
+          rawData[offset++] = 0;
+          rawData[offset++] = 0;
+        }
+        continue;
+      }
+
+      const inFlap = x >= foldX && y <= foldY && (x - foldX) <= (y - top);
+      const isBorder =
+        !inSheet(x - 2, y) ||
+        !inSheet(x + 2, y) ||
+        !inSheet(x, y - 2) ||
+        !inSheet(x, y + 2);
+
+      // 与应用图标一致的深邃工作室暗色渐变 (#141620 至 #232a3e)
+      let r = Math.floor(20 + (x / width) * 15);
+      let g = Math.floor(22 + (y / height) * 20);
+      let b = Math.floor(32 + ((x + y) / (width * 2)) * 30);
+
+      if (isBorder) {
+        // 暗调冷灰描边，顶部微带天青光泽 (#3F4E68)
+        const topGlow = Math.max(0, 1 - (y - top) / 140);
+        r = Math.round(56 + topGlow * 14);
+        g = Math.round(66 + topGlow * 28);
+        b = Math.round(86 + topGlow * 42);
+      } else if (inFlap) {
+        // 折角三角区域及折痕高光边缘
+        const isFlapEdge = x <= foldX + 2 || y >= foldY - 2;
+        if (isFlapEdge) {
+          r = 74;
+          g = 94;
+          b = 122;
+        } else {
+          r = 46;
+          g = 56;
+          b = 76;
+        }
+      } else {
+        // 折角下方的柔和阴影条
+        if (x >= foldX && y > foldY && y <= foldY + 5) {
+          r = Math.max(10, r - 8);
+          g = Math.max(12, g - 8);
+          b = Math.max(18, b - 10);
+        }
+
+        // 顶部标题重音条（亮天青色 #38BDF8）
+        if (inRoundRect(x, y, 62, 44, 134, 52, 4)) {
+          r = 56;
+          g = 189;
+          b = 248;
+        } else if (inRoundRect(x, y, 62, 68, 146, 75, 3)) {
+          // 次级标题线 (#94A3B8)
+          r = 148;
+          g = 163;
+          b = 184;
+        } else if (inRoundRect(x, y, 62, 90, 194, 97, 3) || inRoundRect(x, y, 62, 112, 174, 119, 3)) {
+          // 正文排版细线 (#526077)
+          r = 82;
+          g = 96;
+          b = 119;
+        }
+
+        // 下部暗调天青玻璃徽章（深青底 + #38BDF8 细边框 + 亮天青 M↓ 标志）
+        if (inRoundRect(x, y, 60, 146, 196, 212, 12)) {
+          const inBadgeInner = inRoundRect(x, y, 62, 148, 194, 210, 10);
+          if (!inBadgeInner) {
+            // 2px 亮天青边框 (#38BDF8)
+            r = 56;
+            g = 189;
+            b = 248;
+          } else {
+            // 半透感深海青底色 (#0F2B3F)
+            r = 15;
+            g = 43;
+            b = 63;
+
+            // 徽章内亮天青色 "M" 与向下箭头 "↓" (#38BDF8)
+            const inMLeft = x >= 80 && x <= 88 && y >= 161 && y <= 197;
+            const inMRight = x >= 118 && x <= 126 && y >= 161 && y <= 197;
+            const inMDiagL = x >= 84 && x <= 103 && y >= 161 && Math.abs(y - (162 + (x - 84) * 1.25)) <= 4.2;
+            const inMDiagR = x >= 103 && x <= 122 && y >= 161 && Math.abs(y - (186 - (x - 103) * 1.25)) <= 4.2;
+            const inArrowStem = x >= 158 && x <= 166 && y >= 161 && y <= 187;
+            const inArrowHead = y >= 183 && y <= 198 && Math.abs(x - 162) <= (198 - y) * 1.15;
+
+            if (inMLeft || inMRight || inMDiagL || inMDiagR || inArrowStem || inArrowHead) {
+              r = 56;
+              g = 189;
+              b = 248;
+            }
+          }
+        }
+      }
+
+      rawData[offset++] = r;
+      rawData[offset++] = g;
+      rawData[offset++] = b;
+      rawData[offset++] = 255;
+    }
+  }
+
+  return encodeRgbaToPng(rawData);
+}
+
 const pngBuffer = makePng();
+const filePngBuffer = makeFilePng();
 
 // 生成封装 PNG 数据的多尺寸 ICO 图标文件
 function makeIco(png) {
@@ -129,5 +289,7 @@ if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
 fs.writeFileSync(path.join(dir, 'icon.png'), pngBuffer);
 fs.writeFileSync(path.join(dir, 'icon.ico'), makeIco(pngBuffer));
+fs.writeFileSync(path.join(dir, 'file-icon.png'), filePngBuffer);
+fs.writeFileSync(path.join(dir, 'file-icon.ico'), makeIco(filePngBuffer));
 
-console.log('256x256 PNG and ICO created successfully!');
+console.log('256x256 App & Document PNG/ICO created successfully!');

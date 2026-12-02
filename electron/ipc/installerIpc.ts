@@ -205,10 +205,19 @@ Set-ItemProperty -Path $reg -Name 'NoRepair' -Value 1 -Type DWord;
       }
 
       try {
+        const fileIconPath = fs.existsSync(path.join(targetDir, 'resources', 'file-icon.ico'))
+          ? path.join(targetDir, 'resources', 'file-icon.ico')
+          : (fs.existsSync(path.join(targetDir, 'resources', 'icon.ico'))
+            ? path.join(targetDir, 'resources', 'icon.ico')
+            : targetExe);
         const psAssoc = `
 $appKey = 'HKCU:\\Software\\Classes\\Applications\\MarkForge.exe';
 if (-not (Test-Path $appKey)) { New-Item -Path $appKey -Force | Out-Null };
 Set-ItemProperty -Path $appKey -Name 'FriendlyAppName' -Value 'MarkForge';
+
+$appIcon = Join-Path $appKey 'DefaultIcon';
+if (-not (Test-Path $appIcon)) { New-Item -Path $appIcon -Force | Out-Null };
+Set-ItemProperty -Path $appIcon -Name '(Default)' -Value ('"' + '${fileIconPath.replace(/'/g, "''")}' + '",0');
 
 $cmdKey = Join-Path $appKey 'shell\\open\\command';
 if (-not (Test-Path $cmdKey)) { New-Item -Path $cmdKey -Force | Out-Null };
@@ -222,6 +231,10 @@ Set-ItemProperty -Path $supKey -Name '.markdown' -Value '';
 $progKey = 'HKCU:\\Software\\Classes\\MarkForge.Document';
 if (-not (Test-Path $progKey)) { New-Item -Path $progKey -Force | Out-Null };
 Set-ItemProperty -Path $progKey -Name '(Default)' -Value 'Markdown 文档';
+
+$progIcon = Join-Path $progKey 'DefaultIcon';
+if (-not (Test-Path $progIcon)) { New-Item -Path $progIcon -Force | Out-Null };
+Set-ItemProperty -Path $progIcon -Name '(Default)' -Value ('"' + '${fileIconPath.replace(/'/g, "''")}' + '",0');
 
 $progCmd = Join-Path $progKey 'shell\\open\\command';
 if (-not (Test-Path $progCmd)) { New-Item -Path $progCmd -Force | Out-Null };
