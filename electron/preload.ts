@@ -73,9 +73,13 @@ export interface ElectronAPI {
   onDevToolsChanged: (callback: (isOpen: boolean) => void) => () => void;
 
   // 对话框与文件操作
-  openFile: () => Promise<{ path: string; name: string; content: string } | null>;
+  openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk' } | null>;
   openFolder: () => Promise<{ folderPath: string; tree: FileItem[] } | null>;
   readFile: (filePath: string) => Promise<string>;
+  readFileWithEncoding: (
+    filePath: string,
+    preferredEncoding?: 'utf-8' | 'gbk'
+  ) => Promise<{ content: string; encoding: 'utf-8' | 'gbk' }>;
   writeFile: (filePath: string, content: string) => Promise<boolean>;
   saveFileAs: (defaultName: string, content: string) => Promise<{ path: string; name: string } | null>;
   createFile: (dirPath: string, fileName: string) => Promise<{ path: string; name: string } | null>;
@@ -165,6 +169,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openFile: () => ipcRenderer.invoke('file:open'),
   openFolder: () => ipcRenderer.invoke('folder:open'),
   readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
+  readFileWithEncoding: (filePath: string, preferredEncoding?: 'utf-8' | 'gbk') =>
+    ipcRenderer.invoke('file:readWithEncoding', filePath, preferredEncoding),
   writeFile: (filePath: string, content: string) => ipcRenderer.invoke('file:write', filePath, content),
   saveFileAs: (defaultName: string, content: string) => ipcRenderer.invoke('file:saveAs', defaultName, content),
   createFile: (dirPath: string, fileName: string) => ipcRenderer.invoke('file:create', dirPath, fileName),

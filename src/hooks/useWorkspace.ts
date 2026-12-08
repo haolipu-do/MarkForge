@@ -14,6 +14,7 @@ interface FileActionState {
   targetPath: string;
   defaultName?: string;
   itemType?: 'file' | 'folder';
+  createScope?: 'disk' | 'tab';
 }
 
 interface UseWorkspaceOptions {
@@ -21,10 +22,11 @@ interface UseWorkspaceOptions {
   onPreviewImage?: (imagePath: string) => void;
   setTabs: Dispatch<SetStateAction<TabItem[]>>;
   setSidebarOpen: Dispatch<SetStateAction<boolean>>;
+  onCreateTab?: (fileName: string) => void;
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
-const FILE_EXT_RE = /\.(md|markdown|txt|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
+const FILE_EXT_RE = /\.(md|markdown|txt|log|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
 /**
  * 规范化文件或目录路径（统一正斜杠、去除末尾斜杠并转为小写以便跨平台比较）
@@ -77,7 +79,7 @@ export function attachChildrenToNode(items: FileItem[], dirPath: string, childre
 /**
  * 管理本地知识库目录状态、文件树懒加载更新与文件增删改弹窗状态。
  */
-export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSidebarOpen }: UseWorkspaceOptions) {
+export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSidebarOpen, onCreateTab }: UseWorkspaceOptions) {
   const [folderPath, setFolderPath] = useState<string | null>(null);
   const [fileTree, setFileTree] = useState<FileItem[]>([]);
   const [fileActionState, setFileActionState] = useState<FileActionState>({
@@ -126,8 +128,23 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
       targetPath: dirPath || folderPath || '',
       defaultName: '新建文档.md',
       itemType: 'file',
+      createScope: 'disk',
     });
   }, [folderPath]);
+
+  /**
+   * 弹出新建文档窗口，支持自由选择 .md / .txt 格式并输入文件名创建新标签页
+   */
+  const handleOpenNewDocModal = useCallback(() => {
+    setFileActionState({
+      isOpen: true,
+      mode: 'create-file',
+      targetPath: '',
+      defaultName: '新建文档.md',
+      itemType: 'file',
+      createScope: 'tab',
+    });
+  }, []);
 
   const handleCreateFolderInDir = useCallback((dirPath: string) => {
     setFileActionState({
@@ -161,12 +178,16 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
   }, []);
 
   const handleFileActionConfirm = useCallback(async (name: string) => {
-    const { mode, targetPath } = fileActionState;
+    const { mode, targetPath, createScope } = fileActionState;
     setFileActionState(prev => ({ ...prev, isOpen: false }));
 
     try {
       const sanitized = name.replace(/[\\/:*?"<>|]/g, '_');
       if (mode === 'create-file') {
+        if (createScope === 'tab' || !targetPath) {
+          onCreateTab?.(sanitized);
+          return;
+        }
         const res = await window.electronAPI?.createFile(targetPath, sanitized);
         if (res) {
           await handleOpenFileFromTree(res.path, res.name);
@@ -193,24 +214,13 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
         }
       } else if (mode === 'delete') {
         await window.electronAPI?.deleteItem(targetPath);
-        setTabs(prev => {
-          const remaining = prev.filter(t => !t.path || !isSameOrChildPath(t.path, targetPath));
-          if (remaining.length > 0) return remaining;
-          return [
-            {
-              id: `tab-${Date.now()}`,
-              name: '未命名.md',
-              content: '# 新建文档\n\n在此输入正文内容...\n',
-              isDirty: false,
-            },
-          ];
-        });
+        setTabs(prev => prev.filter(t => !t.path || !isSameOrChildPath(t.path, targetPath)));
         await handleRefreshFolder();
       }
     } catch (err) {
       console.error('File action failed:', err);
     }
-  }, [fileActionState, handleOpenFileFromTree, handleRefreshFolder, setTabs]);
+  }, [fileActionState, handleOpenFileFromTree, handleRefreshFolder, onCreateTab, setTabs]);
 
   const closeFileActionModal = useCallback(() => {
     setFileActionState(prev => ({ ...prev, isOpen: false }));
@@ -228,6 +238,7 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
     handleOpenFolder,
     handleOpenFileFromTree,
     handleCreateFileInFolder,
+    handleOpenNewDocModal,
     handleCreateFolderInDir,
     handleDeleteItem,
     handleRenameItem,

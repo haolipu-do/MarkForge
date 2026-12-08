@@ -123,9 +123,11 @@ function inRoundRect(px, py, x1, y1, x2, y2, r) {
 }
 
 /**
- * 绘制与应用暗黑工作室视觉语言一致的 Markdown 文档图标（深邃暗色折角纸张 + 文本横线 + 天青 #38BDF8 M↓ 玻璃徽章）
+ * 绘制与应用暗黑工作室视觉语言一致的文档图标（深邃暗色折角纸张 + 文本横线 + 分类玻璃徽章）
+ * @param {'md' | 'txt'} variant 图标变体：'md' 为天青色 M↓ 徽章，'txt' 为琥珀金 TXT 徽章
  */
-function makeFilePng() {
+function makeSheetIconPng(variant = 'md') {
+  const isTxt = variant === 'txt';
   const rawData = Buffer.alloc(height * (width * 4 + 1));
   let offset = 0;
 
@@ -178,22 +180,22 @@ function makeFilePng() {
       let b = Math.floor(32 + ((x + y) / (width * 2)) * 30);
 
       if (isBorder) {
-        // 暗调冷灰描边，顶部微带天青光泽 (#3F4E68)
+        // 暗调冷灰描边，顶部微带主题色光泽
         const topGlow = Math.max(0, 1 - (y - top) / 140);
-        r = Math.round(56 + topGlow * 14);
-        g = Math.round(66 + topGlow * 28);
-        b = Math.round(86 + topGlow * 42);
+        r = Math.round((isTxt ? 68 : 56) + topGlow * (isTxt ? 26 : 14));
+        g = Math.round((isTxt ? 64 : 66) + topGlow * (isTxt ? 22 : 28));
+        b = Math.round((isTxt ? 58 : 86) + topGlow * (isTxt ? 12 : 42));
       } else if (inFlap) {
         // 折角三角区域及折痕高光边缘
         const isFlapEdge = x <= foldX + 2 || y >= foldY - 2;
         if (isFlapEdge) {
-          r = 74;
-          g = 94;
-          b = 122;
+          r = isTxt ? 104 : 74;
+          g = isTxt ? 90 : 94;
+          b = isTxt ? 72 : 122;
         } else {
-          r = 46;
-          g = 56;
-          b = 76;
+          r = isTxt ? 62 : 46;
+          g = isTxt ? 56 : 56;
+          b = isTxt ? 50 : 76;
         }
       } else {
         // 折角下方的柔和阴影条
@@ -203,11 +205,11 @@ function makeFilePng() {
           b = Math.max(18, b - 10);
         }
 
-        // 顶部标题重音条（亮天青色 #38BDF8）
+        // 顶部标题重音条（MD 为亮天青 #38BDF8，TXT 为琥珀金 #F59E0B）
         if (inRoundRect(x, y, 62, 44, 134, 52, 4)) {
-          r = 56;
-          g = 189;
-          b = 248;
+          r = isTxt ? 245 : 56;
+          g = isTxt ? 158 : 189;
+          b = isTxt ? 11 : 248;
         } else if (inRoundRect(x, y, 62, 68, 146, 75, 3)) {
           // 次级标题线 (#94A3B8)
           r = 148;
@@ -220,14 +222,33 @@ function makeFilePng() {
           b = 119;
         }
 
-        // 下部暗调天青玻璃徽章（深青底 + #38BDF8 细边框 + 亮天青 M↓ 标志）
+        // 下部玻璃质感类型徽章
         if (inRoundRect(x, y, 60, 146, 196, 212, 12)) {
           const inBadgeInner = inRoundRect(x, y, 62, 148, 194, 210, 10);
           if (!inBadgeInner) {
-            // 2px 亮天青边框 (#38BDF8)
-            r = 56;
-            g = 189;
-            b = 248;
+            r = isTxt ? 245 : 56;
+            g = isTxt ? 158 : 189;
+            b = isTxt ? 11 : 248;
+          } else if (isTxt) {
+            // 深棕琥珀半透底色 (#34220A)
+            r = 52;
+            g = 34;
+            b = 10;
+
+            // 徽章内亮金黄色 "TXT" 像素字形 (#FBBF24)
+            const inT1Bar = x >= 75 && x <= 101 && y >= 162 && y <= 169;
+            const inT1Stem = x >= 84 && x <= 92 && y >= 162 && y <= 196;
+            const inXArea = x >= 113 && x <= 143 && y >= 162 && y <= 196;
+            const inXDiag1 = inXArea && Math.abs(y - (162 + (x - 115) * 1.3077)) <= 4.8;
+            const inXDiag2 = inXArea && Math.abs(y - (196 - (x - 115) * 1.3077)) <= 4.8;
+            const inT2Bar = x >= 155 && x <= 181 && y >= 162 && y <= 169;
+            const inT2Stem = x >= 164 && x <= 172 && y >= 162 && y <= 196;
+
+            if (inT1Bar || inT1Stem || inXDiag1 || inXDiag2 || inT2Bar || inT2Stem) {
+              r = 251;
+              g = 191;
+              b = 36;
+            }
           } else {
             // 半透感深海青底色 (#0F2B3F)
             r = 15;
@@ -262,7 +283,8 @@ function makeFilePng() {
 }
 
 const pngBuffer = makePng();
-const filePngBuffer = makeFilePng();
+const filePngBuffer = makeSheetIconPng('md');
+const txtFilePngBuffer = makeSheetIconPng('txt');
 
 // 生成封装 PNG 数据的多尺寸 ICO 图标文件
 function makeIco(png) {
@@ -291,5 +313,7 @@ fs.writeFileSync(path.join(dir, 'icon.png'), pngBuffer);
 fs.writeFileSync(path.join(dir, 'icon.ico'), makeIco(pngBuffer));
 fs.writeFileSync(path.join(dir, 'file-icon.png'), filePngBuffer);
 fs.writeFileSync(path.join(dir, 'file-icon.ico'), makeIco(filePngBuffer));
+fs.writeFileSync(path.join(dir, 'txt-file-icon.png'), txtFilePngBuffer);
+fs.writeFileSync(path.join(dir, 'txt-file-icon.ico'), makeIco(txtFilePngBuffer));
 
 console.log('256x256 App & Document PNG/ICO created successfully!');

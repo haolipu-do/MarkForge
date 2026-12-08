@@ -115,6 +115,13 @@ export function useCodeBlockSync(
           previewCode.innerHTML = highlighted + rowsHtml;
           syncedSignatures.set(blockEl, sig);
         }
+        // 清除 Vditor 默认注入的 maxHeight 限制，使代码块完整展开展示
+        if (editCode.style.maxHeight && editCode.style.maxHeight !== 'none') {
+          editCode.style.maxHeight = 'none';
+        }
+        if (previewCode.style.maxHeight && previewCode.style.maxHeight !== 'none') {
+          previewCode.style.maxHeight = 'none';
+        }
         previewCode.scrollLeft = editCode.scrollLeft;
       } finally {
         isSyncing = false;

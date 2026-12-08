@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { FileItem } from '../../types/electron';
+import { getPlainTextBadgeLabel, isPlainTextFile } from '../../utils/fileTypes';
 
 const IMAGE_FILE_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
@@ -48,6 +49,17 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
 }) => {
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showTxtFiles, setShowTxtFiles] = useState<boolean>(() => {
+    return localStorage.getItem('markforge-show-txt-files') !== '0';
+  });
+
+  const handleToggleShowTxt = () => {
+    setShowTxtFiles(prev => {
+      const next = !prev;
+      localStorage.setItem('markforge-show-txt-files', next ? '1' : '0');
+      return next;
+    });
+  };
 
   const toggleFolder = (item: FileItem) => {
     const nextExpanded = !expandedFolders[item.path];
@@ -70,7 +82,12 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
   const renderItem = (item: FileItem, depth = 0) => {
     const isExpanded = !!expandedFolders[item.path];
     const isMd = /\.(md|markdown)$/i.test(item.name);
+    const isTxt = isPlainTextFile(item.name);
     const isImg = IMAGE_FILE_RE.test(item.name);
+
+    if (!item.isDirectory && isTxt && !showTxtFiles) {
+      return null;
+    }
 
     if (item.isDirectory) {
       return (
@@ -144,9 +161,18 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
           {isImg ? (
             <ImageIcon className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
           ) : (
-            <FileText className={`w-3.5 h-3.5 shrink-0 ${isMd ? 'text-sky-400' : 'text-zinc-500'}`} />
+            <FileText
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isMd ? 'text-sky-400' : isTxt ? 'text-amber-400' : 'text-zinc-500'
+              }`}
+            />
           )}
           <span className="truncate">{item.name}</span>
+          {isTxt && (
+            <span className="shrink-0 px-1 py-px rounded text-[9px] font-mono leading-none bg-amber-500/15 text-amber-500 dark:text-amber-300 border border-amber-500/25">
+              {getPlainTextBadgeLabel(item.name)}
+            </span>
+          )}
         </div>
 
         <div className="hidden group-hover:flex items-center gap-1">
@@ -183,9 +209,21 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
           {folderPath && (
             <>
               <button
+                type="button"
+                onClick={handleToggleShowTxt}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border transition-colors cursor-pointer ${
+                  showTxtFiles
+                    ? 'bg-amber-500/15 border-amber-500/35 text-amber-600 dark:text-amber-300'
+                    : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] opacity-60'
+                }`}
+                title={showTxtFiles ? '已显示 TXT/LOG 纯文本文件（点击隐藏）' : '已隐藏 TXT/LOG 纯文本文件（点击显示）'}
+              >
+                TXT
+              </button>
+              <button
                 onClick={() => onCreateFile(folderPath)}
                 className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-sky-400 transition-colors cursor-pointer"
-                title="新建 Markdown 文件"
+                title="新建文件 (.md / .txt)"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>

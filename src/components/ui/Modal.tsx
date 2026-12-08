@@ -33,7 +33,7 @@ export const Modal: React.FC<ModalProps> = ({
     <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay
-          className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 ${overlayClassName}`}
+          className={`fixed inset-0 z-50 bg-black/65 animate-in fade-in duration-100 ${overlayClassName}`}
         />
         <div
           onClick={onClose}

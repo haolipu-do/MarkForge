@@ -6,13 +6,14 @@
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { pathToFileURL } from 'url';
 import { registerWindowIpc } from './ipc/windowIpc';
 import { registerFileIpc } from './ipc/fileIpc';
 import { registerExportIpc } from './ipc/exportIpc';
 import { registerInstallerIpc } from './ipc/installerIpc';
 import { registerSyncIpc } from './ipc/syncIpc';
+import { resolveFilePathFromArgs } from './ipc/argvPath';
 
 const IMAGE_ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 let activeDocDir: string | null = null;
@@ -57,17 +58,7 @@ const isInstallerMode =
 
 function extractFilePathFromArgv(argv: string[]): string | null {
   const args = argv.slice(app.isPackaged ? 1 : 2);
-  for (const arg of args) {
-    if (!arg.startsWith('-') && !arg.startsWith('--')) {
-      try {
-        const resolved = path.resolve(arg.replace(/^["']|["']$/g, ''));
-        if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
-          return resolved;
-        }
-      } catch {}
-    }
-  }
-  return null;
+  return resolveFilePathFromArgs(args);
 }
 
 let fileToOpenOnStartup: string | null = extractFilePathFromArgv(process.argv);
@@ -139,6 +130,9 @@ function registerWindowsOpenWith() {
     const fileIconPath = fs.existsSync(path.join(resDir, 'file-icon.ico'))
       ? path.join(resDir, 'file-icon.ico')
       : (fs.existsSync(path.join(resDir, 'icon.ico')) ? path.join(resDir, 'icon.ico') : currentExe);
+    const txtFileIconPath = fs.existsSync(path.join(resDir, 'txt-file-icon.ico'))
+      ? path.join(resDir, 'txt-file-icon.ico')
+      : fileIconPath;
     const ps = `
 $appKey = 'HKCU:\\Software\\Classes\\Applications\\MarkForge.exe';
 if (-not (Test-Path $appKey)) { New-Item -Path $appKey -Force | Out-Null };
@@ -156,6 +150,8 @@ $supKey = Join-Path $appKey 'SupportedTypes';
 if (-not (Test-Path $supKey)) { New-Item -Path $supKey -Force | Out-Null };
 Set-ItemProperty -Path $supKey -Name '.md' -Value '';
 Set-ItemProperty -Path $supKey -Name '.markdown' -Value '';
+Remove-ItemProperty -Path $supKey -Name '.txt' -ErrorAction SilentlyContinue;
+Remove-ItemProperty -Path $supKey -Name '.log' -ErrorAction SilentlyContinue;
 
 $progKey = 'HKCU:\\Software\\Classes\\MarkForge.Document';
 if (-not (Test-Path $progKey)) { New-Item -Path $progKey -Force | Out-Null };
@@ -163,6 +159,30 @@ Set-ItemProperty -Path $progKey -Name '(Default)' -Value 'Markdown 文档';
 $progIcon = Join-Path $progKey 'DefaultIcon';
 if (-not (Test-Path $progIcon)) { New-Item -Path $progIcon -Force | Out-Null };
 Set-ItemProperty -Path $progIcon -Name '(Default)' -Value ('"' + '${fileIconPath.replace(/'/g, "''")}' + '",0');
+$progCmd = Join-Path $progKey 'shell\\open\\command';
+if (-not (Test-Path $progCmd)) { New-Item -Path $progCmd -Force | Out-Null };
+Set-ItemProperty -Path $progCmd -Name '(Default)' -Value ('"' + '${currentExe.replace(/'/g, "''")}' + '" "%1"');
+
+$txtProgKey = 'HKCU:\\Software\\Classes\\MarkForge.TextDocument';
+if (-not (Test-Path $txtProgKey)) { New-Item -Path $txtProgKey -Force | Out-Null };
+Set-ItemProperty -Path $txtProgKey -Name '(Default)' -Value '纯文本文档';
+$txtProgIcon = Join-Path $txtProgKey 'DefaultIcon';
+if (-not (Test-Path $txtProgIcon)) { New-Item -Path $txtProgIcon -Force | Out-Null };
+Set-ItemProperty -Path $txtProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+$txtProgCmd = Join-Path $txtProgKey 'shell\\open\\command';
+if (-not (Test-Path $txtProgCmd)) { New-Item -Path $txtProgCmd -Force | Out-Null };
+Set-ItemProperty -Path $txtProgCmd -Name '(Default)' -Value ('"' + '${currentExe.replace(/'/g, "''")}' + '" "%1"');
+
+foreach ($ext in @('.md', '.markdown')) {
+  $ow = "HKCU:\\Software\\Classes\\$ext\\OpenWithProgids";
+  if (-not (Test-Path $ow)) { New-Item -Path $ow -Force | Out-Null };
+  Set-ItemProperty -Path $ow -Name 'MarkForge.Document' -Value '';
+};
+foreach ($ext in @('.txt', '.log')) {
+  $ow = "HKCU:\\Software\\Classes\\$ext\\OpenWithProgids";
+  if (-not (Test-Path $ow)) { New-Item -Path $ow -Force | Out-Null };
+  Set-ItemProperty -Path $ow -Name 'MarkForge.TextDocument' -Value '';
+};
 
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {
@@ -170,7 +190,11 @@ if (Test-Path $mui) {
   Set-ItemProperty -Path $mui -Name ('${currentExe.replace(/'/g, "''")}' + '.ApplicationCompany') -Value 'MarkForge Team' -ErrorAction SilentlyContinue;
 }
 `;
-    execSync(`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${ps.replace(/\r?\n/g, ' ')}"`);
+    execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { windowsHide: true }
+    );
   } catch (err) {
     console.warn('registerWindowsOpenWith warning:', err);
   }

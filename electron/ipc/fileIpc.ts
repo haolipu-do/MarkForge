@@ -6,6 +6,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
+import { decodeTextBuffer, TextFileEncoding } from './textEncoding';
 
 export interface FileItem {
   name: string;
@@ -23,7 +24,7 @@ export interface WorkspaceSearchMatch {
 }
 
 const IMAGE_ASSET_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
-const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt']);
+const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt', '.log']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.vscode', 'dist', 'dist-electron', 'release']);
 
 /**
@@ -51,7 +52,7 @@ export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] 
         items.push(item);
       } else {
         const ext = path.extname(entry.name).toLowerCase();
-        if (['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
+        if (['.md', '.markdown', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
           items.push({
             name: entry.name,
             path: fullPath,
@@ -83,10 +84,12 @@ export function registerFileIpc(
     const win = getMainWindow();
     if (!win) return null;
     const result = await dialog.showOpenDialog(win, {
-      title: '打开 Markdown 文件',
+      title: '打开文档或纯文本文件',
       properties: ['openFile'],
       filters: [
-        { name: 'Markdown 文档', extensions: ['md', 'markdown', 'txt'] },
+        { name: 'Markdown 与纯文本', extensions: ['md', 'markdown', 'txt', 'log'] },
+        { name: 'Markdown 文档', extensions: ['md', 'markdown'] },
+        { name: '纯文本文件', extensions: ['txt', 'log'] },
         { name: '所有文件', extensions: ['*'] },
       ],
     });
@@ -94,8 +97,13 @@ export function registerFileIpc(
 
     const filePath = result.filePaths[0];
     const name = path.basename(filePath);
+    if (/\.(txt|log)$/i.test(filePath)) {
+      const buf = await fs.promises.readFile(filePath);
+      const decoded = decodeTextBuffer(buf);
+      return { path: filePath, name, content: decoded.content, encoding: decoded.encoding };
+    }
     const content = await fs.promises.readFile(filePath, 'utf-8');
-    return { path: filePath, name, content };
+    return { path: filePath, name, content, encoding: 'utf-8' as TextFileEncoding };
   });
 
   ipcMain.handle('folder:open', async () => {
@@ -114,6 +122,14 @@ export function registerFileIpc(
   ipcMain.handle('folder:read', async (_event, dirPath: string) => scanDirectory(dirPath));
   ipcMain.handle('file:read', async (_event, filePath: string) => fs.promises.readFile(filePath, 'utf-8'));
 
+  ipcMain.handle(
+    'file:readWithEncoding',
+    async (_event, filePath: string, preferredEncoding?: TextFileEncoding) => {
+      const buf = await fs.promises.readFile(filePath);
+      return decodeTextBuffer(buf, preferredEncoding);
+    }
+  );
+
   ipcMain.handle('file:write', async (_event, filePath: string, content: string) => {
     await fs.promises.writeFile(filePath, content, 'utf-8');
     return true;
@@ -122,13 +138,20 @@ export function registerFileIpc(
   ipcMain.handle('file:saveAs', async (_event, defaultName: string, content: string) => {
     const win = getMainWindow();
     if (!win) return null;
+    const isTxtDefault = /\.(txt|log)$/i.test(defaultName || '');
+    const filters = isTxtDefault
+      ? [
+          { name: '纯文本文件', extensions: ['txt', 'log'] },
+          { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
+        ]
+      : [
+          { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
+          { name: '纯文本文件', extensions: ['txt', 'log'] },
+        ];
     const result = await dialog.showSaveDialog(win, {
-      title: '另存为 Markdown 文件',
+      title: isTxtDefault ? '另存为纯文本文件' : '另存为 Markdown 文件',
       defaultPath: defaultName || 'Untitled.md',
-      filters: [
-        { name: 'Markdown 文件', extensions: ['md'] },
-        { name: '文本文件', extensions: ['txt'] },
-      ],
+      filters,
     });
     if (result.canceled || !result.filePath) return null;
 
@@ -137,9 +160,13 @@ export function registerFileIpc(
   });
 
   ipcMain.handle('file:create', async (_event, dirPath: string, fileName: string) => {
-    const targetName = fileName.endsWith('.md') ? fileName : `${fileName}.md`;
+    const hasKnownExt = /\.(md|markdown|txt|log)$/i.test(fileName);
+    const targetName = hasKnownExt ? fileName : `${fileName}.md`;
     const targetPath = path.join(dirPath, targetName);
-    await fs.promises.writeFile(targetPath, `# ${fileName.replace(/\.md$/, '')}\n\n`, 'utf-8');
+    const initialContent = /\.(txt|log)$/i.test(targetName)
+      ? ''
+      : `# ${targetName.replace(/\.(md|markdown)$/i, '')}\n\n`;
+    await fs.promises.writeFile(targetPath, initialContent, 'utf-8');
     return { path: targetPath, name: targetName };
   });
 

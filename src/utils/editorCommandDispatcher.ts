@@ -25,6 +25,7 @@ import {
 } from './tableOperations';
 import { openExternalLink, scrollToHeadingByAnchor } from './linkUtils';
 import { formatAltWithSize } from './imageResize';
+import { persistTableColsToDom } from './tableColumnResize';
 
 export interface TableActionDeps {
   vditor: Vditor;
@@ -57,6 +58,14 @@ export function dispatchTableAction(action: string, payload: any, deps: TableAct
     case 'copy-table': copyTableMarkdown(vd); break;
     case 'format-table':
     case 'format-source': formatTableSource(vd, onUpdate); break;
+    case 'reset-col-widths': {
+      const ctx = getTableContext(vd);
+      if (ctx.table) {
+        persistTableColsToDom(ctx.table, null);
+        onUpdate(vd.getValue());
+      }
+      break;
+    }
     case 'delete-table': deleteEntireTable(vd, onUpdate); break;
     case 'set-align': if (payload) setColAlign(vd, payload, onUpdate); break;
     case 'align-left': setColAlign(vd, 'left', onUpdate); break;

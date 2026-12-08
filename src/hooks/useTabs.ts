@@ -6,6 +6,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { TabItem } from '../components/Tabs';
 import { DEFAULT_WELCOME_DOC } from '../constants/welcomeDoc';
+import { isPlainTextFile } from '../utils/fileTypes';
+
+/**
+ * 读取指定标签页的最新正文（纯文本标签直接读取受控状态，避免误读已卸载的 Markdown 编辑器缓存）
+ */
+function getLatestTabContent(tab: TabItem): string {
+  if (isPlainTextFile(tab.path || tab.name)) {
+    return tab.content;
+  }
+  return (window as any).__vditor?.getValue?.() ?? tab.content;
+}
 
 interface UseTabsOptions {
   onRefreshFolder?: () => void;
@@ -63,11 +74,13 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     if (!activeTab || !activeTab.path || !activeTab.isDirty) return;
     const timer = setTimeout(async () => {
       try {
-        const latestContent = (window as any).__vditor?.getValue?.() ?? activeTab.content;
+        const latestContent = getLatestTabContent(activeTab);
         const formatted = applyLineEnding(latestContent, lineEnding);
         await window.electronAPI?.writeFile(activeTab.path!, formatted);
         setTabs(prev =>
-          prev.map(t => (t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false } : t))
+          prev.map(t =>
+            t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false, encoding: 'utf-8' } : t
+          )
         );
       } catch (err) {
         console.error('Auto save failed:', err);
@@ -96,18 +109,12 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
 
   const doCloseTab = useCallback((id: string) => {
     setTabs(prev => {
-      if (prev.length <= 1) {
-        const newTab: TabItem = {
-          id: `tab-${Date.now()}`,
-          name: '未命名.md',
-          content: '# 新建文档\n\n在此输入正文内容...\n',
-          isDirty: false,
-        };
-        setActiveTabId(newTab.id);
-        return [newTab];
+      const filtered = prev.filter(t => t.id !== id);
+      if (filtered.length === 0) {
+        setActiveTabId('');
+        return [];
       }
 
-      const filtered = prev.filter(t => t.id !== id);
       if (activeTabId === id) {
         const currentIndex = prev.findIndex(t => t.id === id);
         const nextTab = filtered[Math.min(currentIndex, filtered.length - 1)];
@@ -131,13 +138,18 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     doCloseTab(id);
   }, [tabs, doCloseTab]);
 
-  const handleNewTab = useCallback(() => {
+  const handleNewTab = useCallback((customFileName?: string) => {
     setTabs(prev => {
+      const trimmed = typeof customFileName === 'string' ? customFileName.trim() : '';
+      const targetName = trimmed || `未命名-${prev.length + 1}.md`;
+      const isTxt = isPlainTextFile(targetName);
+      const title = targetName.replace(/\.(md|markdown|txt|log)$/i, '') || '新文档';
       const newTab: TabItem = {
         id: `tab-${Date.now()}`,
-        name: `未命名-${prev.length + 1}.md`,
-        content: '# 新文档\n\n在此输入正文内容...\n',
+        name: targetName,
+        content: isTxt ? '' : `# ${title}\n\n在此输入正文内容...\n`,
         isDirty: false,
+        encoding: 'utf-8',
       };
       setActiveTabId(newTab.id);
       return [...prev, newTab];
@@ -162,6 +174,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
         path: res.path,
         content: res.content,
         isDirty: false,
+        encoding: res.encoding || 'utf-8',
       };
       setActiveTabId(newTab.id);
       return [...prev, newTab];
@@ -170,14 +183,14 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
 
   const handleSaveFileAs = useCallback(async () => {
     if (!activeTab) return;
-    const latestContent = (window as any).__vditor?.getValue?.() ?? activeTab.content;
+    const latestContent = getLatestTabContent(activeTab);
     const formatted = applyLineEnding(latestContent, lineEnding);
     const res = await window.electronAPI?.saveFileAs(activeTab.name, formatted);
     if (res) {
       setTabs(prev =>
         prev.map(t =>
           t.id === activeTab.id
-            ? { ...t, path: res.path, name: res.name, content: latestContent, isDirty: false }
+            ? { ...t, path: res.path, name: res.name, content: latestContent, isDirty: false, encoding: 'utf-8' }
             : t
         )
       );
@@ -188,13 +201,15 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
 
   const handleSaveFile = useCallback(async () => {
     if (!activeTab) return;
-    const latestContent = (window as any).__vditor?.getValue?.() ?? activeTab.content;
+    const latestContent = getLatestTabContent(activeTab);
 
     if (activeTab.path) {
       const formatted = applyLineEnding(latestContent, lineEnding);
       await window.electronAPI?.writeFile(activeTab.path, formatted);
       setTabs(prev =>
-        prev.map(t => (t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false } : t))
+        prev.map(t =>
+          t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false, encoding: 'utf-8' } : t
+        )
       );
     } else {
       await handleSaveFileAs();
@@ -211,7 +226,15 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
         return;
       }
 
-      const content = await window.electronAPI?.readFile(cleanPath);
+      let content: string | undefined;
+      let encoding: 'utf-8' | 'gbk' = 'utf-8';
+      if (isPlainTextFile(cleanPath) && window.electronAPI?.readFileWithEncoding) {
+        const decoded = await window.electronAPI.readFileWithEncoding(cleanPath);
+        content = decoded?.content;
+        encoding = decoded?.encoding || 'utf-8';
+      } else {
+        content = await window.electronAPI?.readFile(cleanPath);
+      }
       if (content === undefined) return;
       onLineEndingDetected?.(detectLineEnding(content));
       onFileOpenedRef.current?.(cleanPath);
@@ -224,6 +247,7 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
         path: cleanPath,
         content,
         isDirty: false,
+        encoding,
       };
 
       setTabs(prev => {
@@ -351,6 +375,50 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     }
   }, [pendingClose, tabs, doCloseTab, advanceAppClose, lineEnding]);
 
+  /**
+   * 按指定文本编码（UTF-8 / GBK）重新加载磁盘纯文本文件
+   */
+  const handleReloadTabEncoding = useCallback(
+    async (tabId: string, preferredEncoding: 'utf-8' | 'gbk') => {
+      const targetTab = tabs.find(t => t.id === tabId);
+      if (!targetTab?.path || !window.electronAPI?.readFileWithEncoding) return;
+      try {
+        const res = await window.electronAPI.readFileWithEncoding(targetTab.path, preferredEncoding);
+        if (!res) return;
+        onLineEndingDetected?.(detectLineEnding(res.content));
+        setTabs(prev =>
+          prev.map(t =>
+            t.id === tabId ? { ...t, content: res.content, isDirty: false, encoding: res.encoding } : t
+          )
+        );
+      } catch (err) {
+        console.error('Reload encoding failed:', err);
+      }
+    },
+    [tabs, onLineEndingDetected]
+  );
+
+  /**
+   * 将纯文本内容复制为一个未保存的 Markdown 新标签页，便于后续格式化排版而不改动原 TXT
+   */
+  const handleConvertTxtToMarkdown = useCallback(
+    (tabId: string) => {
+      const source = tabs.find(t => t.id === tabId);
+      if (!source) return;
+      const baseName = source.name.replace(/\.(txt|log)$/i, '') || '未命名文档';
+      const mdTab: TabItem = {
+        id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: `${baseName}.md`,
+        content: source.content,
+        isDirty: true,
+        encoding: 'utf-8',
+      };
+      setTabs(prev => [...prev, mdTab]);
+      setActiveTabId(mdTab.id);
+    },
+    [tabs]
+  );
+
   return {
     tabs,
     setTabs,
@@ -369,6 +437,8 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     handleSaveFile,
     handleSaveFileAs,
     openFileByPath,
+    handleReloadTabEncoding,
+    handleConvertTxtToMarkdown,
     handleTryCloseApp,
     handleModalCancel,
     handleModalDiscard,

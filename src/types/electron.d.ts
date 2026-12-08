@@ -69,9 +69,13 @@ export interface ElectronAPI {
   isDevToolsOpened?: () => Promise<boolean>;
   onDevToolsChanged?: (callback: (isOpen: boolean) => void) => () => void;
 
-  openFile: () => Promise<{ path: string; name: string; content: string } | null>;
+  openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk' } | null>;
   openFolder: () => Promise<{ folderPath: string; tree: FileItem[] } | null>;
   readFile: (filePath: string) => Promise<string>;
+  readFileWithEncoding?: (
+    filePath: string,
+    preferredEncoding?: 'utf-8' | 'gbk'
+  ) => Promise<{ content: string; encoding: 'utf-8' | 'gbk' }>;
   writeFile: (filePath: string, content: string) => Promise<boolean>;
   saveFileAs: (defaultName: string, content: string) => Promise<{ path: string; name: string } | null>;
   createFile: (dirPath: string, fileName: string) => Promise<{ path: string; name: string } | null>;

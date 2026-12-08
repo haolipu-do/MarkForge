@@ -22,7 +22,8 @@ import {
   AlignLeft, 
   AlignCenter, 
   AlignRight, 
-  Check
+  Check,
+  RotateCcw
 } from 'lucide-react';
 import { CloseButton } from './ui/CloseButton';
 import { TableContext } from '../utils/tableOperations';
@@ -250,16 +251,16 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         </div>
       </div>
 
-      {/* 表格源码格式化与复制操作组 */}
-      <div className="grid grid-cols-2 gap-1.5 mb-2.5 pt-2 border-t border-[var(--border-subtle)]">
+      {/* 表格源码格式化、复制与列宽重置操作组 */}
+      <div className="grid grid-cols-3 gap-1.5 mb-2.5 pt-2 border-t border-[var(--border-subtle)]">
         <button
           onClick={handleCopy}
-          className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
         >
           {copied ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-400 font-medium">已复制源码</span>
+              <span className="text-emerald-400 font-medium">已复制</span>
             </>
           ) : (
             <>
@@ -271,19 +272,28 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
 
         <button
           onClick={handleFormat}
-          className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
         >
           {formatted ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-400 font-medium">已对齐排版</span>
+              <span className="text-emerald-400 font-medium">已对齐</span>
             </>
           ) : (
             <>
               <Wand2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>格式化表格</span>
+              <span>格式化</span>
             </>
           )}
+        </button>
+
+        <button
+          onClick={() => { onAction('reset-col-widths'); onClose(); }}
+          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+          title="清除自定义列宽，恢复自动分配（也可双击列分隔线）"
+        >
+          <RotateCcw className="w-3.5 h-3.5 text-sky-400" />
+          <span>重置列宽</span>
         </button>
       </div>
 

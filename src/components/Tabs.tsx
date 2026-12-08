@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { FileText, Plus, X } from 'lucide-react';
+import { getPlainTextBadgeLabel, isPlainTextFile } from '../utils/fileTypes';
 
 export interface TabItem {
   id: string;
@@ -13,6 +14,7 @@ export interface TabItem {
   content: string;
   isDirty?: boolean;
   scrollTop?: number;
+  encoding?: 'utf-8' | 'gbk';
 }
 
 interface TabsProps {
@@ -64,8 +66,23 @@ export const Tabs: React.FC<TabsProps> = ({
             style={{ maxWidth: '200px' }}
             title={tab.path || tab.name}
           >
-            <FileText className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-sky-600 dark:text-sky-400' : 'text-zinc-500'}`} />
+            <FileText
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isPlainTextFile(tab.path || tab.name)
+                  ? isActive
+                    ? 'text-amber-500 dark:text-amber-400'
+                    : 'text-amber-500/70'
+                  : isActive
+                    ? 'text-sky-600 dark:text-sky-400'
+                    : 'text-zinc-500'
+              }`}
+            />
             <span className="truncate">{tab.name}</span>
+            {isPlainTextFile(tab.path || tab.name) && (
+              <span className="shrink-0 px-1 py-px rounded text-[9px] font-mono font-semibold leading-none bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">
+                {getPlainTextBadgeLabel(tab.path || tab.name)}
+              </span>
+            )}
 
             {/* 未保存状态圆点与关闭按钮 */}
             <div className="flex items-center ml-1">
@@ -73,9 +90,16 @@ export const Tabs: React.FC<TabsProps> = ({
                 <span className="w-2 h-2 rounded-full bg-sky-600 dark:bg-sky-400 group-hover:hidden" />
               )}
               <button
-                onClick={(e) => onCloseTab(tab.id, e)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCloseTab(tab.id, e);
+                }}
                 className={`p-0.5 rounded-full hover:bg-[var(--bg-hover)] text-zinc-400 hover:text-zinc-200 transition-colors ${
-                  tab.isDirty ? 'hidden group-hover:block' : 'opacity-0 group-hover:opacity-100'
+                  tab.isDirty
+                    ? 'hidden group-hover:block'
+                    : isActive
+                      ? 'opacity-70 hover:opacity-100'
+                      : 'opacity-0 group-hover:opacity-100'
                 }`}
                 title="关闭标签 (Ctrl+W 或 鼠标中键)"
               >

@@ -21,7 +21,35 @@
 .vditor-reset td code,
 .vditor-reset th code:not(pre code),
 .vditor-reset td code:not(pre code) {
-  white-space: nowrap !important;
+  white-space: break-spaces !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+
+.vditor-reset table[data-mf-cols] {
+  table-layout: fixed !important;
+  width: 100% !important;
+}
+
+.vditor-reset table[data-mf-cols] th,
+.vditor-reset table[data-mf-cols] td {
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+
+[data-type="html-block"][data-mf-table-cols-meta="true"] {
+  display: none !important;
+}
+
+.vditor-reset table.mf-col-resize-ready,
+.vditor-reset table.mf-col-resize-ready * {
+  cursor: col-resize !important;
+}
+
+body.mf-col-resizing-active,
+body.mf-col-resizing-active * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 
 html.dark .vditor-reset table {
@@ -345,22 +373,22 @@ html:not(.dark) .vditor-reset kbd {
 
 /* 编辑器页内查找 Highlight API 高亮（零 DOM 修改） */
 ::highlight(mf-find-match) {
-  background-color: rgba(250, 204, 21, 0.35);
-  color: inherit;
+  background-color: rgba(234, 179, 8, 0.88);
+  color: #09090b;
 }
 
 html:not(.dark) ::highlight(mf-find-match) {
-  background-color: rgba(250, 204, 21, 0.55);
-  color: #0f172a;
+  background-color: rgba(250, 204, 21, 0.92);
+  color: #09090b;
 }
 
 ::highlight(mf-find-active) {
-  background-color: rgba(56, 189, 248, 0.6);
+  background-color: #ea580c;
   color: #ffffff;
 }
 
 html:not(.dark) ::highlight(mf-find-active) {
-  background-color: rgba(2, 132, 199, 0.85);
+  background-color: #c2410c;
   color: #ffffff;
 }
 

@@ -4,12 +4,14 @@
  * @module 应用主框架模块
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Minimize2 } from 'lucide-react';
+import { Minimize2, FilePlus2, FolderOpen, FileUp, Clock } from 'lucide-react';
 import { Header } from './components/Header';
 import { Tabs } from './components/Tabs';
 import { Sidebar, type SidebarTabType } from './components/Sidebar';
 import { Editor, EditorMode } from './components/Editor';
+import { TxtViewer } from './components/TxtViewer';
 import { SlideViewer } from './components/SlideViewer';
+import { isPlainTextFile } from './utils/fileTypes';
 import { StatusBar } from './components/StatusBar';
 import { Installer } from './components/Installer';
 import { SaveConfirmModal } from './components/SaveConfirmModal';
@@ -102,6 +104,8 @@ export const App: React.FC = () => {
     handleSaveFile,
     handleSaveFileAs,
     openFileByPath,
+    handleReloadTabEncoding,
+    handleConvertTxtToMarkdown,
     handleTryCloseApp,
     handleModalCancel,
     handleModalDiscard,
@@ -126,11 +130,18 @@ export const App: React.FC = () => {
     handleOpenFolder,
     handleOpenFileFromTree,
     handleCreateFileInFolder,
+    handleOpenNewDocModal,
     handleCreateFolderInDir,
     handleDeleteItem,
     handleRenameItem,
     handleFileActionConfirm,
-  } = useWorkspace({ openFileByPath, onPreviewImage: setPreviewImagePath, setTabs, setSidebarOpen });
+  } = useWorkspace({
+    openFileByPath,
+    onPreviewImage: setPreviewImagePath,
+    setTabs,
+    setSidebarOpen,
+    onCreateTab: handleNewTab,
+  });
 
   refreshFolderRef.current = handleRefreshFolder;
 
@@ -177,9 +188,23 @@ export const App: React.FC = () => {
           for (const t of saved.tabs) {
             if (t.path && !t.isDirty) {
               try {
-                const diskContent = await window.electronAPI?.readFile(t.path);
-                if (typeof diskContent === 'string') {
-                  restored.push({ id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false });
+                if (isPlainTextFile(t.path) && window.electronAPI?.readFileWithEncoding) {
+                  const decoded = await window.electronAPI.readFileWithEncoding(t.path);
+                  if (decoded && typeof decoded.content === 'string') {
+                    restored.push({
+                      id: t.id,
+                      name: t.name,
+                      path: t.path,
+                      content: decoded.content,
+                      isDirty: false,
+                      encoding: decoded.encoding,
+                    });
+                  }
+                } else {
+                  const diskContent = await window.electronAPI?.readFile(t.path);
+                  if (typeof diskContent === 'string') {
+                    restored.push({ id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false });
+                  }
                 }
               } catch {
                 // 磁盘上的文件已不存在
@@ -247,7 +272,8 @@ export const App: React.FC = () => {
       setTimeout(() => {
         const el =
           Array.from(document.querySelectorAll<HTMLElement>('.vditor-reset')).find(node => node.clientHeight > 0) ||
-          document.querySelector<HTMLElement>('.vditor-sv');
+          document.querySelector<HTMLElement>('.vditor-sv') ||
+          document.querySelector<HTMLElement>('.mf-txt-lines');
         scrollAndHighlightInEditor(el, lineText, query);
       }, 180);
     },
@@ -350,7 +376,14 @@ export const App: React.FC = () => {
     else if (folderPath) window.electronAPI?.showItemInFolder(folderPath);
   }, [activeTab?.path, folderPath]);
 
-  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown)$/i, '') || '未命名';
+  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown|txt|log)$/i, '') || '未命名';
+
+  useEffect(() => {
+    if (!activeTab) {
+      setStats({ words: 0, chars: 0, readTime: 0 });
+      setHeadings([]);
+    }
+  }, [activeTab]);
   const handleExportPDF = async () => {
     if (!activeTab) return;
     const htmlContent = await renderMarkdownForExport(activeTab.content, 'light');
@@ -389,7 +422,7 @@ export const App: React.FC = () => {
 
   const paletteCommands: PaletteCommand[] = React.useMemo(
     () => [
-      { id: 'cmd-new', category: '文件', label: '新建文档', shortcut: 'Ctrl+N', onExecute: handleNewTab },
+      { id: 'cmd-new', category: '文件', label: '新建文档', shortcut: 'Ctrl+N', onExecute: handleOpenNewDocModal },
       { id: 'cmd-open', category: '文件', label: '打开文件...', shortcut: 'Ctrl+O', onExecute: handleOpenFile },
       { id: 'cmd-folder', category: '文件', label: '打开知识库文件夹...', shortcut: 'Ctrl+Shift+O', onExecute: handleOpenFolder },
       { id: 'cmd-save', category: '文件', label: '保存当前文档', shortcut: 'Ctrl+S', onExecute: handleSaveFile },
@@ -440,7 +473,7 @@ export const App: React.FC = () => {
       { id: 'cmd-devtools', category: '帮助', label: '切换开发者模式 (DevTools)', shortcut: 'F12', onExecute: handleToggleDevTools },
     ],
     [
-      handleNewTab,
+      handleOpenNewDocModal,
       handleOpenFile,
       handleOpenFolder,
       handleSaveFile,
@@ -474,7 +507,7 @@ export const App: React.FC = () => {
     onSaveFileAs: handleSaveFileAs,
     onOpenFile: handleOpenFile,
     onOpenFolder: handleOpenFolder,
-    onNewTab: handleNewTab,
+    onNewTab: handleOpenNewDocModal,
     onCloseTab: handleCloseTab,
     onToggleTheme: handleToggleTheme,
     onOpenOutline: handleOpenOutline,
@@ -507,7 +540,7 @@ export const App: React.FC = () => {
           onToggleFocusMode={() => setIsFocusMode(prev => !prev)}
           isAlwaysOnTop={isAlwaysOnTop}
           onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
-          onNewFile={handleNewTab}
+          onNewFile={handleOpenNewDocModal}
           onOpenFile={handleOpenFile}
           onOpenFolder={handleOpenFolder}
           onQuickOpen={() => setIsQuickOpen(true)}
@@ -580,30 +613,109 @@ export const App: React.FC = () => {
               activeTabId={activeTabId}
               onSelectTab={handleSelectTab}
               onCloseTab={handleCloseTab}
-              onNewTab={handleNewTab}
+              onNewTab={handleOpenNewDocModal}
             />
           )}
 
           <div className="flex-1 relative overflow-hidden min-h-0">
-            <Editor
-              key={activeTabId}
-              value={activeTab?.content || ''}
-              onChange={handleContentChange}
-              theme={theme}
-              initialScrollTop={activeTabScrollTop}
-              onScrollChange={handleScrollChange}
-              onStatsChange={setStats}
-              onHeadingsChange={setHeadings}
-              isTypewriterMode={isTypewriterMode}
-              isFocusMode={isFocusMode}
-              editorMode={editorMode}
-              onEditorModeChange={setEditorMode}
-              documentPath={activeTab?.path}
-              workspacePath={folderPath}
-              onPreviewImage={setPreviewImagePath}
-              fileTree={fileTree}
-              onOpenWikiNote={openFileByPath}
-            />
+            {!activeTab ? (
+              <div className="w-full h-full flex flex-col items-center justify-center px-6 py-10 text-center bg-[var(--bg-canvas)] select-none">
+                <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 font-black text-xl mb-4 shadow-sm">
+                  M
+                </div>
+                <h2 className="text-base font-semibold text-[var(--text-heading)]">暂未打开任何文档</h2>
+                <p className="text-xs text-[var(--text-muted)] mt-1.5 mb-6 max-w-sm">
+                  可新建 Markdown / 纯文本（.txt）文档，或从本地打开已有文件与知识库文件夹。
+                </p>
+
+                <div className="flex flex-wrap items-center justify-center gap-2.5 mb-8">
+                  <button
+                    type="button"
+                    onClick={handleOpenNewDocModal}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer"
+                  >
+                    <FilePlus2 className="w-3.5 h-3.5" />
+                    <span>新建文档 (Ctrl+N)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenFile}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <FileUp className="w-3.5 h-3.5" />
+                    <span>打开文件 (Ctrl+O)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenFolder}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>打开文件夹</span>
+                  </button>
+                </div>
+
+                {recentFiles.length > 0 && (
+                  <div className="w-full max-w-md text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/60 p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)] mb-2 px-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>最近打开</span>
+                    </div>
+                    <div className="space-y-1">
+                      {recentFiles.slice(0, 5).map(entry => (
+                        <button
+                          key={entry.path}
+                          type="button"
+                          onClick={() => openFileByPath(entry.path)}
+                          className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-hover)] text-xs transition-colors cursor-pointer text-left"
+                          title={entry.path}
+                        >
+                          <span className="truncate font-medium text-[var(--text-primary)]">{entry.name}</span>
+                          <span className="truncate text-[10px] text-[var(--text-muted)] max-w-[200px]">{entry.path}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : isPlainTextFile(activeTab.path || activeTab.name) ? (
+              <TxtViewer
+                key={activeTabId}
+                tabId={activeTab.id}
+                value={activeTab.content || ''}
+                fileName={activeTab.name}
+                filePath={activeTab.path}
+                isDirty={activeTab.isDirty}
+                encoding={activeTab.encoding || 'utf-8'}
+                theme={theme}
+                initialScrollTop={activeTabScrollTop}
+                onScrollChange={handleScrollChange}
+                onStatsChange={setStats}
+                onChange={handleContentChange}
+                onReloadEncoding={enc => handleReloadTabEncoding(activeTab.id, enc)}
+                onConvertToMarkdown={() => handleConvertTxtToMarkdown(activeTab.id)}
+              />
+            ) : (
+              <Editor
+                key={activeTabId}
+                value={activeTab.content || ''}
+                onChange={handleContentChange}
+                theme={theme}
+                initialScrollTop={activeTabScrollTop}
+                onScrollChange={handleScrollChange}
+                onStatsChange={setStats}
+                onHeadingsChange={setHeadings}
+                isTypewriterMode={isTypewriterMode}
+                isFocusMode={isFocusMode}
+                editorMode={editorMode}
+                onEditorModeChange={setEditorMode}
+                documentPath={activeTab.path}
+                workspacePath={folderPath}
+                onPreviewImage={setPreviewImagePath}
+                fileTree={fileTree}
+                onOpenWikiNote={openFileByPath}
+              />
+            )}
           </div>
         </main>
       </div>
@@ -622,6 +734,8 @@ export const App: React.FC = () => {
           onToggleSourceMode={handleToggleSourceMode}
           isDevToolsOpen={isDevToolsOpen}
           onToggleDevTools={handleToggleDevTools}
+          fileKind={isPlainTextFile(activeTab?.path || activeTab?.name) ? 'txt' : 'markdown'}
+          textEncoding={activeTab?.encoding || 'utf-8'}
         />
       )}
 

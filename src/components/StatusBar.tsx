@@ -24,6 +24,8 @@ interface StatusBarProps {
   onToggleSourceMode?: () => void;
   isDevToolsOpen?: boolean;
   onToggleDevTools?: () => void;
+  fileKind?: 'markdown' | 'txt';
+  textEncoding?: 'utf-8' | 'gbk';
 }
 
 const MODE_LABEL_MAP: Record<EditorMode, string> = {
@@ -46,25 +48,38 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleSourceMode,
   isDevToolsOpen = false,
   onToggleDevTools,
+  fileKind = 'markdown',
+  textEncoding = 'utf-8',
 }) => {
   const isSourceActive = editorMode === 'source';
+  const isTxt = fileKind === 'txt';
 
   return (
     <footer className="h-6 bg-[var(--status-bar-bg)] border-t border-[var(--border-subtle)] flex items-center justify-between px-3 text-[11px] text-[var(--text-muted)] select-none shrink-0">
-      {/* 左侧：编辑模式切换、源码快捷键及 DevTools 触发器 */}
+      {/* 左侧：文档模式标识、源码快捷键及 DevTools 触发器 */}
       <div className="flex items-center gap-2">
-        <button
-          onClick={onToggleSourceMode}
-          className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer font-medium ${
-            isSourceActive
-              ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
-              : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-sky-400'
-          }`}
-          title={isSourceActive ? '退出源代码模式，返回富文本编辑 (Ctrl+/)' : '启用源代码模式 (Ctrl+/)'}
-        >
-          <Code2 className={`w-3.5 h-3.5 ${isSourceActive ? 'text-sky-400' : 'text-sky-400'}`} />
-          <span>{MODE_LABEL_MAP[editorMode] || 'Markdown (GFM)'}</span>
-        </button>
+        {isTxt ? (
+          <div
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 font-medium"
+            title="当前为纯文本查看/编辑模式（跳过 Markdown 语法解析）"
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>TXT 纯文本模式</span>
+          </div>
+        ) : (
+          <button
+            onClick={onToggleSourceMode}
+            className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer font-medium ${
+              isSourceActive
+                ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
+                : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-sky-400'
+            }`}
+            title={isSourceActive ? '退出源代码模式，返回富文本编辑 (Ctrl+/)' : '启用源代码模式 (Ctrl+/)'}
+          >
+            <Code2 className={`w-3.5 h-3.5 ${isSourceActive ? 'text-sky-400' : 'text-sky-400'}`} />
+            <span>{MODE_LABEL_MAP[editorMode] || 'Markdown (GFM)'}</span>
+          </button>
+        )}
         <button
           onClick={onToggleDevTools}
           className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
@@ -77,17 +92,21 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <Terminal className="w-3 h-3" />
           <span>开发者模式</span>
         </button>
+        {!isTxt && (
+          <>
+            <span>•</span>
+            <button
+              onClick={onOpenOutline}
+              className="flex items-center gap-1 hover:text-sky-400 cursor-pointer transition-colors"
+              title="点击打开侧边栏大纲树 (Ctrl+Alt+O)"
+            >
+              <ListTree className="w-3 h-3 text-emerald-400" />
+              <span>大纲</span>
+            </button>
+          </>
+        )}
         <span>•</span>
-        <button
-          onClick={onOpenOutline}
-          className="flex items-center gap-1 hover:text-sky-400 cursor-pointer transition-colors"
-          title="点击打开侧边栏大纲树 (Ctrl+Alt+O)"
-        >
-          <ListTree className="w-3 h-3 text-emerald-400" />
-          <span>大纲</span>
-        </button>
-        <span>•</span>
-        <span>UTF-8</span>
+        <span>{(isTxt ? textEncoding : 'utf-8').toUpperCase()}</span>
         <span>•</span>
         <button
           onClick={onToggleLineEnding}

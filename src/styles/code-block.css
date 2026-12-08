@@ -213,11 +213,19 @@ html:not(.dark) .vditor-wysiwyg .vditor-panel.vditor-panel--none .vditor-input {
   position: relative !important;
   z-index: 2 !important;
   height: auto !important;
+  max-height: none !important;
   overflow: visible !important;
 }
 
 .vditor-wysiwyg__block[data-type="code-block"]:not(.mf-code-special) > pre:first-child[style*="none"] {
   display: none !important;
+}
+
+.vditor-ir__node[data-type="code-block"] pre,
+.vditor-wysiwyg__block[data-type="code-block"] pre,
+.vditor-reset pre {
+  max-height: none !important;
+  height: auto !important;
 }
 
 .vditor-ir__node[data-type="code-block"] pre,
@@ -231,6 +239,7 @@ html:not(.dark) .vditor-wysiwyg .vditor-panel.vditor-panel--none .vditor-input {
   line-height: 1.65 !important;
 }
 
+.vditor-reset pre > code,
 .vditor-ir__node[data-type="code-block"]:not(.mf-code-special) > pre.vditor-ir__marker--pre > code,
 .vditor-ir__node[data-type="code-block"]:not(.mf-code-special) > .vditor-ir__preview > code,
 .vditor-wysiwyg__block[data-type="code-block"]:not(.mf-code-special) > pre:first-child > code,
@@ -249,7 +258,10 @@ html:not(.dark) .vditor-wysiwyg .vditor-panel.vditor-panel--none .vditor-input {
   white-space: pre !important;
   word-break: initial !important;
   word-wrap: normal !important;
+  height: auto !important;
+  max-height: none !important;
   overflow-x: auto !important;
+  overflow-y: hidden !important;
   box-sizing: border-box !important;
   background: transparent !important;
   background-image: none !important;

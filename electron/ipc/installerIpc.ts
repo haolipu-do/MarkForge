@@ -6,7 +6,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import path from 'path';
 import fs from 'fs';
-import { execSync, spawn } from 'child_process';
+import { execSync, execFileSync, spawn } from 'child_process';
 
 /**
  * 注册图形化安装向导模式所需的 IPC 通信通道
@@ -199,7 +199,11 @@ Set-ItemProperty -Path $reg -Name 'EstimatedSize' -Value 286720 -Type DWord;
 Set-ItemProperty -Path $reg -Name 'NoModify' -Value 1 -Type DWord;
 Set-ItemProperty -Path $reg -Name 'NoRepair' -Value 1 -Type DWord;
 `;
-        execSync(`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${psReg.replace(/\r?\n/g, ' ')}"`);
+        execFileSync(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psReg],
+          { windowsHide: true }
+        );
       } catch (err) {
         console.warn('Registry registration non-fatal warning:', err);
       }
@@ -210,6 +214,9 @@ Set-ItemProperty -Path $reg -Name 'NoRepair' -Value 1 -Type DWord;
           : (fs.existsSync(path.join(targetDir, 'resources', 'icon.ico'))
             ? path.join(targetDir, 'resources', 'icon.ico')
             : targetExe);
+        const txtFileIconPath = fs.existsSync(path.join(targetDir, 'resources', 'txt-file-icon.ico'))
+          ? path.join(targetDir, 'resources', 'txt-file-icon.ico')
+          : fileIconPath;
         const psAssoc = `
 $appKey = 'HKCU:\\Software\\Classes\\Applications\\MarkForge.exe';
 if (-not (Test-Path $appKey)) { New-Item -Path $appKey -Force | Out-Null };
@@ -227,6 +234,8 @@ $supKey = Join-Path $appKey 'SupportedTypes';
 if (-not (Test-Path $supKey)) { New-Item -Path $supKey -Force | Out-Null };
 Set-ItemProperty -Path $supKey -Name '.md' -Value '';
 Set-ItemProperty -Path $supKey -Name '.markdown' -Value '';
+Remove-ItemProperty -Path $supKey -Name '.txt' -ErrorAction SilentlyContinue;
+Remove-ItemProperty -Path $supKey -Name '.log' -ErrorAction SilentlyContinue;
 
 $progKey = 'HKCU:\\Software\\Classes\\MarkForge.Document';
 if (-not (Test-Path $progKey)) { New-Item -Path $progKey -Force | Out-Null };
@@ -248,13 +257,37 @@ $ow2 = 'HKCU:\\Software\\Classes\\.markdown\\OpenWithProgids';
 if (-not (Test-Path $ow2)) { New-Item -Path $ow2 -Force | Out-Null };
 Set-ItemProperty -Path $ow2 -Name 'MarkForge.Document' -Value '';
 
+$txtProgKey = 'HKCU:\\Software\\Classes\\MarkForge.TextDocument';
+if (-not (Test-Path $txtProgKey)) { New-Item -Path $txtProgKey -Force | Out-Null };
+Set-ItemProperty -Path $txtProgKey -Name '(Default)' -Value '纯文本文档';
+
+$txtProgIcon = Join-Path $txtProgKey 'DefaultIcon';
+if (-not (Test-Path $txtProgIcon)) { New-Item -Path $txtProgIcon -Force | Out-Null };
+Set-ItemProperty -Path $txtProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+
+$txtProgCmd = Join-Path $txtProgKey 'shell\\open\\command';
+if (-not (Test-Path $txtProgCmd)) { New-Item -Path $txtProgCmd -Force | Out-Null };
+Set-ItemProperty -Path $txtProgCmd -Name '(Default)' -Value ('"' + '${targetExe.replace(/'/g, "''")}' + '" "%1"');
+
+$ow3 = 'HKCU:\\Software\\Classes\\.txt\\OpenWithProgids';
+if (-not (Test-Path $ow3)) { New-Item -Path $ow3 -Force | Out-Null };
+Set-ItemProperty -Path $ow3 -Name 'MarkForge.TextDocument' -Value '';
+
+$ow4 = 'HKCU:\\Software\\Classes\\.log\\OpenWithProgids';
+if (-not (Test-Path $ow4)) { New-Item -Path $ow4 -Force | Out-Null };
+Set-ItemProperty -Path $ow4 -Name 'MarkForge.TextDocument' -Value '';
+
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {
   Set-ItemProperty -Path $mui -Name ('${targetExe.replace(/'/g, "''")}' + '.FriendlyAppName') -Value 'MarkForge' -ErrorAction SilentlyContinue;
   Set-ItemProperty -Path $mui -Name ('${targetExe.replace(/'/g, "''")}' + '.ApplicationCompany') -Value 'MarkForge Team' -ErrorAction SilentlyContinue;
 }
 `;
-        execSync(`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "${psAssoc.replace(/\r?\n/g, ' ')}"`);
+        execFileSync(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psAssoc],
+          { windowsHide: true }
+        );
       } catch (err) {
         console.warn('File association registration non-fatal warning:', err);
       }

@@ -12,6 +12,7 @@ import { EditorFindBar } from './EditorFindBar';
 import { SlashInsertMenu } from './editor/SlashInsertMenu';
 import { LinkHoverTooltip, HoverLinkTooltipState } from './editor/LinkHoverTooltip';
 import { TableQuickPill } from './editor/TableQuickPill';
+import { TableColumnResizeOverlay } from './editor/TableColumnResizeOverlay';
 import { ImageResizeOverlay } from './editor/ImageResizeOverlay';
 import { WikiLinkAutocomplete, flattenMarkdownNotes } from './editor/WikiLinkAutocomplete';
 import { useCodeBlockSync } from '../hooks/editor/useCodeBlockSync';
@@ -21,6 +22,7 @@ import { extractLinkInfo, scrollToHeadingByAnchor, openExternalLink } from '../u
 import { dispatchTableAction, dispatchContextMenuCommand, dispatchFormatAction } from '../utils/editorCommandDispatcher';
 import { analyzeMarkdownContent } from '../utils/markdownStats';
 import { applyImageSizesInContainer, formatAltWithSize } from '../utils/imageResize';
+import { applyTableColumnWidthsInContainer } from '../utils/tableColumnResize';
 import { resolveWikiTarget } from '../utils/wikiLinks';
 import type { FileItem } from '../types/electron';
 import {
@@ -420,6 +422,7 @@ export const Editor: React.FC<EditorProps> = ({
         requestAnimationFrame(() => {
           analyzeContent(value || '');
           applyImageSizesInContainer(editorRef.current);
+          applyTableColumnWidthsInContainer(editorRef.current);
         });
 
         if (editorMode === 'source') {
@@ -499,6 +502,9 @@ export const Editor: React.FC<EditorProps> = ({
       if (scrollThrottleTimer) clearTimeout(scrollThrottleTimer);
       scrollCleanups.forEach(fn => fn());
       try {
+        if ((window as any).__vditor === vditor) {
+          (window as any).__vditor = null;
+        }
         vditor.destroy();
       } catch (err) {
         // 忽略异常
@@ -1515,13 +1521,14 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // 当 Vditor 重绘 DOM 节点时保持图片 alt 缩放尺寸同步生效
+    // 当 Vditor 重绘 DOM 节点时保持图片 alt 缩放尺寸与表格列宽元数据同步生效
     let imgSyncRaf: number | null = null;
     const scheduleImgSizeSync = () => {
       if (imgSyncRaf !== null) return;
       imgSyncRaf = requestAnimationFrame(() => {
         imgSyncRaf = null;
         applyImageSizesInContainer(editorContainer);
+        applyTableColumnWidthsInContainer(editorContainer);
       });
     };
     const imgObserver = new MutationObserver(scheduleImgSizeSync);
@@ -1801,8 +1808,22 @@ export const Editor: React.FC<EditorProps> = ({
     }
 
     const val = vd.getValue();
+    lastEmittedValueRef.current = val;
     onChangeRef.current(val);
     analyzeContent(val);
+    if (internalVd?.undo) {
+      internalVd.undo.addToUndoStack(internalVd);
+    }
+  }, [analyzeContent]);
+
+  const handleCommitTableCols = useCallback(() => {
+    const vd = vditorInstance.current;
+    if (!vd) return;
+    const val = vd.getValue();
+    lastEmittedValueRef.current = val;
+    onChangeRef.current(val);
+    analyzeContent(val);
+    const internalVd = (vd as any)?.vditor;
     if (internalVd?.undo) {
       internalVd.undo.addToUndoStack(internalVd);
     }
@@ -1936,6 +1957,13 @@ export const Editor: React.FC<EditorProps> = ({
           if (src) onPreviewImageRef.current?.(resolveImageSrcForDesktop(src));
         }}
         onClear={() => setSelectedImageEl(null)}
+      />
+
+      <TableColumnResizeOverlay
+        editorRef={editorRef}
+        isReady={isReady}
+        editorMode={editorMode}
+        onCommitTableCols={handleCommitTableCols}
       />
 
       <SlashInsertMenu

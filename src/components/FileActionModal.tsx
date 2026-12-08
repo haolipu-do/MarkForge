@@ -4,11 +4,13 @@
  * @module 模态弹窗模块
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { FilePlus, FolderPlus, Edit2, Trash2, AlertCircle } from 'lucide-react';
+import { FilePlus, FolderPlus, Edit2, Trash2, AlertCircle, FileCode2, FileText } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { CloseButton } from './ui/CloseButton';
+import { isPlainTextFile } from '../utils/fileTypes';
 
 export type FileActionMode = 'create-file' | 'create-folder' | 'rename' | 'delete';
+export type NewDocFormat = 'md' | 'txt';
 
 export interface FileActionModalProps {
   isOpen: boolean;
@@ -21,6 +23,7 @@ export interface FileActionModalProps {
 }
 
 const INVALID_CHARS_REGEX = /[\\/:*?"<>|]/;
+const KNOWN_DOC_EXT_RE = /\.(md|markdown|txt|log)$/i;
 
 export const FileActionModal: React.FC<FileActionModalProps> = ({
   isOpen,
@@ -32,6 +35,7 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
   onClose,
 }) => {
   const [value, setValue] = useState('');
+  const [docFormat, setDocFormat] = useState<NewDocFormat>('md');
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -41,6 +45,7 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
     let initialVal = defaultName;
     if (mode === 'create-file') {
       initialVal = defaultName || '新建文档.md';
+      setDocFormat(isPlainTextFile(initialVal) ? 'txt' : 'md');
     } else if (mode === 'create-folder') {
       initialVal = defaultName || '新建文件夹';
     }
@@ -51,7 +56,7 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
       const el = inputRef.current;
       if (!el) return;
       el.focus();
-      if (initialVal.toLowerCase().endsWith('.md')) {
+      if (KNOWN_DOC_EXT_RE.test(initialVal)) {
         const dotIndex = initialVal.lastIndexOf('.');
         el.setSelectionRange(0, dotIndex > 0 ? dotIndex : initialVal.length);
       } else {
@@ -78,9 +83,33 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
     return true;
   };
 
+  const handleSelectFormat = (nextFormat: NewDocFormat) => {
+    setDocFormat(nextFormat);
+    const trimmed = value.trim();
+    const base = trimmed ? trimmed.replace(KNOWN_DOC_EXT_RE, '') : '新建文档';
+    const nextName = `${base}.${nextFormat}`;
+    setValue(nextName);
+    validate(nextName);
+
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      const dotIndex = nextName.lastIndexOf('.');
+      el.setSelectionRange(0, dotIndex > 0 ? dotIndex : nextName.length);
+    });
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = e.target.value;
     setValue(next);
+    if (mode === 'create-file') {
+      if (isPlainTextFile(next)) {
+        setDocFormat('txt');
+      } else if (/\.(md|markdown)$/i.test(next.trim())) {
+        setDocFormat('md');
+      }
+    }
     validate(next);
   };
 
@@ -90,8 +119,8 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
 
     let finalName = value.trim();
     if (mode === 'create-file') {
-      if (!finalName.toLowerCase().endsWith('.md') && !finalName.toLowerCase().endsWith('.markdown')) {
-        finalName = `${finalName}.md`;
+      if (!KNOWN_DOC_EXT_RE.test(finalName)) {
+        finalName = `${finalName}.${docFormat}`;
       }
     }
     onConfirm(finalName);
@@ -104,10 +133,14 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
   let confirmBtnColor = 'bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white';
 
   if (mode === 'create-file') {
-    title = '新建 Markdown 文件';
+    title = docFormat === 'txt' ? '新建纯文本文档 (.txt)' : '新建 Markdown 文档 (.md)';
     Icon = FilePlus;
-    iconColor = 'text-sky-400';
-    confirmBtnText = '创建文件';
+    iconColor = docFormat === 'txt' ? 'text-amber-400' : 'text-sky-400';
+    confirmBtnText = '创建文档';
+    confirmBtnColor =
+      docFormat === 'txt'
+        ? 'bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white'
+        : 'bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white';
   } else if (mode === 'create-folder') {
     title = '新建子文件夹';
     Icon = FolderPlus;
@@ -146,7 +179,13 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">{title}</h3>
             <p className="text-[11px] text-zinc-400 mt-0.5 truncate max-w-[280px]">
-              目标位置: <span className="text-zinc-300 font-mono">📁 {targetFolderDisplay}</span>
+              {targetPath ? (
+                <>
+                  目标位置: <span className="text-zinc-300 font-mono">📁 {targetFolderDisplay}</span>
+                </>
+              ) : (
+                <span className="text-zinc-400">新建临时编辑标签页（Ctrl+S 可保存至本地）</span>
+              )}
             </p>
           </div>
         </div>
@@ -169,17 +208,63 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
           </p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="mb-5 space-y-2">
+        <form onSubmit={handleSubmit} className="mb-5 space-y-3">
+          {mode === 'create-file' && (
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">
+                文档格式
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectFormat('md')}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                    docFormat === 'md'
+                      ? 'bg-sky-500/15 border-sky-500/60 text-sky-300 ring-1 ring-sky-500/30'
+                      : 'bg-zinc-900/70 border-zinc-700/70 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
+                  }`}
+                >
+                  <FileCode2 className="w-4 h-4 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">Markdown (.md)</div>
+                    <div className="text-[10px] opacity-75 truncate mt-0.5">富文本排版与图表</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectFormat('txt')}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                    docFormat === 'txt'
+                      ? 'bg-amber-500/15 border-amber-500/60 text-amber-300 ring-1 ring-amber-500/30'
+                      : 'bg-zinc-900/70 border-zinc-700/70 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
+                  }`}
+                >
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">纯文本 (.txt)</div>
+                    <div className="text-[10px] opacity-75 truncate mt-0.5">纯净查看 / 轻编辑</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">
-              {mode === 'create-file' ? '文件名 (可直接按回车创建)' : mode === 'create-folder' ? '文件夹名称' : '新名称'}
+              {mode === 'create-file' ? '文件名称 (可直接按回车创建)' : mode === 'create-folder' ? '文件夹名称' : '新名称'}
             </label>
             <input
               ref={inputRef}
               type="text"
               value={value}
               onChange={handleChange}
-              placeholder={mode === 'create-file' ? '例如：笔记.md' : '请输入名称'}
+              placeholder={
+                mode === 'create-file'
+                  ? docFormat === 'txt'
+                    ? '例如：日记.txt'
+                    : '例如：笔记.md'
+                  : '请输入名称'
+              }
               className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 text-zinc-100 placeholder-zinc-500 outline-none transition-all font-mono"
             />
           </div>

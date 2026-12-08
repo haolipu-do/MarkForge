@@ -5,6 +5,7 @@
  */
 import Vditor from 'vditor';
 import { applyImageSizesInContainer } from './imageResize';
+import { applyTableColumnWidthsInContainer } from './tableColumnResize';
 
 function escapeHtmlFallback(text: string): string {
   return text
@@ -108,6 +109,7 @@ export async function renderMarkdownForExport(
     container.querySelectorAll('.vditor-copy').forEach(el => el.remove());
     container.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
     applyImageSizesInContainer(container);
+    applyTableColumnWidthsInContainer(container);
 
     const rendered = container.innerHTML.trim();
     if (rendered) return rendered;

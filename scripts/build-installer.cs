@@ -22,8 +22,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("MarkForge Team")]
 [assembly: AssemblyProduct("MarkForge")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 MarkForge Team")]
-[assembly: AssemblyFileVersion("1.0.6.0")]
-[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyFileVersion("1.0.7.0")]
+[assembly: AssemblyVersion("1.0.7.0")]
 
 namespace MarkForgeInstaller
 {
@@ -535,12 +535,14 @@ namespace MarkForgeInstaller
                 if (!File.Exists(iconPath)) iconPath = targetExe;
                 string fileIconPath = Path.Combine(targetDir, "resources", "file-icon.ico");
                 if (!File.Exists(fileIconPath)) fileIconPath = iconPath;
+                string txtFileIconPath = Path.Combine(targetDir, "resources", "txt-file-icon.ico");
+                if (!File.Exists(txtFileIconPath)) txtFileIconPath = fileIconPath;
 
                 UpdateProgress(90, "正在更新快捷方式与卸载索引...");
                 CreateShortcuts(targetDir, targetExe, targetUninstaller, createDesktopAndAssoc);
 
                 UpdateProgress(96, "正在配置系统关联...");
-                RegisterWindowsIntegration(targetDir, targetExe, targetUninstaller, iconPath, fileIconPath, createDesktopAndAssoc);
+                RegisterWindowsIntegration(targetDir, targetExe, targetUninstaller, iconPath, fileIconPath, txtFileIconPath, createDesktopAndAssoc);
 
                 UpdateProgress(100, _isUpgradeMode ? "覆盖更新完成" : "安装完成");
                 Thread.Sleep(200);
@@ -606,7 +608,7 @@ namespace MarkForgeInstaller
             catch { }
         }
 
-        private void RegisterWindowsIntegration(string targetDir, string targetExe, string targetUninstaller, string iconPath, string fileIconPath, bool assocMd)
+        private void RegisterWindowsIntegration(string targetDir, string targetExe, string targetUninstaller, string iconPath, string fileIconPath, string txtFileIconPath, bool assocMd)
         {
             try
             {
@@ -615,7 +617,7 @@ namespace MarkForgeInstaller
                     if (reg != null)
                     {
                         reg.SetValue("DisplayName", "MarkForge (墨拓笔记)");
-                        reg.SetValue("DisplayVersion", "1.0.6");
+                        reg.SetValue("DisplayVersion", "1.0.7");
                         reg.SetValue("Publisher", "MarkForge Team");
                         reg.SetValue("InstallLocation", targetDir);
                         reg.SetValue("DisplayIcon", iconPath);
@@ -645,7 +647,13 @@ namespace MarkForgeInstaller
                         {
                             using (var sup = appKey.CreateSubKey("SupportedTypes"))
                             {
-                                if (sup != null) { sup.SetValue(".md", ""); sup.SetValue(".markdown", ""); }
+                                if (sup != null)
+                                {
+                                    sup.SetValue(".md", "");
+                                    sup.SetValue(".markdown", "");
+                                    sup.DeleteValue(".txt", false);
+                                    sup.DeleteValue(".log", false);
+                                }
                             }
                         }
                     }
@@ -677,6 +685,30 @@ namespace MarkForgeInstaller
                     {
                         if (ow2 != null) ow2.SetValue("MarkForge.Document", "");
                     }
+                }
+
+                using (RegistryKey txtProgKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\MarkForge.TextDocument"))
+                {
+                    if (txtProgKey != null)
+                    {
+                        txtProgKey.SetValue("", "纯文本文档");
+                        using (var di = txtProgKey.CreateSubKey("DefaultIcon"))
+                        {
+                            if (di != null) di.SetValue("", "\"" + txtFileIconPath + "\",0");
+                        }
+                        using (var cmd = txtProgKey.CreateSubKey(@"shell\open\command"))
+                        {
+                            if (cmd != null) cmd.SetValue("", "\"" + targetExe + "\" \"%1\"");
+                        }
+                    }
+                }
+                using (var ow3 = Registry.CurrentUser.CreateSubKey(@"Software\Classes\.txt\OpenWithProgids"))
+                {
+                    if (ow3 != null) ow3.SetValue("MarkForge.TextDocument", "");
+                }
+                using (var ow4 = Registry.CurrentUser.CreateSubKey(@"Software\Classes\.log\OpenWithProgids"))
+                {
+                    if (ow4 != null) ow4.SetValue("MarkForge.TextDocument", "");
                 }
 
                 using (var mui = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache", true))
@@ -758,7 +790,7 @@ namespace MarkForgeInstaller
             using (var fVer = new Font("Consolas", 8.5f, FontStyle.Regular))
             using (var bVer = new SolidBrush(Color.FromArgb(92, 92, 102)))
             {
-                g.DrawString("MarkForge · v1.0.6", fVer, bVer, S(22), S(16));
+                g.DrawString("MarkForge · v1.0.7", fVer, bVer, S(22), S(16));
             }
 
             Rectangle minRect = new Rectangle(w - S(72), S(10), S(28), S(28));
