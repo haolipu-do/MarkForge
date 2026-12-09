@@ -21,5 +21,14 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    target: 'chrome130',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'vditor-vendor': ['vditor'],
+        },
+      },
+    },
   },
 });

@@ -49,6 +49,14 @@ export interface ScannedWikiEdge {
   snippet: string;
 }
 
+export interface InitialFileData {
+  path: string;
+  name: string;
+  content?: string;
+  encoding?: 'utf-8' | 'gbk';
+  isImage?: boolean;
+}
+
 export interface GitStatusResult {
   isRepo: boolean;
   gitAvailable: boolean;
@@ -125,6 +133,7 @@ export interface ElectronAPI {
   showItemInFolder: (filePath: string) => void;
   openExternal: (url: string) => Promise<boolean>;
   getInitialFile: () => Promise<string | null>;
+  getInitialFileData: () => Promise<InitialFileData | null>;
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => () => void;
 
   // 安装向导
@@ -219,6 +228,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showItemInFolder: (filePath: string) => ipcRenderer.invoke('system:showItem', filePath),
   openExternal: (url: string) => ipcRenderer.invoke('system:openExternal', url),
   getInitialFile: () => ipcRenderer.invoke('app:getInitialFile'),
+  getInitialFileData: () => ipcRenderer.invoke('app:getInitialFileData'),
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => {
     const listener = (_event: any, filePath: string) => callback(filePath);
     ipcRenderer.on('file:opened-from-system', listener);

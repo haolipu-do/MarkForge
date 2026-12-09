@@ -3,32 +3,18 @@
  * @description 应用主界面容器，编排顶部标题栏、侧边栏、标签页、核心编辑器、状态栏、幻灯片演示及全局模态框
  * @module 应用主框架模块
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { Minimize2, FilePlus2, FolderOpen, FileUp, Clock } from 'lucide-react';
 import { Header } from './components/Header';
 import { Tabs } from './components/Tabs';
 import { Sidebar, type SidebarTabType } from './components/Sidebar';
-import { Editor, EditorMode } from './components/Editor';
-import { TxtViewer } from './components/TxtViewer';
-import { SlideViewer } from './components/SlideViewer';
+import type { EditorMode } from './components/Editor';
 import { isPlainTextFile } from './utils/fileTypes';
 import { StatusBar } from './components/StatusBar';
-import { Installer } from './components/Installer';
-import { SaveConfirmModal } from './components/SaveConfirmModal';
-import { QuickOpenModal, type PaletteCommand } from './components/QuickOpenModal';
-import { ShortcutsModal } from './components/ShortcutsModal';
-import { ReleaseNotesModal } from './components/ReleaseNotesModal';
-import { AboutModal } from './components/AboutModal';
-import { FileActionModal } from './components/FileActionModal';
-import { ImagePreviewModal } from './components/ImagePreviewModal';
-import { PublishModal } from './components/PublishModal';
-import { KnowledgeGraphModal } from './components/KnowledgeGraphModal';
-import { SyncCenterModal } from './components/SyncCenterModal';
+import type { PaletteCommand } from './components/QuickOpenModal';
 import { applyLineEnding, detectLineEnding, useTabs } from './hooks/useTabs';
 import { useWorkspace } from './hooks/useWorkspace';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
-import { getDocumentBaseHref, renderMarkdownForExport } from './utils/exportRenderer';
-import { scrollAndHighlightInEditor } from './components/sidebar/SearchPanel';
 import {
   addRecentFile,
   loadSessionSnapshot,
@@ -37,10 +23,70 @@ import {
 } from './utils/sessionStorage';
 import type { TabItem } from './components/Tabs';
 
+const Editor = React.lazy(() => import('./components/Editor').then(m => ({ default: m.Editor })));
+const TxtViewer = React.lazy(() => import('./components/TxtViewer').then(m => ({ default: m.TxtViewer })));
+const SlideViewer = React.lazy(() => import('./components/SlideViewer').then(m => ({ default: m.SlideViewer })));
+const Installer = React.lazy(() => import('./components/Installer').then(m => ({ default: m.Installer })));
+const SaveConfirmModal = React.lazy(() => import('./components/SaveConfirmModal').then(m => ({ default: m.SaveConfirmModal })));
+const QuickOpenModal = React.lazy(() => import('./components/QuickOpenModal').then(m => ({ default: m.QuickOpenModal })));
+const ShortcutsModal = React.lazy(() => import('./components/ShortcutsModal').then(m => ({ default: m.ShortcutsModal })));
+const ReleaseNotesModal = React.lazy(() => import('./components/ReleaseNotesModal').then(m => ({ default: m.ReleaseNotesModal })));
+const AboutModal = React.lazy(() => import('./components/AboutModal').then(m => ({ default: m.AboutModal })));
+const FileActionModal = React.lazy(() => import('./components/FileActionModal').then(m => ({ default: m.FileActionModal })));
+const ImagePreviewModal = React.lazy(() => import('./components/ImagePreviewModal').then(m => ({ default: m.ImagePreviewModal })));
+const PublishModal = React.lazy(() => import('./components/PublishModal').then(m => ({ default: m.PublishModal })));
+const KnowledgeGraphModal = React.lazy(() => import('./components/KnowledgeGraphModal').then(m => ({ default: m.KnowledgeGraphModal })));
+const SyncCenterModal = React.lazy(() => import('./components/SyncCenterModal').then(m => ({ default: m.SyncCenterModal })));
+
+let lutePreloaded = false;
+function preloadEditorAssets() {
+  void import('./components/Editor');
+  if (!lutePreloaded && typeof document !== 'undefined') {
+    lutePreloaded = true;
+    if (!document.querySelector('link[data-mf-preload="lute"]')) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = './vditor/dist/js/lute/lute.min.js';
+      link.dataset.mfPreload = 'lute';
+      document.head.appendChild(link);
+    }
+  }
+}
+
+function preloadTxtViewerAssets() {
+  void import('./components/TxtViewer');
+}
+
+if (typeof window !== 'undefined' && !window.location.hash.includes('installer')) {
+  const startupKind = new URLSearchParams(window.location.search).get('startup');
+  if (startupKind === 'md') {
+    preloadEditorAssets();
+  } else if (startupKind === 'txt') {
+    preloadTxtViewerAssets();
+  }
+}
+
 export const App: React.FC = () => {
   const [isInstaller, setIsInstaller] = useState(() => window.location.hash.includes('installer'));
   const initialSessionRef = useRef(isInstaller ? null : loadSessionSnapshot());
   const sessionRestoredRef = useRef(isInstaller);
+  const hasElectronStartup =
+    !isInstaller &&
+    Boolean(window.electronAPI?.getInitialFileData || window.electronAPI?.getInitialFile);
+  const [isStartupResolving, setIsStartupResolving] = useState(() => hasElectronStartup);
+
+  useEffect(() => {
+    if (!isInstaller && !new URLSearchParams(window.location.search).get('startup')) {
+      const saved = initialSessionRef.current;
+      const savedActive = saved?.tabs.find(t => t.id === saved.activeTabId) || saved?.tabs[0];
+      if (savedActive && isPlainTextFile(savedActive.path || savedActive.name)) {
+        preloadTxtViewerAssets();
+      } else {
+        preloadEditorAssets();
+      }
+    }
+  }, [isInstaller]);
 
   useEffect(() => {
     window.electronAPI?.installer?.isInstallerMode?.().then((mode) => {
@@ -104,6 +150,8 @@ export const App: React.FC = () => {
     handleSaveFile,
     handleSaveFileAs,
     openFileByPath,
+    openPreloadedFile,
+    restoreWelcomeTab,
     handleReloadTabEncoding,
     handleConvertTxtToMarkdown,
     handleTryCloseApp,
@@ -111,6 +159,7 @@ export const App: React.FC = () => {
     handleModalDiscard,
     handleModalSave,
   } = useTabs({
+    deferInitialTab: hasElectronStartup,
     onRefreshFolder: () => refreshFolderRef.current?.(),
     lineEnding,
     onLineEndingDetected: setLineEnding,
@@ -145,101 +194,134 @@ export const App: React.FC = () => {
 
   refreshFolderRef.current = handleRefreshFolder;
 
-  // 启动时协调外部传入文件与历史会话恢复：若直接双击打开文件，仅展示该文件而不加载欢迎页或历史标签页
+  // 启动时协调外部传入文件与历史会话恢复：优先秒开外部文件，工作区目录树与后台标签并行/延迟加载
   useEffect(() => {
     if (isInstaller || sessionRestoredRef.current) return;
 
     let cancelled = false;
+    const saved = initialSessionRef.current;
+
+    const loadSavedFolderInBackground = (delayMs: number) => {
+      if (!saved?.folderPath || !window.electronAPI?.readDir) return;
+      const targetFolder = saved.folderPath;
+      const run = () => {
+        if (cancelled) return;
+        window.electronAPI?.readDir(targetFolder)
+          .then(tree => {
+            if (!cancelled && tree) {
+              setFolderPath(targetFolder);
+              setFileTree(tree);
+            }
+          })
+          .catch(() => {});
+      };
+      if (delayMs > 0) setTimeout(run, delayMs);
+      else run();
+    };
+
     (async () => {
       try {
-        const startupFile = await window.electronAPI?.getInitialFile?.();
-        const saved = initialSessionRef.current;
-
-        if (startupFile) {
-          if (saved?.folderPath && window.electronAPI?.readDir) {
-            try {
-              const tree = await window.electronAPI.readDir(saved.folderPath);
-              if (!cancelled && tree) {
-                setFolderPath(saved.folderPath);
-                setFileTree(tree);
+        if (window.electronAPI?.getInitialFileData) {
+          const preloaded = await window.electronAPI.getInitialFileData();
+          if (preloaded && !cancelled) {
+            if (preloaded.isImage) {
+              restoreWelcomeTab();
+              setPreviewImagePath(preloaded.path);
+            } else {
+              if (isPlainTextFile(preloaded.path)) {
+                preloadTxtViewerAssets();
+              } else {
+                preloadEditorAssets();
               }
-            } catch {}
+              openPreloadedFile(preloaded, { replaceWelcome: true });
+            }
+            loadSavedFolderInBackground(120);
+            return;
           }
-          if (!cancelled) {
+        } else if (window.electronAPI?.getInitialFile) {
+          const startupFile = await window.electronAPI.getInitialFile();
+          if (startupFile && !cancelled) {
             await openFileByPath(startupFile, { replaceWelcome: true });
+            loadSavedFolderInBackground(120);
+            return;
           }
+        }
+
+        // 无外部直接打开文件时，先异步发起工作区目录扫描（不阻塞标签页内容恢复）
+        loadSavedFolderInBackground(0);
+
+        if (!saved || saved.tabs.length === 0) {
+          if (!cancelled) restoreWelcomeTab();
           return;
         }
 
-        if (!saved) return;
-
-        if (saved.folderPath && window.electronAPI?.readDir) {
-          try {
-            const tree = await window.electronAPI.readDir(saved.folderPath);
-            if (!cancelled && tree) {
-              setFolderPath(saved.folderPath);
-              setFileTree(tree);
-            }
-          } catch {}
-        }
-
-        if (saved.tabs.length > 0) {
-          const restored: TabItem[] = [];
-          for (const t of saved.tabs) {
+        // 并行读取所有已保存的历史标签页内容
+        const restoredResults = await Promise.all(
+          saved.tabs.map(async (t): Promise<TabItem | null> => {
             if (t.path && !t.isDirty) {
               try {
                 if (isPlainTextFile(t.path) && window.electronAPI?.readFileWithEncoding) {
                   const decoded = await window.electronAPI.readFileWithEncoding(t.path);
                   if (decoded && typeof decoded.content === 'string') {
-                    restored.push({
+                    return {
                       id: t.id,
                       name: t.name,
                       path: t.path,
                       content: decoded.content,
                       isDirty: false,
                       encoding: decoded.encoding,
-                    });
+                    };
                   }
                 } else {
                   const diskContent = await window.electronAPI?.readFile(t.path);
                   if (typeof diskContent === 'string') {
-                    restored.push({ id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false });
+                    return { id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false };
                   }
                 }
               } catch {
                 // 磁盘上的文件已不存在
               }
-            } else if (typeof t.content === 'string') {
-              restored.push({
+              return null;
+            }
+            if (typeof t.content === 'string') {
+              return {
                 id: t.id,
                 name: t.name,
                 path: t.path,
                 content: t.content,
                 isDirty: Boolean(t.isDirty),
-              });
+              };
             }
-          }
+            return null;
+          })
+        );
 
-          if (!cancelled && restored.length > 0) {
-            setTabs(prev => {
-              const onlyPristineWelcome =
-                prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].isDirty && !prev[0].path;
-              if (!onlyPristineWelcome) {
-                const existingPaths = new Set(prev.map(x => x.path?.toLowerCase()).filter(Boolean));
-                const merged = restored.filter(x => !x.path || !existingPaths.has(x.path.toLowerCase()));
-                return [...merged, ...prev];
-              }
-              const targetId = restored.some(x => x.id === saved.activeTabId) ? saved.activeTabId : restored[0].id;
-              setActiveTabId(targetId);
-              const active = restored.find(x => x.id === targetId) || restored[0];
-              if (active) setLineEnding(detectLineEnding(active.content));
-              return restored;
-            });
-          }
+        const restored = restoredResults.filter((item): item is TabItem => item !== null);
+        if (cancelled) return;
+
+        if (restored.length > 0) {
+          setTabs(prev => {
+            const onlyEmptyOrWelcome =
+              prev.length === 0 ||
+              (prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].isDirty && !prev[0].path);
+            if (!onlyEmptyOrWelcome) {
+              const existingPaths = new Set(prev.map(x => x.path?.toLowerCase()).filter(Boolean));
+              const merged = restored.filter(x => !x.path || !existingPaths.has(x.path.toLowerCase()));
+              return [...merged, ...prev];
+            }
+            const targetId = restored.some(x => x.id === saved.activeTabId) ? saved.activeTabId : restored[0].id;
+            setActiveTabId(targetId);
+            const active = restored.find(x => x.id === targetId) || restored[0];
+            if (active) setLineEnding(detectLineEnding(active.content));
+            return restored;
+          });
+        } else {
+          restoreWelcomeTab();
         }
       } finally {
         if (!cancelled) {
           sessionRestoredRef.current = true;
+          setIsStartupResolving(false);
         }
       }
     })();
@@ -247,7 +329,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isInstaller, openFileByPath, setActiveTabId, setFileTree, setFolderPath, setTabs]);
+  }, [isInstaller, openFileByPath, openPreloadedFile, restoreWelcomeTab, setActiveTabId, setFileTree, setFolderPath, setTabs]);
 
   // 防抖持久化工作区会话现场与草稿内容
   useEffect(() => {
@@ -269,6 +351,7 @@ export const App: React.FC = () => {
   const handleOpenWorkspaceMatch = useCallback(
     async (filePath: string, lineText: string, query: string) => {
       await openFileByPath(filePath);
+      const { scrollAndHighlightInEditor } = await import('./components/sidebar/SearchPanel');
       setTimeout(() => {
         const el =
           Array.from(document.querySelectorAll<HTMLElement>('.vditor-reset')).find(node => node.clientHeight > 0) ||
@@ -282,11 +365,12 @@ export const App: React.FC = () => {
 
   // 向 Electron 主进程同步当前活动文档与工作区目录上下文，用于相对路径本地图片渲染
   useEffect(() => {
+    if (isStartupResolving) return;
     window.electronAPI?.setWorkspaceContext?.({
       docPath: activeTab?.path || null,
       workspacePath: folderPath,
     });
-  }, [activeTab?.path, folderPath]);
+  }, [isStartupResolving, activeTab?.path, folderPath]);
 
   // 从 Electron 主进程同步开发者工具 (DevTools) 开关状态
   useEffect(() => {
@@ -386,6 +470,7 @@ export const App: React.FC = () => {
   }, [activeTab]);
   const handleExportPDF = async () => {
     if (!activeTab) return;
+    const { getDocumentBaseHref, renderMarkdownForExport } = await import('./utils/exportRenderer');
     const htmlContent = await renderMarkdownForExport(activeTab.content, 'light');
     await window.electronAPI?.exportPDF(baseDocTitle, {
       htmlContent,
@@ -395,6 +480,7 @@ export const App: React.FC = () => {
   };
   const handleExportHTML = async () => {
     if (!activeTab) return;
+    const { getDocumentBaseHref, renderMarkdownForExport } = await import('./utils/exportRenderer');
     const htmlContent = await renderMarkdownForExport(activeTab.content, theme);
     await window.electronAPI?.exportHTML(baseDocTitle, htmlContent, {
       theme,
@@ -403,6 +489,7 @@ export const App: React.FC = () => {
   };
   const handleExportImage = async () => {
     if (!activeTab) return;
+    const { getDocumentBaseHref, renderMarkdownForExport } = await import('./utils/exportRenderer');
     const htmlContent = await renderMarkdownForExport(activeTab.content, theme);
     await window.electronAPI?.exportImage(baseDocTitle, {
       htmlContent,
@@ -517,7 +604,9 @@ export const App: React.FC = () => {
   if (isInstaller) {
     return (
       <div className="w-screen h-screen flex items-center justify-center bg-transparent select-none p-2">
-        <Installer />
+        <Suspense fallback={null}>
+          <Installer />
+        </Suspense>
       </div>
     );
   }
@@ -618,7 +707,9 @@ export const App: React.FC = () => {
           )}
 
           <div className="flex-1 relative overflow-hidden min-h-0">
-            {!activeTab ? (
+            {isStartupResolving ? (
+              <div className="w-full h-full bg-[var(--bg-canvas)]" />
+            ) : !activeTab ? (
               <div className="w-full h-full flex flex-col items-center justify-center px-6 py-10 text-center bg-[var(--bg-canvas)] select-none">
                 <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 font-black text-xl mb-4 shadow-sm">
                   M
@@ -679,42 +770,46 @@ export const App: React.FC = () => {
                 )}
               </div>
             ) : isPlainTextFile(activeTab.path || activeTab.name) ? (
-              <TxtViewer
-                key={activeTabId}
-                tabId={activeTab.id}
-                value={activeTab.content || ''}
-                fileName={activeTab.name}
-                filePath={activeTab.path}
-                isDirty={activeTab.isDirty}
-                encoding={activeTab.encoding || 'utf-8'}
-                theme={theme}
-                initialScrollTop={activeTabScrollTop}
-                onScrollChange={handleScrollChange}
-                onStatsChange={setStats}
-                onChange={handleContentChange}
-                onReloadEncoding={enc => handleReloadTabEncoding(activeTab.id, enc)}
-                onConvertToMarkdown={() => handleConvertTxtToMarkdown(activeTab.id)}
-              />
+              <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
+                <TxtViewer
+                  key={activeTabId}
+                  tabId={activeTab.id}
+                  value={activeTab.content || ''}
+                  fileName={activeTab.name}
+                  filePath={activeTab.path}
+                  isDirty={activeTab.isDirty}
+                  encoding={activeTab.encoding || 'utf-8'}
+                  theme={theme}
+                  initialScrollTop={activeTabScrollTop}
+                  onScrollChange={handleScrollChange}
+                  onStatsChange={setStats}
+                  onChange={handleContentChange}
+                  onReloadEncoding={enc => handleReloadTabEncoding(activeTab.id, enc)}
+                  onConvertToMarkdown={() => handleConvertTxtToMarkdown(activeTab.id)}
+                />
+              </Suspense>
             ) : (
-              <Editor
-                key={activeTabId}
-                value={activeTab.content || ''}
-                onChange={handleContentChange}
-                theme={theme}
-                initialScrollTop={activeTabScrollTop}
-                onScrollChange={handleScrollChange}
-                onStatsChange={setStats}
-                onHeadingsChange={setHeadings}
-                isTypewriterMode={isTypewriterMode}
-                isFocusMode={isFocusMode}
-                editorMode={editorMode}
-                onEditorModeChange={setEditorMode}
-                documentPath={activeTab.path}
-                workspacePath={folderPath}
-                onPreviewImage={setPreviewImagePath}
-                fileTree={fileTree}
-                onOpenWikiNote={openFileByPath}
-              />
+              <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
+                <Editor
+                  key={activeTabId}
+                  value={activeTab.content || ''}
+                  onChange={handleContentChange}
+                  theme={theme}
+                  initialScrollTop={activeTabScrollTop}
+                  onScrollChange={handleScrollChange}
+                  onStatsChange={setStats}
+                  onHeadingsChange={setHeadings}
+                  isTypewriterMode={isTypewriterMode}
+                  isFocusMode={isFocusMode}
+                  editorMode={editorMode}
+                  onEditorModeChange={setEditorMode}
+                  documentPath={activeTab.path}
+                  workspacePath={folderPath}
+                  onPreviewImage={setPreviewImagePath}
+                  fileTree={fileTree}
+                  onOpenWikiNote={openFileByPath}
+                />
+              </Suspense>
             )}
           </div>
         </main>
@@ -739,73 +834,117 @@ export const App: React.FC = () => {
         />
       )}
 
-      <SlideViewer
-        content={activeTab?.content || ''}
-        isOpen={isSlideMode}
-        onClose={() => setIsSlideMode(false)}
-        theme={theme}
-      />
+      {isSlideMode && (
+        <Suspense fallback={null}>
+          <SlideViewer
+            content={activeTab?.content || ''}
+            isOpen={isSlideMode}
+            onClose={() => setIsSlideMode(false)}
+            theme={theme}
+          />
+        </Suspense>
+      )}
 
-      <QuickOpenModal
-        isOpen={isQuickOpen}
-        onClose={() => setIsQuickOpen(false)}
-        fileTree={fileTree}
-        onSelectFile={handleOpenFileFromTree}
-        activeFilePath={activeTab?.path}
-        recentFiles={recentFiles}
-        commands={paletteCommands}
-      />
+      {isQuickOpen && (
+        <Suspense fallback={null}>
+          <QuickOpenModal
+            isOpen={isQuickOpen}
+            onClose={() => setIsQuickOpen(false)}
+            fileTree={fileTree}
+            onSelectFile={handleOpenFileFromTree}
+            activeFilePath={activeTab?.path}
+            recentFiles={recentFiles}
+            commands={paletteCommands}
+          />
+        </Suspense>
+      )}
 
-      <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
-      <ReleaseNotesModal isOpen={isReleaseNotesOpen} onClose={() => setIsReleaseNotesOpen(false)} />
-      <AboutModal isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+      {isShortcutsOpen && (
+        <Suspense fallback={null}>
+          <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
+        </Suspense>
+      )}
+      {isReleaseNotesOpen && (
+        <Suspense fallback={null}>
+          <ReleaseNotesModal isOpen={isReleaseNotesOpen} onClose={() => setIsReleaseNotesOpen(false)} />
+        </Suspense>
+      )}
+      {isAboutOpen && (
+        <Suspense fallback={null}>
+          <AboutModal isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+        </Suspense>
+      )}
 
-      <SaveConfirmModal
-        isOpen={!!pendingClose && !!pendingTab}
-        fileName={pendingTab?.name || '未命名.md'}
-        onSave={handleModalSave}
-        onDiscard={handleModalDiscard}
-        onCancel={handleModalCancel}
-      />
+      {!!pendingClose && !!pendingTab && (
+        <Suspense fallback={null}>
+          <SaveConfirmModal
+            isOpen={!!pendingClose && !!pendingTab}
+            fileName={pendingTab?.name || '未命名.md'}
+            onSave={handleModalSave}
+            onDiscard={handleModalDiscard}
+            onCancel={handleModalCancel}
+          />
+        </Suspense>
+      )}
 
-      <FileActionModal
-        isOpen={fileActionState.isOpen}
-        mode={fileActionState.mode}
-        targetPath={fileActionState.targetPath}
-        defaultName={fileActionState.defaultName}
-        itemType={fileActionState.itemType}
-        onConfirm={handleFileActionConfirm}
-        onClose={closeFileActionModal}
-      />
+      {fileActionState.isOpen && (
+        <Suspense fallback={null}>
+          <FileActionModal
+            isOpen={fileActionState.isOpen}
+            mode={fileActionState.mode}
+            targetPath={fileActionState.targetPath}
+            defaultName={fileActionState.defaultName}
+            itemType={fileActionState.itemType}
+            onConfirm={handleFileActionConfirm}
+            onClose={closeFileActionModal}
+          />
+        </Suspense>
+      )}
 
-      <ImagePreviewModal
-        imagePath={previewImagePath}
-        onClose={() => setPreviewImagePath(null)}
-      />
+      {!!previewImagePath && (
+        <Suspense fallback={null}>
+          <ImagePreviewModal
+            imagePath={previewImagePath}
+            onClose={() => setPreviewImagePath(null)}
+          />
+        </Suspense>
+      )}
 
-      <PublishModal
-        isOpen={publishModal.isOpen}
-        onClose={() => setPublishModal(prev => ({ ...prev, isOpen: false }))}
-        markdown={activeTab?.content || ''}
-        docTitle={baseDocTitle}
-        docPath={activeTab?.path}
-        initialTab={publishModal.initialTab}
-      />
+      {publishModal.isOpen && (
+        <Suspense fallback={null}>
+          <PublishModal
+            isOpen={publishModal.isOpen}
+            onClose={() => setPublishModal(prev => ({ ...prev, isOpen: false }))}
+            markdown={activeTab?.content || ''}
+            docTitle={baseDocTitle}
+            docPath={activeTab?.path}
+            initialTab={publishModal.initialTab}
+          />
+        </Suspense>
+      )}
 
-      <KnowledgeGraphModal
-        isOpen={isGraphOpen}
-        onClose={() => setIsGraphOpen(false)}
-        folderPath={folderPath}
-        activeFilePath={activeTab?.path}
-        onSelectNote={openFileByPath}
-      />
+      {isGraphOpen && (
+        <Suspense fallback={null}>
+          <KnowledgeGraphModal
+            isOpen={isGraphOpen}
+            onClose={() => setIsGraphOpen(false)}
+            folderPath={folderPath}
+            activeFilePath={activeTab?.path}
+            onSelectNote={openFileByPath}
+          />
+        </Suspense>
+      )}
 
-      <SyncCenterModal
-        isOpen={isSyncOpen}
-        onClose={() => setIsSyncOpen(false)}
-        folderPath={folderPath}
-        onRefreshWorkspace={handleRefreshFolder}
-      />
+      {isSyncOpen && (
+        <Suspense fallback={null}>
+          <SyncCenterModal
+            isOpen={isSyncOpen}
+            onClose={() => setIsSyncOpen(false)}
+            folderPath={folderPath}
+            onRefreshWorkspace={handleRefreshFolder}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

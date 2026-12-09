@@ -6,7 +6,7 @@
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { pathToFileURL } from 'url';
 import { registerWindowIpc } from './ipc/windowIpc';
 import { registerFileIpc } from './ipc/fileIpc';
@@ -14,6 +14,7 @@ import { registerExportIpc } from './ipc/exportIpc';
 import { registerInstallerIpc } from './ipc/installerIpc';
 import { registerSyncIpc } from './ipc/syncIpc';
 import { resolveFilePathFromArgs } from './ipc/argvPath';
+import { decodeTextBuffer, type TextFileEncoding } from './ipc/textEncoding';
 
 const IMAGE_ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 let activeDocDir: string | null = null;
@@ -61,7 +62,52 @@ function extractFilePathFromArgv(argv: string[]): string | null {
   return resolveFilePathFromArgs(args);
 }
 
+const PLAIN_TEXT_EXT_RE = /\.(txt|log)$/i;
+const OPENWITH_REG_SCHEMA = 1;
+
+export interface InitialFileData {
+  path: string;
+  name: string;
+  content?: string;
+  encoding?: TextFileEncoding;
+  isImage?: boolean;
+}
+
 let fileToOpenOnStartup: string | null = extractFilePathFromArgv(process.argv);
+let initialFileDataPromise: Promise<InitialFileData | null> | null = null;
+let openWithScheduled = false;
+
+function getStartupKind(filePath: string | null): 'img' | 'txt' | 'md' | null {
+  if (!filePath) return null;
+  if (IMAGE_ASSET_EXT_RE.test(filePath)) return 'img';
+  if (PLAIN_TEXT_EXT_RE.test(filePath)) return 'txt';
+  return 'md';
+}
+
+async function preloadInitialFileData(filePath: string | null): Promise<InitialFileData | null> {
+  if (!filePath) return null;
+  const cleanPath = filePath.trim();
+  if (!cleanPath) return null;
+
+  try {
+    const name = path.basename(cleanPath);
+    if (IMAGE_ASSET_EXT_RE.test(cleanPath)) {
+      return { path: cleanPath, name, isImage: true };
+    }
+
+    setActiveAssetContext(cleanPath, null);
+    if (PLAIN_TEXT_EXT_RE.test(cleanPath)) {
+      const buf = await fs.promises.readFile(cleanPath);
+      const decoded = decodeTextBuffer(buf);
+      return { path: cleanPath, name, content: decoded.content, encoding: decoded.encoding };
+    }
+    const content = await fs.promises.readFile(cleanPath, 'utf-8');
+    return { path: cleanPath, name, content, encoding: 'utf-8' };
+  } catch (err) {
+    console.warn('preloadInitialFileData warning:', err);
+    return null;
+  }
+}
 
 let frontBoostTimer: ReturnType<typeof setTimeout> | null = null;
 let frontBoostRestoreTop = false;
@@ -108,7 +154,14 @@ if (!isInstallerMode) {
       if (mainWindow && !mainWindow.isDestroyed()) {
         bringWindowToFront(mainWindow);
         const filePath = extractFilePathFromArgv(commandLine);
-        if (filePath) mainWindow.webContents.send('file:opened-from-system', filePath);
+        if (filePath) {
+          if (mainWindow.webContents.isLoading()) {
+            fileToOpenOnStartup = filePath;
+            initialFileDataPromise = preloadInitialFileData(filePath);
+          } else {
+            mainWindow.webContents.send('file:opened-from-system', filePath);
+          }
+        }
       }
     });
   }
@@ -118,22 +171,59 @@ app.on('open-file', (event, filePath) => {
   event.preventDefault();
   fileToOpenOnStartup = filePath;
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('file:opened-from-system', filePath);
+    if (mainWindow.webContents.isLoading()) {
+      initialFileDataPromise = preloadInitialFileData(filePath);
+    } else {
+      mainWindow.webContents.send('file:opened-from-system', filePath);
+    }
   }
 });
 
-function registerWindowsOpenWith() {
-  if (process.platform !== 'win32' || isDev || isInstallerMode) return;
-  try {
-    const currentExe = process.execPath;
-    const resDir = path.join(path.dirname(currentExe), 'resources');
-    const fileIconPath = fs.existsSync(path.join(resDir, 'file-icon.ico'))
-      ? path.join(resDir, 'file-icon.ico')
-      : (fs.existsSync(path.join(resDir, 'icon.ico')) ? path.join(resDir, 'icon.ico') : currentExe);
-    const txtFileIconPath = fs.existsSync(path.join(resDir, 'txt-file-icon.ico'))
-      ? path.join(resDir, 'txt-file-icon.ico')
-      : fileIconPath;
-    const ps = `
+/**
+ * 延迟且按需异步同步 Windows「打开方式」与文件图标注册表项：
+ * 1. 先核对 userData 中的路径/版本标记缓存，命中则直接跳过（0ms、零子进程）；
+ * 2. 未命中时在窗口渲染完毕后异步执行 PowerShell 刷新，避免阻塞冷启动首屏。
+ */
+function scheduleWindowsOpenWithRegistration() {
+  if (process.platform !== 'win32' || isDev || isInstallerMode || openWithScheduled) return;
+  openWithScheduled = true;
+
+  setTimeout(async () => {
+    try {
+      const currentExe = process.execPath;
+      const resDir = path.join(path.dirname(currentExe), 'resources');
+      const fileIconPath = fs.existsSync(path.join(resDir, 'file-icon.ico'))
+        ? path.join(resDir, 'file-icon.ico')
+        : (fs.existsSync(path.join(resDir, 'icon.ico')) ? path.join(resDir, 'icon.ico') : currentExe);
+      const txtFileIconPath = fs.existsSync(path.join(resDir, 'txt-file-icon.ico'))
+        ? path.join(resDir, 'txt-file-icon.ico')
+        : fileIconPath;
+
+      const markerPath = path.join(app.getPath('userData'), 'openwith-reg.json');
+      const expectedMarker = {
+        schema: OPENWITH_REG_SCHEMA,
+        version: app.getVersion(),
+        exePath: currentExe,
+        fileIconPath,
+        txtFileIconPath,
+      };
+
+      try {
+        const raw = await fs.promises.readFile(markerPath, 'utf-8');
+        const cached = JSON.parse(raw);
+        if (
+          cached &&
+          cached.schema === expectedMarker.schema &&
+          cached.version === expectedMarker.version &&
+          cached.exePath === expectedMarker.exePath &&
+          cached.fileIconPath === expectedMarker.fileIconPath &&
+          cached.txtFileIconPath === expectedMarker.txtFileIconPath
+        ) {
+          return;
+        }
+      } catch {}
+
+      const ps = `
 $appKey = 'HKCU:\\Software\\Classes\\Applications\\MarkForge.exe';
 if (-not (Test-Path $appKey)) { New-Item -Path $appKey -Force | Out-Null };
 Set-ItemProperty -Path $appKey -Name 'FriendlyAppName' -Value 'MarkForge';
@@ -190,14 +280,22 @@ if (Test-Path $mui) {
   Set-ItemProperty -Path $mui -Name ('${currentExe.replace(/'/g, "''")}' + '.ApplicationCompany') -Value 'MarkForge Team' -ErrorAction SilentlyContinue;
 }
 `;
-    execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
-      { windowsHide: true }
-    );
-  } catch (err) {
-    console.warn('registerWindowsOpenWith warning:', err);
-  }
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+        { windowsHide: true },
+        (err) => {
+          if (err) {
+            console.warn('registerWindowsOpenWith warning:', err);
+          } else {
+            fs.promises.writeFile(markerPath, JSON.stringify(expectedMarker), 'utf-8').catch(() => {});
+          }
+        }
+      );
+    } catch (err) {
+      console.warn('scheduleWindowsOpenWithRegistration warning:', err);
+    }
+  }, 1800);
 }
 
 function attachSharedWebContentsHandlers(win: BrowserWindow) {
@@ -287,18 +385,30 @@ function createWindow() {
     },
   });
 
+  const startupKind = getStartupKind(fileToOpenOnStartup);
+  const query = startupKind ? { startup: startupKind } : undefined;
+
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+    const devUrl = startupKind
+      ? `${process.env.VITE_DEV_SERVER_URL}?startup=${startupKind}`
+      : process.env.VITE_DEV_SERVER_URL;
+    mainWindow.loadURL(devUrl);
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'), query ? { query } : undefined);
   }
 
+  let hasBroughtToFront = false;
   mainWindow.once('ready-to-show', () => {
+    hasBroughtToFront = true;
     bringWindowToFront(mainWindow);
   });
 
   mainWindow.webContents.once('did-finish-load', () => {
-    bringWindowToFront(mainWindow);
+    if (!hasBroughtToFront) {
+      hasBroughtToFront = true;
+      bringWindowToFront(mainWindow);
+    }
+    scheduleWindowsOpenWithRegistration();
   });
 
   mainWindow.on('close', (e) => {
@@ -313,7 +423,18 @@ function createWindow() {
 ipcMain.handle('app:getInitialFile', () => {
   const file = fileToOpenOnStartup;
   fileToOpenOnStartup = null;
+  initialFileDataPromise = null;
   return file;
+});
+
+ipcMain.handle('app:getInitialFileData', async () => {
+  const file = fileToOpenOnStartup;
+  const pending = initialFileDataPromise;
+  fileToOpenOnStartup = null;
+  initialFileDataPromise = null;
+  if (pending) return pending;
+  if (file) return preloadInitialFileData(file);
+  return null;
 });
 
 registerWindowIpc(() => mainWindow, (val) => { isForceClosing = val; });
@@ -388,10 +509,12 @@ app.whenReady().then(() => {
     }
   );
 
-  registerWindowsOpenWith();
   if (isInstallerMode) {
     createInstallerWindow();
   } else {
+    if (fileToOpenOnStartup) {
+      initialFileDataPromise = preloadInitialFileData(fileToOpenOnStartup);
+    }
     createWindow();
   }
 

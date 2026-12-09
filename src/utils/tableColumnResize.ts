@@ -101,14 +101,21 @@ export function findPrecedingTableColsMeta(
 }
 
 /**
- * 为单个 `<table>` 应用或清除 `<colgroup>` 百分比列宽与固定表格布局
+ * 为单个 `<table>` 应用或清除首行单元格百分比列宽与固定表格布局
+ * 注意：禁止向 Vditor 表格内注入 `<colgroup>`，否则 Lute 的 `VditorDOM2Md` / `VditorIRDOM2Md` 会把整张表格序列化为空串。
  */
 export function applyWidthsToTableElement(table: HTMLTableElement, widths: number[] | null): void {
   const colCount = getTableColumnCount(table);
-  const existingColGroup = table.querySelector(':scope > colgroup');
+  // 清理历史版本或外部粘贴带入的 <colgroup>，避免切回源码模式时 Lute 丢弃整张表格
+  table.querySelector(':scope > colgroup')?.remove();
 
-  if (!widths || colCount < 2 || widths.length !== colCount) {
-    existingColGroup?.remove();
+  const firstRow = table.rows?.[0];
+  if (!widths || colCount < 2 || widths.length !== colCount || !firstRow || firstRow.cells.length !== colCount) {
+    if (firstRow) {
+      Array.from(firstRow.cells).forEach((cell) => {
+        if (cell.style.width) cell.style.width = '';
+      });
+    }
     table.removeAttribute(TABLE_COLS_ATTR);
     if (table.style.tableLayout === 'fixed') {
       table.style.tableLayout = '';
@@ -117,22 +124,13 @@ export function applyWidthsToTableElement(table: HTMLTableElement, widths: numbe
   }
 
   const normalized = normalizeColumnPercentages(widths);
-  const colgroup = existingColGroup || document.createElement('colgroup');
-  while (colgroup.children.length > normalized.length) {
-    colgroup.lastElementChild?.remove();
-  }
-  while (colgroup.children.length < normalized.length) {
-    colgroup.appendChild(document.createElement('col'));
-  }
-
   normalized.forEach((pct, idx) => {
-    const colEl = colgroup.children[idx] as HTMLElement;
-    colEl.style.width = `${pct}%`;
+    const cellEl = firstRow.cells[idx] as HTMLElement | undefined;
+    if (cellEl) {
+      cellEl.style.width = `${pct}%`;
+    }
   });
 
-  if (!existingColGroup) {
-    table.insertBefore(colgroup, table.firstChild);
-  }
   table.setAttribute(TABLE_COLS_ATTR, normalized.map(w => `${w}%`).join(','));
   table.style.tableLayout = 'fixed';
 }

@@ -7,6 +7,16 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { TabItem } from '../components/Tabs';
 import { DEFAULT_WELCOME_DOC } from '../constants/welcomeDoc';
 import { isPlainTextFile } from '../utils/fileTypes';
+import type { InitialFileData } from '../types/electron';
+
+export function createWelcomeTab(): TabItem {
+  return {
+    id: 'tab-welcome',
+    name: '欢迎使用.md',
+    content: DEFAULT_WELCOME_DOC,
+    isDirty: false,
+  };
+}
 
 /**
  * 读取指定标签页的最新正文（纯文本标签直接读取受控状态，避免误读已卸载的 Markdown 编辑器缓存）
@@ -19,6 +29,7 @@ function getLatestTabContent(tab: TabItem): string {
 }
 
 interface UseTabsOptions {
+  deferInitialTab?: boolean;
   onRefreshFolder?: () => void;
   lineEnding?: 'CRLF' | 'LF';
   onLineEndingDetected?: (le: 'CRLF' | 'LF') => void;
@@ -47,16 +58,9 @@ export function applyLineEnding(content: string, lineEnding: 'CRLF' | 'LF'): str
  * 管理编辑器已打开标签页、本地静默自动保存、系统「打开方式」文件传入事件
  * 以及未保存文档关闭前的确认弹窗流程。
  */
-export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDetected, onPreviewImage, onFileOpened }: UseTabsOptions = {}) {
-  const [tabs, setTabs] = useState<TabItem[]>([
-    {
-      id: 'tab-welcome',
-      name: '欢迎使用.md',
-      content: DEFAULT_WELCOME_DOC,
-      isDirty: false,
-    },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string>('tab-welcome');
+export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding = 'CRLF', onLineEndingDetected, onPreviewImage, onFileOpened }: UseTabsOptions = {}) {
+  const [tabs, setTabs] = useState<TabItem[]>(() => (deferInitialTab ? [] : [createWelcomeTab()]));
+  const [activeTabId, setActiveTabId] = useState<string>(() => (deferInitialTab ? '' : 'tab-welcome'));
   const [pendingClose, setPendingClose] = useState<{ type: 'tab' | 'app'; tabId: string } | null>(null);
   const scrollPositionsRef = useRef<Record<string, number>>({});
 
@@ -216,6 +220,56 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     }
   }, [activeTab, handleSaveFileAs, lineEnding]);
 
+  const openPreloadedFile = useCallback(
+    (data: InitialFileData, options?: { replaceWelcome?: boolean }) => {
+      const cleanPath = data.path?.trim();
+      if (!cleanPath) return;
+
+      if (data.isImage || /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i.test(cleanPath)) {
+        onPreviewImage?.(cleanPath);
+        return;
+      }
+
+      const content = data.content ?? '';
+      const encoding = data.encoding || 'utf-8';
+      onLineEndingDetected?.(detectLineEnding(content));
+      onFileOpenedRef.current?.(cleanPath);
+
+      const fileName = data.name || cleanPath.split(/[/\\]/).pop() || '未命名.md';
+      const newTabId = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const newTab: TabItem = {
+        id: newTabId,
+        name: fileName,
+        path: cleanPath,
+        content,
+        isDirty: false,
+        encoding,
+      };
+
+      setTabs(prev => {
+        const existing = prev.find(t => t.path && t.path.toLowerCase() === cleanPath.toLowerCase());
+        if (existing) {
+          setActiveTabId(existing.id);
+          return prev;
+        }
+        const onlyWelcomeTab = prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].path;
+        if (prev.length === 0 || (onlyWelcomeTab && (!prev[0].isDirty || options?.replaceWelcome))) {
+          setActiveTabId(newTabId);
+          return [newTab];
+        }
+        setActiveTabId(newTabId);
+        return [...prev, newTab];
+      });
+    },
+    [onLineEndingDetected, onPreviewImage]
+  );
+
+  const restoreWelcomeTab = useCallback(() => {
+    const welcome = createWelcomeTab();
+    setTabs(prev => (prev.length === 0 ? [welcome] : prev));
+    setActiveTabId(prev => prev || welcome.id);
+  }, []);
+
   const openFileByPath = useCallback(async (filePath: string, options?: { replaceWelcome?: boolean }) => {
     try {
       const cleanPath = filePath.trim();
@@ -256,9 +310,8 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
           setActiveTabId(existing.id);
           return prev;
         }
-        // 若当前仅有默认欢迎页（未编辑，或冷启动直接打开文件），直接替换之以立即呈现目标文档
         const onlyWelcomeTab = prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].path;
-        if (onlyWelcomeTab && (!prev[0].isDirty || options?.replaceWelcome)) {
+        if (prev.length === 0 || (onlyWelcomeTab && (!prev[0].isDirty || options?.replaceWelcome))) {
           setActiveTabId(newTabId);
           return [newTab];
         }
@@ -437,6 +490,8 @@ export function useTabs({ onRefreshFolder, lineEnding = 'CRLF', onLineEndingDete
     handleSaveFile,
     handleSaveFileAs,
     openFileByPath,
+    openPreloadedFile,
+    restoreWelcomeTab,
     handleReloadTabEncoding,
     handleConvertTxtToMarkdown,
     handleTryCloseApp,

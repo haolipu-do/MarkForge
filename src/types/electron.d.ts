@@ -47,6 +47,14 @@ export interface ScannedWikiEdge {
   snippet: string;
 }
 
+export interface InitialFileData {
+  path: string;
+  name: string;
+  content?: string;
+  encoding?: 'utf-8' | 'gbk';
+  isImage?: boolean;
+}
+
 export interface GitStatusResult {
   isRepo: boolean;
   gitAvailable: boolean;
@@ -120,6 +128,7 @@ export interface ElectronAPI {
   showItemInFolder: (filePath: string) => void;
   openExternal: (url: string) => Promise<boolean>;
   getInitialFile: () => Promise<string | null>;
+  getInitialFileData?: () => Promise<InitialFileData | null>;
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => () => void;
 
   // 安装向导

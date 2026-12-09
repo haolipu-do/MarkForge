@@ -3,13 +3,20 @@
  * @description 左侧导航停靠栏容器，支持折叠切换与文件树、大纲视图、文档检索及双链关系四大面板切换
  * @module 侧边栏导航模块
  */
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, Suspense } from 'react';
 import { FolderTree, Search, ListTree, PanelLeftClose, PanelLeft, Link2 } from 'lucide-react';
 import { FileItem } from '../types/electron';
 import { FileTreePanel } from './sidebar/FileTreePanel';
-import { OutlinePanel } from './sidebar/OutlinePanel';
-import { SearchPanel } from './sidebar/SearchPanel';
-import { BacklinksPanel } from './sidebar/BacklinksPanel';
+
+const OutlinePanel = React.lazy(() =>
+  import('./sidebar/OutlinePanel').then(m => ({ default: m.OutlinePanel }))
+);
+const SearchPanel = React.lazy(() =>
+  import('./sidebar/SearchPanel').then(m => ({ default: m.SearchPanel }))
+);
+const BacklinksPanel = React.lazy(() =>
+  import('./sidebar/BacklinksPanel').then(m => ({ default: m.BacklinksPanel }))
+);
 
 export type SidebarTabType = 'files' | 'outline' | 'search' | 'links';
 
@@ -161,34 +168,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {currentTab === 'search' && (
-          <SearchPanel
-            markdownContent={markdownContent}
-            folderPath={folderPath}
-            isActive={currentTab === 'search' && isOpen}
-            focusTrigger={searchFocusTrigger}
-            getActiveEditorElement={getActiveEditorElement}
-            onOpenWorkspaceMatch={onOpenWorkspaceMatch}
-          />
+          <Suspense fallback={null}>
+            <SearchPanel
+              markdownContent={markdownContent}
+              folderPath={folderPath}
+              isActive={currentTab === 'search' && isOpen}
+              focusTrigger={searchFocusTrigger}
+              getActiveEditorElement={getActiveEditorElement}
+              onOpenWorkspaceMatch={onOpenWorkspaceMatch}
+            />
+          </Suspense>
         )}
 
         {currentTab === 'outline' && (
-          <OutlinePanel
-            markdownContent={markdownContent}
-            isActive={currentTab === 'outline' && isOpen}
-            getActiveEditorElement={getActiveEditorElement}
-          />
+          <Suspense fallback={null}>
+            <OutlinePanel
+              markdownContent={markdownContent}
+              isActive={currentTab === 'outline' && isOpen}
+              getActiveEditorElement={getActiveEditorElement}
+            />
+          </Suspense>
         )}
 
         {currentTab === 'links' && (
-          <BacklinksPanel
-            folderPath={folderPath}
-            activeFilePath={activeFilePath}
-            markdownContent={markdownContent}
-            isActive={currentTab === 'links' && isOpen}
-            onOpenNote={(p) => onOpenWikiNote?.(p)}
-            onCreateWikiNote={async (targetName) => { await onCreateWikiNote?.(targetName); }}
-            onOpenGraph={() => onOpenGraph?.()}
-          />
+          <Suspense fallback={null}>
+            <BacklinksPanel
+              folderPath={folderPath}
+              activeFilePath={activeFilePath}
+              markdownContent={markdownContent}
+              isActive={currentTab === 'links' && isOpen}
+              onOpenNote={(p) => onOpenWikiNote?.(p)}
+              onCreateWikiNote={async (targetName) => { await onCreateWikiNote?.(targetName); }}
+              onOpenGraph={() => onOpenGraph?.()}
+            />
+          </Suspense>
         )}
       </div>
     </aside>

@@ -233,7 +233,7 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
       const nextPcts = normalizeColumnPercentages(widths, 5);
       session.latestPcts = nextPcts;
 
-      // 拖拽过程中直接同步写回 <col> 百分比宽度，保持零闪烁实时响应
+      // 拖拽过程中直接同步写回首行单元格百分比宽度（不使用 <colgroup>），保持零闪烁实时响应与 Lute 兼容
       if (session.colEls.length === nextPcts.length) {
         for (let i = 0; i < nextPcts.length; i++) {
           session.colEls[i].style.width = `${nextPcts[i]}%`;
@@ -276,10 +276,9 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
 
       const hadPresetCols = table.hasAttribute('data-mf-cols');
 
-      // 拖拽起手即确保 <colgroup> 就位并缓存 <col> 节点引用
+      // 拖拽起手即初始化首行单元格宽度并缓存引用（不插入 <colgroup>）
       applyWidthsToTableElement(table, initialPcts);
-      const colgroup = table.querySelector(':scope > colgroup');
-      const colEls = colgroup ? (Array.from(colgroup.children) as HTMLElement[]) : [];
+      const colEls = Array.from(firstRow.cells) as HTMLElement[];
 
       hoveredRef.current = hit;
       setHovered(hit);

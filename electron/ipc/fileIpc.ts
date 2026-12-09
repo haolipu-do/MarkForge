@@ -74,6 +74,60 @@ export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] 
 }
 
 /**
+ * 异步递归扫描工作区目录树中的 Markdown、纯文本与常见图片文件（避免同步 I/O 阻塞主进程事件循环）
+ */
+export async function scanDirectoryAsync(dir: string, depth = 0, maxDepth = 3): Promise<FileItem[]> {
+  try {
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    const items: FileItem[] = [];
+    const subTasks: Promise<void>[] = [];
+
+    for (const entry of entries) {
+      if (IGNORED_DIRS.has(entry.name)) continue;
+
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        const item: FileItem = {
+          name: entry.name,
+          path: fullPath,
+          isDirectory: true,
+        };
+        if (depth < maxDepth) {
+          subTasks.push(
+            scanDirectoryAsync(fullPath, depth + 1, maxDepth).then(children => {
+              item.children = children;
+            })
+          );
+        }
+        items.push(item);
+      } else {
+        const ext = path.extname(entry.name).toLowerCase();
+        if (['.md', '.markdown', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
+          items.push({
+            name: entry.name,
+            path: fullPath,
+            isDirectory: false,
+          });
+        }
+      }
+    }
+
+    if (subTasks.length > 0) {
+      await Promise.all(subTasks);
+    }
+
+    return items.sort((a, b) => {
+      if (a.isDirectory && !b.isDirectory) return -1;
+      if (!a.isDirectory && b.isDirectory) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  } catch (err) {
+    console.error('Failed to read dir:', dir, err);
+    return [];
+  }
+}
+
+/**
  * 注册文件系统打开、保存、目录扫描、本地图片落盘与工作区全文检索 IPC 处理器
  */
 export function registerFileIpc(
@@ -116,10 +170,10 @@ export function registerFileIpc(
     if (result.canceled || result.filePaths.length === 0) return null;
 
     const folderPath = result.filePaths[0];
-    return { folderPath, tree: scanDirectory(folderPath) };
+    return { folderPath, tree: await scanDirectoryAsync(folderPath) };
   });
 
-  ipcMain.handle('folder:read', async (_event, dirPath: string) => scanDirectory(dirPath));
+  ipcMain.handle('folder:read', async (_event, dirPath: string) => scanDirectoryAsync(dirPath));
   ipcMain.handle('file:read', async (_event, filePath: string) => fs.promises.readFile(filePath, 'utf-8'));
 
   ipcMain.handle(
