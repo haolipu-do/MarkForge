@@ -106,7 +106,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={() => handleTabClick('files')}
             className={`p-1.5 rounded transition-colors ${
-              currentTab === 'files' ? 'bg-[var(--bg-hover)] text-sky-600 dark:text-sky-400 font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              currentTab === 'files' ? 'bg-[var(--bg-hover)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
             title="资源管理器"
           >
@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={() => handleTabClick('outline')}
             className={`p-1.5 rounded transition-colors ${
-              currentTab === 'outline' ? 'bg-[var(--bg-hover)] text-sky-600 dark:text-sky-400 font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              currentTab === 'outline' ? 'bg-[var(--bg-hover)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
             title="文档大纲视图 (Ctrl+Alt+O)"
           >
@@ -124,7 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={() => handleTabClick('search')}
             className={`p-1.5 rounded transition-colors ${
-              currentTab === 'search' ? 'bg-[var(--bg-hover)] text-sky-600 dark:text-sky-400 font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              currentTab === 'search' ? 'bg-[var(--bg-hover)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
             title="文档内容搜索 (Ctrl+F)"
           >
@@ -133,7 +133,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={() => handleTabClick('links')}
             className={`p-1.5 rounded transition-colors ${
-              currentTab === 'links' ? 'bg-[var(--bg-hover)] text-sky-600 dark:text-sky-400 font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              currentTab === 'links' ? 'bg-[var(--bg-hover)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
             title="双链关系与知识图谱"
           >

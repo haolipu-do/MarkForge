@@ -263,7 +263,7 @@ export function useCodeBlockSync(
               hljs.highlight(rawText, { language: mappedLang, ignoreIllegals: true }).value,
               lang || mappedLang
             );
-          } else if (!lang && rawText.trim().length >= 8) {
+          } else if (!lang && rawText.trim().length >= 8 && rawText.length <= 4000) {
             const auto = hljs.highlightAuto(rawText, AUTO_DETECT_LANGS);
             highlighted =
               auto && auto.relevance >= 2
@@ -413,13 +413,20 @@ export function useCodeBlockSync(
     void ensureHljsAssets(theme, themeStyle).then((loadedHljs) => {
       if (disposed || !loadedHljs) return;
       intersectionObserver.disconnect();
-      container.querySelectorAll<HTMLElement>('[data-type="code-block"]').forEach((blockEl) => {
+      // 先批量读取全部几何位置再统一写入 DOM，避免读写交错触发强制重排
+      const blocks = Array.from(container.querySelectorAll<HTMLElement>('[data-type="code-block"]'));
+      const viewportBottom = window.innerHeight + 800;
+      const visibleBlocks: HTMLElement[] = [];
+      for (const blockEl of blocks) {
         intersectionObserver.observe(blockEl);
         const rect = blockEl.getBoundingClientRect();
-        if (rect.bottom >= -800 && rect.top <= window.innerHeight + 800) {
-          syncSingleCodeBlock(blockEl);
+        if (rect.bottom >= -800 && rect.top <= viewportBottom) {
+          visibleBlocks.push(blockEl);
         }
-      });
+      }
+      for (const blockEl of visibleBlocks) {
+        syncSingleCodeBlock(blockEl);
+      }
     });
 
     return () => {

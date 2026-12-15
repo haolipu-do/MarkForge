@@ -33,7 +33,7 @@
 
 .vditor-ir__preview .language-mermaid svg {
   height: auto !important;
-  font-family: var(--font-family) !important;
+  font-family: var(--font-ui) !important;
 }
 
 /* 浅色模式清新现代 Mermaid 图表配色 */
@@ -56,7 +56,7 @@ html:not(.dark) .language-mermaid .cluster-label span {
   color: #0f172a !important;
   fill: #0f172a !important;
   font-weight: 600 !important;
-  font-family: var(--font-family) !important;
+  font-family: var(--font-ui) !important;
   font-size: 13.5px !important;
 }
 
@@ -108,7 +108,7 @@ html.dark .language-mermaid .cluster-label span {
   color: #ffffff !important;
   fill: #ffffff !important;
   font-weight: 600 !important;
-  font-family: var(--font-family) !important;
+  font-family: var(--font-ui) !important;
   font-size: 13.5px !important;
 }
 

@@ -6,10 +6,15 @@
 import './github.css';
 import type { ThemeStyleModule } from '../types';
 
+const GITHUB_BODY_FONT =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif';
+const GITHUB_MONO_FONT =
+  'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", monospace';
+
 export const githubThemeModule: ThemeStyleModule = {
   id: 'github',
   name: 'GitHub',
-  description: '经典 GitHub Primer 居中阅读与编码风格',
+  description: 'Primer 无衬线 · 居中技术文档风',
   swatches: {
     light: ['#ffffff', '#f6f8fa', '#0969da'],
     dark: ['#0d1117', '#161b22', '#4493f8'],
@@ -46,6 +51,10 @@ export const githubThemeModule: ThemeStyleModule = {
       lineHeight: '1.6',
       pageMaxWidth: '920px',
       hljsStyle: 'github',
+      fontBody: GITHUB_BODY_FONT,
+      fontHeading: GITHUB_BODY_FONT,
+      fontMono: GITHUB_MONO_FONT,
+      docFontSize: '16px',
     },
     dark: {
       bgColor: '#0d1117',
@@ -74,6 +83,10 @@ export const githubThemeModule: ThemeStyleModule = {
       lineHeight: '1.6',
       pageMaxWidth: '920px',
       hljsStyle: 'github-dark',
+      fontBody: GITHUB_BODY_FONT,
+      fontHeading: GITHUB_BODY_FONT,
+      fontMono: GITHUB_MONO_FONT,
+      docFontSize: '16px',
     },
   },
 };

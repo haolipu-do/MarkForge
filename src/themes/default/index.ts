@@ -6,10 +6,15 @@
 import './default.css';
 import type { ThemeStyleModule } from '../types';
 
+const DEFAULT_BODY_FONT =
+  '"Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+const DEFAULT_MONO_FONT =
+  'ui-monospace, "Cascadia Code", "Fira Code", "JetBrains Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace';
+
 export const defaultThemeModule: ThemeStyleModule = {
   id: 'default',
   name: '默认风格',
-  description: 'MarkForge 高对比天空蓝创作风格',
+  description: '现代无衬线 · 高对比天空蓝创作风',
   swatches: {
     light: ['#ffffff', '#f4f4f6', '#0284c7'],
     dark: ['#18181b', '#121214', '#38bdf8'],
@@ -46,6 +51,10 @@ export const defaultThemeModule: ThemeStyleModule = {
       lineHeight: '1.75',
       pageMaxWidth: '880px',
       hljsStyle: 'github',
+      fontBody: DEFAULT_BODY_FONT,
+      fontHeading: DEFAULT_BODY_FONT,
+      fontMono: DEFAULT_MONO_FONT,
+      docFontSize: '16px',
     },
     dark: {
       bgColor: '#18181b',
@@ -74,6 +83,10 @@ export const defaultThemeModule: ThemeStyleModule = {
       lineHeight: '1.75',
       pageMaxWidth: '880px',
       hljsStyle: 'atom-one-dark',
+      fontBody: DEFAULT_BODY_FONT,
+      fontHeading: DEFAULT_BODY_FONT,
+      fontMono: DEFAULT_MONO_FONT,
+      docFontSize: '16px',
     },
   },
 };

@@ -86,8 +86,8 @@ export const Tabs: React.FC<TabsProps> = ({
                       ? 'text-amber-500 dark:text-amber-400'
                       : 'text-amber-500/70'
                     : isActive
-                      ? 'text-sky-600 dark:text-sky-400'
-                      : 'text-zinc-500'
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--text-muted)]'
                 }`}
               />
             )}
@@ -107,7 +107,7 @@ export const Tabs: React.FC<TabsProps> = ({
             {/* 未保存状态圆点与关闭按钮 */}
             <div className="flex items-center ml-1">
               {tab.isDirty && (
-                <span className="w-2 h-2 rounded-full bg-sky-600 dark:bg-sky-400 group-hover:hidden" />
+                <span className="w-2 h-2 rounded-full bg-[var(--accent)] group-hover:hidden" />
               )}
               <button
                 onClick={(e) => {

@@ -42,8 +42,10 @@ interface UseTabsOptions {
  * 自动探测文档文本当前使用的行尾换行符类型（CRLF 或 LF）
  */
 export function detectLineEnding(content: string): 'CRLF' | 'LF' {
-  if (content.includes('\r\n')) return 'CRLF';
-  if (content.includes('\n')) return 'LF';
+  const firstLf = content.indexOf('\n');
+  if (firstLf >= 0) {
+    return firstLf > 0 && content.charCodeAt(firstLf - 1) === 13 ? 'CRLF' : 'LF';
+  }
   return 'CRLF';
 }
 

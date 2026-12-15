@@ -5,6 +5,8 @@
  */
 import { defaultThemeModule } from './default';
 import { githubThemeModule } from './github';
+import { newsprintThemeModule } from './newsprint';
+import { nordThemeModule } from './nord';
 import type { ExportThemePalette, ThemeMode, ThemeStyleId, ThemeStyleModule } from './types';
 
 export const THEME_STORAGE_KEY = 'markforge-theme';
@@ -17,6 +19,8 @@ export const DEFAULT_THEME_STYLE: ThemeStyleId = 'default';
 export const THEME_STYLES: ThemeStyleModule[] = [
   defaultThemeModule,
   githubThemeModule,
+  newsprintThemeModule,
+  nordThemeModule,
 ];
 
 const THEME_STYLE_MAP = new Map<string, ThemeStyleModule>(

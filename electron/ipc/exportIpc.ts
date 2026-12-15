@@ -36,6 +36,10 @@ export interface ExportThemePalette {
   lineHeight: string;
   pageMaxWidth: string;
   hljsStyle: string;
+  fontBody?: string;
+  fontHeading?: string;
+  fontMono?: string;
+  docFontSize?: string;
 }
 
 export interface ExportRenderOptions {
@@ -178,6 +182,11 @@ function buildStandaloneHTML(
 
   const baseTag = baseHref ? `<base href="${escapeHtml(baseHref)}">` : '';
 
+  const bodyFont = palette.fontBody || '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+  const headingFont = palette.fontHeading || bodyFont;
+  const monoFont = palette.fontMono || 'ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace';
+  const docFontSize = palette.docFontSize || '16px';
+
   return `<!DOCTYPE html>
 <html lang="zh-CN" class="${isDark ? 'dark' : 'light'}" data-mf-style="${escapeHtml(themeStyle)}">
 <head>
@@ -197,7 +206,8 @@ function buildStandaloneHTML(
       padding: 0;
       background-color: ${palette.bgColor};
       color: ${palette.fgColor};
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-family: ${bodyFont};
+      font-size: ${docFontSize};
       line-height: ${palette.lineHeight};
       -webkit-font-smoothing: antialiased;
     }
@@ -209,6 +219,7 @@ function buildStandaloneHTML(
     h1, h2, h3, h4, h5, h6 {
       margin-top: 24px;
       margin-bottom: 14px;
+      font-family: ${headingFont};
       font-weight: 600;
       line-height: 1.3;
       color: ${palette.headingColor};
@@ -219,7 +230,7 @@ function buildStandaloneHTML(
     a { color: ${palette.linkColor}; text-decoration: none; }
     a:hover { text-decoration: underline; }
     code:not(pre code) {
-      font-family: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-family: ${monoFont};
       padding: 2px 6px;
       font-size: 86%;
       border-radius: ${palette.inlineCodeRadius};
@@ -242,7 +253,7 @@ function buildStandaloneHTML(
       background: transparent !important;
       border: none !important;
       padding: 0 !important;
-      font-family: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-family: ${monoFont};
       color: ${palette.fgColor};
     }
     .vditor-linenumber__rows { display: none; }

@@ -25,6 +25,7 @@ export interface WorkspaceSearchMatch {
 
 const IMAGE_ASSET_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
 const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt', '.log', '.json']);
+const TREE_ALLOWED_EXTS = new Set(['.md', '.markdown', '.txt', '.log', '.json', '.png', '.jpg', '.jpeg', '.svg', '.gif']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.vscode', 'dist', 'dist-electron', 'release']);
 
 /**
@@ -52,7 +53,7 @@ export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] 
         items.push(item);
       } else {
         const ext = path.extname(entry.name).toLowerCase();
-        if (['.md', '.markdown', '.txt', '.log', '.json', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
+        if (TREE_ALLOWED_EXTS.has(ext)) {
           items.push({
             name: entry.name,
             path: fullPath,
@@ -102,7 +103,7 @@ export async function scanDirectoryAsync(dir: string, depth = 0, maxDepth = 3): 
         items.push(item);
       } else {
         const ext = path.extname(entry.name).toLowerCase();
-        if (['.md', '.markdown', '.txt', '.log', '.json', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
+        if (TREE_ALLOWED_EXTS.has(ext)) {
           items.push({
             name: entry.name,
             path: fullPath,

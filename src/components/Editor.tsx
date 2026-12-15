@@ -508,15 +508,17 @@ export const Editor: React.FC<EditorProps> = ({
           vditor.setPreviewMode('both');
         }
 
-        // 恢复滚动位置并为各视图容器挂载节流被动滚动监听
-        const activeReset =
-          Array.from(editorRef.current?.querySelectorAll<HTMLElement>('.vditor-reset') || []).find(
-            el => el.clientHeight > 0
-          ) || (editorRef.current?.querySelector('.vditor-reset') as HTMLElement | null);
-        if (activeReset && initialScrollTop && initialScrollTop > 0) {
-          setTimeout(() => {
-            if (activeReset) activeReset.scrollTop = initialScrollTop;
-          }, 80);
+        // 仅当存在历史滚动位置时才查询可见容器并恢复，避免冷启动额外布局读取
+        if (initialScrollTop && initialScrollTop > 0) {
+          const activeReset =
+            Array.from(editorRef.current?.querySelectorAll<HTMLElement>('.vditor-reset') || []).find(
+              el => el.clientHeight > 0
+            ) || (editorRef.current?.querySelector('.vditor-reset') as HTMLElement | null);
+          if (activeReset) {
+            setTimeout(() => {
+              if (activeReset) activeReset.scrollTop = initialScrollTop;
+            }, 80);
+          }
         }
 
         editorRef.current?.querySelectorAll<HTMLElement>('.vditor-reset, .vditor-sv').forEach((el) => {
@@ -1700,6 +1702,11 @@ export const Editor: React.FC<EditorProps> = ({
         return;
       }
 
+      if (target.tagName !== 'A' && !target.closest('a, [data-type="a"]')) {
+        setHoverLinkTooltip(prev => (prev ? null : prev));
+        return;
+      }
+
       const linkInfo = extractLinkInfo(target);
       if (linkInfo && linkInfo.href) {
         const linkNode = (target.closest('a, [data-type="a"]') as HTMLElement) || target;
@@ -1786,7 +1793,6 @@ export const Editor: React.FC<EditorProps> = ({
     };
     const imgObserver = new MutationObserver(scheduleImgSizeSync);
     imgObserver.observe(editorContainer, { childList: true, subtree: true });
-    scheduleImgSizeSync();
 
     const checkWikiTrigger = () => {
       const sel = window.getSelection();

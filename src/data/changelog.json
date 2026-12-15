@@ -2,34 +2,41 @@
   {
     "version": "v1.0.9",
     "date": "2026-12-15",
-    "title": "多显示风格双轴主题架构、GitHub 风格（亮/暗双模式）上线及主题模块化重构",
-    "slogan": "引入类似 Typora 的“显示风格 × 昼夜模式”双轴正交主题架构，首发经典 GitHub Primer 风格（同步支持 GitHub Light 与 GitHub Dark），并将各风格拆分封装为独立可维护模块",
+    "title": "多显示风格双轴主题架构（GitHub / Newsprint / Nord）、独立字体系统及文件打开与渲染提速",
+    "slogan": "引入“显示风格 × 昼夜模式”双轴正交主题架构与 4 语义字体令牌体系，上线 GitHub、Newsprint 旧纸书卷与 Nord 极地护眼风格；并全面优化多标签冷启动优先渲染与代码块批量同步性能",
     "isLatest": true,
     "highlights": [
-      "新增双轴主题切换架构（显示风格 × 昼夜模式）：在保留原有 Ctrl+Shift+L 亮/暗切换及全部功能逻辑的前提下，支持按显示风格独立切换并持久化（localStorage）与首屏防闪烁初始化",
-      "上线 GitHub 显示风格（支持 GitHub Light 亮色与 GitHub Dark 暗色双模式）：覆盖工作台外壳配色、居中阅读栏排版、GitHub 标题底线、纯灰阶引用块、GitHub Alerts (Callout) 警告块、网格表格及 GitHub Primer 代码语法高亮",
-      "实现编辑器、幻灯片、纯文本/JSON 查看器及 HTML / PDF / PNG 离线导出全链路主题感知，GitHub 风格下导出与放映亦自动匹配 GitHub 亮/暗配色",
-      "顶栏快捷菜单、视图菜单（显示风格子菜单）与 Ctrl+P 命令面板全面接入风格切换，支持亮/暗模式预览色板直观挑选",
-      "将显示风格体系重构为 src/themes/ 独立模块化封装（types / registry / default / github），后续新增任意风格只需独立目录加一行注册"
+      "新增双轴主题架构（显示风格 × 昼夜模式）与 src/themes/ 独立模块化封装：保留原有 Ctrl+Shift+L 昼夜切换与全部功能逻辑，各风格独立维护样式、配色、代码高亮与导出调色板",
+      "上线 3 套全新双模式风格（每套均支持亮/暗模式）与 4 语义字体令牌（--font-ui / --font-body / --font-heading / --font-mono）：GitHub（Primer 居中技术文档风）、Newsprint（泛黄旧纸张 #f4ecd8 + 衬线书卷长文风）、Nord（Snow Storm / Polar Night 极地护眼风）",
+      "全面打通工作台强调色按钮（打开文件夹/快捷排版/标签指示条）、幻灯片、TXT/JSON 查看器及 HTML / PDF / PNG 离线导出全链路主题与字体感知",
+      "文件打开与内容渲染速度深度优化：多标签会话恢复改为「优先秒开当前活动标签页 + 后台异步水合其余标签」，模块级提前预取编辑器与 Lute 资源，O(1) 探测换行符并消除目录树扫描高频数组分配",
+      "消除代码块初始化布局读写交错（Layout Thrashing）重排开销，限制超大无语言标识代码块 highlightAuto 耗时并精简非必要 DOM 查询与悬停检测",
+      "修复 GitHub / Newsprint / Nord 等非默认显示风格下幻灯片视图正文被挤压为单字竖排的问题，并将页签栏「+」按钮调整为一键打开文件（双击标签栏空白仍可新建文档）"
     ],
     "features": [
       {
         "type": "feature",
-        "category": "主题架构",
-        "title": "“显示风格 × 昼夜模式”双轴正交切换与全端主题感知",
-        "desc": "新增 themeStyle 状态与 html[data-mf-style] 维度，与现有 html.dark 昼夜模式正交组合、互不干扰现有编辑器及工作台业务逻辑；index.html 首屏防闪烁脚本支持通用风格标识初始化，并在顶部标题栏调色盘下拉按钮、「视图(V) -> 显示风格 (主题)」子菜单及 Ctrl+P 命令面板中提供一键切换与双模式色板预览。"
-      },
-      {
-        "type": "feature",
-        "category": "GitHub 风格",
-        "title": "经典 GitHub Primer 风格上线（完整支持 GitHub Light & Dark）",
-        "desc": "GitHub 亮色采用 #ffffff 正文画布搭配 #f6f8fa 工作台与 #0969da 强调色，GitHub 暗色采用 #0d1117 正文画布搭配 #010409 顶栏/侧栏、#161b22 卡片及 #4493f8 强调色；正文采用对称居中阅读栏（滚动条仍贴合最右侧并完整兼容表格横向滚动），精细还原 GitHub H1/H2 底线、纯灰阶引用竖线、GitHub Alerts 语义提示块、无边框圆角行内代码、网格表格、GitHub / GitHub Dark 代码高亮及 JSON 查看器配色。"
+        "category": "主题与字体",
+        "title": "双轴正交主题架构与 4 语义字体系统（默认 / GitHub / Newsprint / Nord）",
+        "desc": "新增 themeStyle 状态与 html[data-mf-style] 维度，与现有 html.dark 昼夜模式正交组合、互不干扰业务交互；将字体拆分为 --font-ui、--font-body、--font-heading 与 --font-mono 四个独立变量，在顶栏调色盘下拉菜单、「视图(V) -> 显示风格 (主题)」与 Ctrl+P 命令面板即可一键切换。除默认风格外，新增 GitHub（Primer 无衬线居中排版）、Newsprint（#f4ecd8 泛黄旧纸张配 Georgia/宋体衬线书卷风及分层防冲突配色）与 Nord（低眩光极地冰蓝与 Aurora 语法高亮），每套均完整支持亮色与暗色模式。"
       },
       {
         "type": "perf",
-        "category": "模块化封装",
-        "title": "独立风格模块封装（src/themes/）与导出引擎解耦",
-        "desc": "将各显示风格的元信息、双模式色板、highlight.js 映射、CSS 样式文件与导出调色板（ExportThemePalette）封装至 src/themes/default 与 src/themes/github 独立目录，通过 registry.ts 统一注册；同步更新 SlideViewer、exportRenderer 与 Electron exportIpc 解耦主题分支，并新增 themes.test.ts 单元测试保障注册表与配色解析可靠性。"
+        "category": "模块化与导出",
+        "title": "主题独立模块封装（src/themes/）及全工作台/导出链路视觉统一",
+        "desc": "将各风格元信息、双模式色板、highlight.js 样式名、CSS 样式文件与导出调色板（ExportThemePalette）封装于 src/themes/ 独立目录，index.html 与 Electron exportIpc 解耦不再硬编码具体主题；引入 --accent-btn 令牌使左侧「打开文件夹」、右下角「快捷排版」、标签指示条、幻灯片与离线导出 HTML/PDF/PNG 全面跟随所选风格与字体。"
+      },
+      {
+        "type": "perf",
+        "category": "打开与渲染速度",
+        "title": "多标签冷启动优先渲染、O(1) 换行探测与代码块零重排同步优化",
+        "desc": "重构 App 启动会话恢复流程，优先仅读取并立即可视化当前活动标签页、后台再并行加载其余非活动标签，并在模块解析阶段即提前预取编辑器/查看器资源；将 detectLineEnding 改为首行 O(1) 检测，Electron 目录树扫描改用 Set 消除高频数组分配；优化 useCodeBlockSync 先批量读取几何位置再统一写入高亮 DOM 以消除布局抖动，限定超大未标注代码块 highlightAuto 上限，并精简 Editor 首次挂载冗余测量与非链接区域 mousemove 检测。"
+      },
+      {
+        "type": "fix",
+        "category": "幻灯片与交互",
+        "title": "修复非默认主题下幻灯片排版挤压错乱，页签「+」号改为打开文件",
+        "desc": "隔离 GitHub、Newsprint、Nord 等主题正文区的 calc(50% - Npx) 居中留白规则并添加 .mf-slide-canvas 保护样式，避免宽屏下按全屏父容器计算左右内边距而挤压 max-w-4xl 幻灯片卡片正文成单字竖排；同时将顶部页签栏右侧「+」按钮的点击行为由「新建文档」调整为「打开文件 (Ctrl+O)」，双击标签栏空白处仍保留新建文档交互。"
       }
     ]
   },

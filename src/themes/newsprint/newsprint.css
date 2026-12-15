@@ -1,0 +1,503 @@
+/*
+ * @file src/themes/newsprint/newsprint.css
+ * @description Newsprint 报刊书卷风格覆写（泛黄旧纸张亮色 & 暖炭琥珀暗色，层级分明避免同色冲突）
+ * @module Newsprint 显示风格模块
+ */
+
+/* ==========================================================================
+   1. 工作台全局 CSS 变量令牌（泛黄旧纸亮色 / 暖炭琥珀暗色）
+   ========================================================================== */
+html[data-mf-style="newsprint"]:not(.dark) {
+  --bg-canvas: #f4ecd8;
+  --bg-sidebar: #eadfc7;
+  --bg-header: #eadfc7;
+  --bg-hover: #dfd0b2;
+  --bg-card: #ece2ca;
+  --text-primary: #33291f;
+  --text-heading: #231c15;
+  --text-muted: #6d5e4d;
+  --border-subtle: #d2c2a3;
+  --border-strong: #b4a17f;
+  --accent: #9e4718;
+  --accent-light: #ead4be;
+  --accent-hover: #7b3510;
+  --accent-btn: #9e4718;
+  --accent-btn-hover: #7b3510;
+  --status-bar-bg: #eadfc7;
+  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Georgia", "Cambria", "Times New Roman", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-heading: "Georgia", "Palatino Linotype", "Book Antiqua", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-mono: "Consolas", "Liberation Mono", "Courier New", "PingFang SC", "Microsoft YaHei", monospace;
+  --font-family: var(--font-body);
+  --doc-font-size: 16.5px;
+  --doc-line-height: 1.82;
+  --heading-font-weight: 700;
+  --radius-block: 2px;
+  color-scheme: light;
+}
+
+html[data-mf-style="newsprint"].dark {
+  --bg-canvas: #1b1815;
+  --bg-sidebar: #14110f;
+  --bg-header: #14110f;
+  --bg-hover: #29241f;
+  --bg-card: #221e1a;
+  --text-primary: #e8e0d5;
+  --text-heading: #faf5ee;
+  --text-muted: #a69b8e;
+  --border-subtle: #3b332b;
+  --border-strong: #52473c;
+  --accent: #e08e45;
+  --accent-light: rgba(224, 142, 69, 0.16);
+  --accent-hover: #f0ab6a;
+  --accent-btn: #b56422;
+  --accent-btn-hover: #cc762e;
+  --status-bar-bg: #14110f;
+  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Georgia", "Cambria", "Times New Roman", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-heading: "Georgia", "Palatino Linotype", "Book Antiqua", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-mono: "Consolas", "Liberation Mono", "Courier New", "PingFang SC", "Microsoft YaHei", monospace;
+  --font-family: var(--font-body);
+  --doc-font-size: 16.5px;
+  --doc-line-height: 1.82;
+  --heading-font-weight: 700;
+  --radius-block: 2px;
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   2. Vditor 内核、工具栏与弹出浮窗适配
+   ========================================================================== */
+html[data-mf-style="newsprint"]:not(.dark) .vditor {
+  --border-color: #d2c2a3;
+  --panel-background-color: #f4ecd8;
+  --toolbar-background-color: #eadfc7;
+  --toolbar-icon-color: #6d5e4d;
+  --toolbar-icon-hover-color: #9e4718;
+  --textarea-background-color: #eae0c6;
+  --textarea-text-color: #33291f;
+  --heading-border-color: #cbb998;
+  --blockquote-color: #5a4d40;
+  --ir-heading-color: #873810;
+  --ir-bi-color: #9e4718;
+  --ir-link-color: #9e4718;
+  --callout-note-color: #1d4ed8;
+  --callout-tip-color: #15803d;
+  --callout-important-color: #6d28d9;
+  --callout-warning-color: #9a3412;
+  --callout-caution-color: #b91c1c;
+}
+
+html[data-mf-style="newsprint"].dark .vditor,
+html[data-mf-style="newsprint"].dark .vditor--dark {
+  --border-color: #3b332b;
+  --panel-background-color: #221e1a;
+  --toolbar-background-color: #14110f;
+  --toolbar-icon-color: #a69b8e;
+  --toolbar-icon-hover-color: #e08e45;
+  --textarea-background-color: #221e1a;
+  --textarea-text-color: #e8e0d5;
+  --heading-border-color: #3b332b;
+  --blockquote-color: #b8ada0;
+  --ir-heading-color: #f0ab6a;
+  --ir-bi-color: #e08e45;
+  --ir-link-color: #e08e45;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar {
+  background-color: #eadfc7 !important;
+  border-bottom: 1px solid #d2c2a3 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item button {
+  color: #6d5e4d !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item button:hover {
+  color: #231c15 !important;
+  background-color: #dfd0b2 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item button.vditor-menu--current {
+  color: #9e4718 !important;
+  background-color: #ead4be !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-toolbar__item button.vditor-menu--current {
+  color: #e08e45 !important;
+  background-color: rgba(224, 142, 69, 0.16) !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .theme-switch {
+  background-color: #dfd0b2;
+  border-color: #b4a17f;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .theme-switch-thumb {
+  background: #fbf6e9;
+  color: #b45309;
+}
+
+html[data-mf-style="newsprint"].dark .theme-switch.dark {
+  background-color: #221e1a;
+  border-color: #3b332b;
+}
+
+html[data-mf-style="newsprint"].dark .theme-switch.dark .theme-switch-thumb {
+  background: #14110f;
+  color: #e08e45;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item .vditor-panel--arrow,
+html[data-mf-style="newsprint"]:not(.dark) .table-toolbar-popover,
+html[data-mf-style="newsprint"]:not(.dark) .context-menu-popover,
+html[data-mf-style="newsprint"]:not(.dark) .context-menu-submenu,
+html[data-mf-style="newsprint"]:not(.dark) .vditor-hint,
+html[data-mf-style="newsprint"]:not(.dark) .vditor-wysiwyg .vditor-panel.vditor-panel--none {
+  background-color: #f4ecd8 !important;
+  border-color: #cbb998 !important;
+  color: #33291f !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item .vditor-panel--arrow button {
+  color: #33291f !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item .vditor-panel--arrow button:hover {
+  background-color: #e5d8bc !important;
+  color: #9e4718 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-toolbar__item .vditor-panel--arrow button.vditor-menu--current {
+  background-color: #ead4be !important;
+  color: #9e4718 !important;
+  box-shadow: inset 3px 0 0 #9e4718 !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-toolbar__item .vditor-panel--arrow,
+html[data-mf-style="newsprint"].dark .table-toolbar-popover,
+html[data-mf-style="newsprint"].dark .context-menu-popover,
+html[data-mf-style="newsprint"].dark .context-menu-submenu,
+html[data-mf-style="newsprint"].dark .vditor-hint,
+html[data-mf-style="newsprint"].dark .vditor-wysiwyg .vditor-panel.vditor-panel--none {
+  background-color: #221e1a !important;
+  border-color: #3b332b !important;
+  color: #e8e0d5 !important;
+}
+
+html[data-mf-style="newsprint"].dark .table-quick-pill {
+  background-color: rgba(34, 30, 26, 0.96) !important;
+  border-color: #3b332b !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .table-quick-pill {
+  background-color: rgba(244, 236, 216, 0.96) !important;
+  border-color: #cbb998 !important;
+}
+
+/* ==========================================================================
+   3. 报刊书卷窄栏排版（780px 居中，衬线体正文与清晰分层模块）
+   ========================================================================== */
+html[data-mf-style="newsprint"] .vditor-reset {
+  font-family: var(--font-body) !important;
+  font-size: var(--doc-font-size) !important;
+  line-height: var(--doc-line-height) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-mf-style="newsprint"] .vditor-reset:not(.mf-slide-canvas) {
+  padding-left: max(clamp(28px, 3.5vw, 48px), calc(50% - 390px)) !important;
+  padding-right: max(clamp(28px, 3.5vw, 48px), calc(50% - 390px)) !important;
+  background-color: var(--bg-canvas) !important;
+}
+
+html[data-mf-style="newsprint"] .vditor-reset > p,
+html[data-mf-style="newsprint"] .vditor-ir__node:not([data-type="code-block"]) p {
+  line-height: var(--doc-line-height) !important;
+  margin: 0 0 18px 0 !important;
+}
+
+html[data-mf-style="newsprint"] .vditor-reset h1,
+html[data-mf-style="newsprint"] .vditor-reset h2,
+html[data-mf-style="newsprint"] .vditor-reset h3,
+html[data-mf-style="newsprint"] .vditor-reset h4,
+html[data-mf-style="newsprint"] .vditor-reset h5,
+html[data-mf-style="newsprint"] .vditor-reset h6 {
+  font-family: var(--font-heading) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+  color: var(--text-heading) !important;
+}
+
+html[data-mf-style="newsprint"] .vditor-reset h1 {
+  font-size: 2.05em !important;
+  border-bottom: 2px solid var(--border-strong) !important;
+  padding-bottom: 0.32em !important;
+  margin-top: 28px !important;
+  margin-bottom: 18px !important;
+}
+
+html[data-mf-style="newsprint"] .vditor-reset h2 {
+  font-size: 1.5em !important;
+  border-bottom: 1px dashed var(--border-strong) !important;
+  padding-bottom: 0.25em !important;
+}
+
+/* 书卷斜体引用块（与泛黄画布保持微暖区分，Callout 使用更深一级卡片色） */
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset blockquote:not(.callout) {
+  border: none !important;
+  border-left: 3px solid #9e4718 !important;
+  background-color: rgba(158, 71, 24, 0.045) !important;
+  color: #5a4d40 !important;
+  font-style: italic;
+  padding: 6px 16px !important;
+  border-radius: 0 2px 2px 0 !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset blockquote:not(.callout) {
+  border: none !important;
+  border-left: 3px solid #e08e45 !important;
+  background-color: rgba(224, 142, 69, 0.05) !important;
+  color: #b8ada0 !important;
+  font-style: italic;
+  padding: 6px 16px !important;
+  border-radius: 0 2px 2px 0 !important;
+}
+
+html[data-mf-style="newsprint"] .vditor-reset blockquote.callout,
+html[data-mf-style="newsprint"] .vditor-wysiwyg blockquote.callout,
+html[data-mf-style="newsprint"] .vditor-ir blockquote.callout {
+  border: 1px solid var(--border-subtle) !important;
+  border-left: 3px solid var(--callout-color) !important;
+  background-color: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+  border-radius: 0 2px 2px 0 !important;
+  padding: 8px 16px !important;
+}
+
+/* 行内代码与链接 */
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: #e7dcc2 !important;
+  color: #873810 !important;
+  border: 1px solid #d1c0a0 !important;
+  border-radius: 2px !important;
+  padding: 1px 5px !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: #2a241e !important;
+  color: #f0b175 !important;
+  border: 1px solid #443b32 !important;
+  border-radius: 2px !important;
+  padding: 1px 5px !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset a {
+  color: #9e4718 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset a {
+  color: #e08e45 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset hr {
+  border-top: 1px solid #b4a17f !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset hr {
+  border-top: 1px solid #443b32 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .katex {
+  color: #231c15 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset kbd {
+  background-color: #ebe0c8 !important;
+  color: #33291f !important;
+  border: 1px solid #c4b293 !important;
+  box-shadow: 0 1px 0 #b4a17f !important;
+  border-radius: 2px !important;
+}
+
+/* 表格与代码块：在 #f4ecd8 旧纸画布上采用明确深一阶的暖卡色与边框，彻底避免同色冲突 */
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset table {
+  border: 1px solid #c7b697 !important;
+  background-color: #f4ecd8 !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset th,
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset td {
+  border: 1px solid #d5c6a8 !important;
+  color: #33291f !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset th {
+  background-color: #e3d6b8 !important;
+  border-bottom: 2px solid #b4a17f !important;
+  color: #231c15 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: #f4ecd8 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset tbody tr:nth-child(even) td {
+  background-color: #ece2ca !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset tbody tr:hover td {
+  background-color: #e1d3b5 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset td:focus,
+html[data-mf-style="newsprint"]:not(.dark) .vditor-reset th:focus {
+  outline: 2px solid #9e4718 !important;
+  background-color: rgba(158, 71, 24, 0.1) !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset table {
+  border: 1px solid #443b32 !important;
+  background-color: #1b1815 !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset th,
+html[data-mf-style="newsprint"].dark .vditor-reset td {
+  border: 1px solid #362f28 !important;
+  color: #e8e0d5 !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset th {
+  background-color: #28231e !important;
+  border-bottom: 2px solid #52473c !important;
+  color: #faf5ee !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: #1b1815 !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset tbody tr:nth-child(even) td {
+  background-color: #211d19 !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-reset tbody tr:hover td {
+  background-color: #2b2520 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-ir__node[data-type="code-block"],
+html[data-mf-style="newsprint"]:not(.dark) .vditor-ir__node--expand[data-type="code-block"],
+html[data-mf-style="newsprint"]:not(.dark) .vditor-wysiwyg__block[data-type="code-block"],
+html[data-mf-style="newsprint"]:not(.dark) .vditor-preview .vditor-reset pre,
+html[data-mf-style="newsprint"]:not(.dark) .mf-slide-canvas .vditor-reset pre {
+  background-color: #eae0c6 !important;
+  border: 1px solid #cdbc9c !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-ir__node[data-type="code-block"],
+html[data-mf-style="newsprint"].dark .vditor-ir__node--expand[data-type="code-block"],
+html[data-mf-style="newsprint"].dark .vditor-wysiwyg__block[data-type="code-block"],
+html[data-mf-style="newsprint"].dark .vditor-preview .vditor-reset pre,
+html[data-mf-style="newsprint"].dark .mf-slide-canvas .vditor-reset pre {
+  background-color: #221e1a !important;
+  border: 1px solid #3b332b !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-ir__node[data-type="code-block"].mf-code-special code,
+html[data-mf-style="newsprint"]:not(.dark) .vditor-ir__node[data-type="code-block"] .vditor-ir__preview code,
+html[data-mf-style="newsprint"]:not(.dark) .vditor-wysiwyg__block[data-type="code-block"] .vditor-wysiwyg__preview code {
+  color: #33291f !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-linenumber__rows {
+  border-right: 1px solid #cdbc9c !important;
+  color: #867563 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-copy span {
+  background: #f4ecd8 !important;
+  border: 1px solid #c4b08d !important;
+  color: #5b4d3e !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-copy span:hover {
+  color: #9e4718 !important;
+  border-color: #9e4718 !important;
+  background: #ead4be !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-ir__node[data-type="code-block"] [data-type="code-block-info"],
+html[data-mf-style="newsprint"]:not(.dark) .vditor-wysiwyg__block[data-type="code-block"][data-code-lang]::after {
+  color: #7b3510 !important;
+  background-color: #e0d3b3 !important;
+  border: 1px solid #c4b08d !important;
+  border-radius: 2px !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-ir__node[data-type="code-block"] [data-type="code-block-info"],
+html[data-mf-style="newsprint"].dark .vditor-wysiwyg__block[data-type="code-block"][data-code-lang]::after {
+  color: #f0ab6a !important;
+  background-color: #2b251f !important;
+  border: 1px solid #4a3f34 !important;
+  border-radius: 2px !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .vditor-sv {
+  color: #33291f !important;
+}
+
+html[data-mf-style="newsprint"].dark .vditor-sv {
+  color: #e8e0d5 !important;
+}
+
+/* Mermaid 图表在泛黄旧纸上使用浅米奶油卡片节点，与纸面清晰分离 */
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node rect,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node polygon,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node circle,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node ellipse,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node path {
+  fill: #faf4e6 !important;
+  stroke: #9e4718 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node .label,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node span,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node p,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .node text {
+  color: #231c15 !important;
+  fill: #231c15 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .edgeLabel rect {
+  fill: #f4ecd8 !important;
+}
+
+html[data-mf-style="newsprint"].dark .language-mermaid .node rect,
+html[data-mf-style="newsprint"].dark .language-mermaid .node polygon {
+  fill: #221e1a !important;
+  stroke: #e08e45 !important;
+}
+
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .edgeLabel,
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .edgeLabel span {
+  color: #9e4718 !important;
+  fill: #9e4718 !important;
+}
+
+html[data-mf-style="newsprint"].dark .language-mermaid .edgeLabel,
+html[data-mf-style="newsprint"].dark .language-mermaid .edgeLabel span {
+  color: #e08e45 !important;
+  fill: #e08e45 !important;
+}

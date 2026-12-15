@@ -6,13 +6,13 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-export type BuiltinThemeStyleId = 'default' | 'github';
+export type BuiltinThemeStyleId = 'default' | 'github' | 'newsprint' | 'nord';
 
 /** 支持内建风格与后续扩展的任意风格 ID */
 export type ThemeStyleId = BuiltinThemeStyleId | (string & {});
 
 /**
- * 离屏导出（HTML / PDF / PNG）使用的风格化调色板与排版描述
+ * 离屏导出（HTML / PDF / PNG）使用的风格化调色板与字体排版描述
  * 由各主题模块自行提供，避免 Electron 主进程硬编码具体主题判断
  */
 export interface ExportThemePalette {
@@ -42,6 +42,10 @@ export interface ExportThemePalette {
   lineHeight: string;
   pageMaxWidth: string;
   hljsStyle: string;
+  fontBody?: string;
+  fontHeading?: string;
+  fontMono?: string;
+  docFontSize?: string;
 }
 
 /**

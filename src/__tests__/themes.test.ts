@@ -1,6 +1,6 @@
 /**
  * @file src/__tests__/themes.test.ts
- * @description 独立显示风格模块注册中心、导出调色板解析与昼夜双模式高亮映射单元测试
+ * @description 独立显示风格模块注册中心、字体配置、导出调色板与昼夜双模式高亮映射单元测试
  * @module 自动化测试套件
  */
 import { describe, expect, it } from 'vitest';
@@ -14,10 +14,9 @@ import {
 } from '../themes/registry';
 
 describe('modular theme styles registry', () => {
-  it('registers independent style modules with light/dark swatches, hljs, and export palettes', () => {
+  it('registers default, github, newsprint, and nord style modules with distinct fonts and palettes', () => {
     const ids = THEME_STYLES.map(s => s.id);
-    expect(ids).toContain('default');
-    expect(ids).toContain('github');
+    expect(ids).toEqual(['default', 'github', 'newsprint', 'nord']);
 
     THEME_STYLES.forEach((style) => {
       expect(style.swatches.light).toHaveLength(3);
@@ -26,11 +25,20 @@ describe('modular theme styles registry', () => {
       expect(style.hljsStyle.dark).toBeTruthy();
       expect(style.exportPalette.light.bgColor).toBeTruthy();
       expect(style.exportPalette.dark.bgColor).toBeTruthy();
+      expect(style.exportPalette.light.fontBody).toBeTruthy();
+      expect(style.exportPalette.light.fontHeading).toBeTruthy();
+      expect(style.exportPalette.light.fontMono).toBeTruthy();
     });
+
+    // Newsprint uses serif body font distinct from GitHub sans-serif
+    expect(getExportPaletteForTheme('light', 'newsprint').fontBody).toContain('serif');
+    expect(getExportPaletteForTheme('light', 'github').fontBody).toContain('sans-serif');
   });
 
   it('normalizes unknown or invalid values back to default style', () => {
     expect(normalizeThemeStyle('github')).toBe('github');
+    expect(normalizeThemeStyle('newsprint')).toBe('newsprint');
+    expect(normalizeThemeStyle('nord')).toBe('nord');
     expect(normalizeThemeStyle('default')).toBe('default');
     expect(normalizeThemeStyle('unknown-theme')).toBe(DEFAULT_THEME_STYLE);
     expect(normalizeThemeStyle(null)).toBe(DEFAULT_THEME_STYLE);
@@ -42,10 +50,15 @@ describe('modular theme styles registry', () => {
     expect(getHljsStyleForTheme('dark', 'default')).toBe('atom-one-dark');
     expect(getHljsStyleForTheme('light', 'github')).toBe('github');
     expect(getHljsStyleForTheme('dark', 'github')).toBe('github-dark');
+    expect(getHljsStyleForTheme('light', 'newsprint')).toBe('atom-one-light');
+    expect(getHljsStyleForTheme('dark', 'newsprint')).toBe('atom-one-dark');
+    expect(getHljsStyleForTheme('light', 'nord')).toBe('atom-one-light');
+    expect(getHljsStyleForTheme('dark', 'nord')).toBe('nord');
 
-    expect(getThemeStyleModule('github').id).toBe('github');
+    expect(getThemeStyleModule('newsprint').id).toBe('newsprint');
     expect(getThemeStyleModule('non-existent').id).toBe('default');
     expect(getExportPaletteForTheme('dark', 'github').bgColor).toBe('#0d1117');
-    expect(getExportPaletteForTheme('light', 'github').linkColor).toBe('#0969da');
+    expect(getExportPaletteForTheme('light', 'newsprint').bgColor).toBe('#f4ecd8');
+    expect(getExportPaletteForTheme('dark', 'nord').bgColor).toBe('#2e3440');
   });
 });

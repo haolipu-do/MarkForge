@@ -1,0 +1,365 @@
+/*
+ * @file src/themes/nord/nord.css
+ * @description Nord 极地护眼显示风格覆写（Snow Storm 亮色 & Polar Night 暗色，低眩光冰蓝与 Aurora 语法配色）
+ * @module Nord 显示风格模块
+ */
+
+/* ==========================================================================
+   1. 工作台全局 CSS 变量令牌（Snow Storm 亮色 / Polar Night 暗色）
+   ========================================================================== */
+html[data-mf-style="nord"]:not(.dark) {
+  --bg-canvas: #f2f4f8;
+  --bg-sidebar: #e5e9f0;
+  --bg-header: #e5e9f0;
+  --bg-hover: #d8dee9;
+  --bg-card: #eceff4;
+  --text-primary: #2e3440;
+  --text-heading: #242933;
+  --text-muted: #4c566a;
+  --border-subtle: #d8dee9;
+  --border-strong: #bfc7d5;
+  --accent: #5e81ac;
+  --accent-light: #dfe7f2;
+  --accent-hover: #4c6c94;
+  --accent-btn: #5e81ac;
+  --accent-btn-hover: #4c6c94;
+  --status-bar-bg: #e5e9f0;
+  --font-ui: "Segoe UI", "Trebuchet MS", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Segoe UI", "Trebuchet MS", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-heading: "Segoe UI Semibold", "Segoe UI", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Fira Code", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  --font-family: var(--font-body);
+  --doc-font-size: 15.5px;
+  --doc-line-height: 1.72;
+  --heading-font-weight: 600;
+  --radius-block: 8px;
+  color-scheme: light;
+}
+
+html[data-mf-style="nord"].dark {
+  --bg-canvas: #2e3440;
+  --bg-sidebar: #242933;
+  --bg-header: #242933;
+  --bg-hover: #434c5e;
+  --bg-card: #3b4252;
+  --text-primary: #e5e9f0;
+  --text-heading: #eceff4;
+  --text-muted: #9aa5ba;
+  --border-subtle: #434c5e;
+  --border-strong: #4c566a;
+  --accent: #88c0d0;
+  --accent-light: rgba(136, 192, 208, 0.16);
+  --accent-hover: #8fbcbb;
+  --accent-btn: #5e81ac;
+  --accent-btn-hover: #81a1c1;
+  --status-bar-bg: #242933;
+  --font-ui: "Segoe UI", "Trebuchet MS", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Segoe UI", "Trebuchet MS", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-heading: "Segoe UI Semibold", "Segoe UI", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Fira Code", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  --font-family: var(--font-body);
+  --doc-font-size: 15.5px;
+  --doc-line-height: 1.72;
+  --heading-font-weight: 600;
+  --radius-block: 8px;
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   2. Vditor 内核、浮窗与交互控件适配
+   ========================================================================== */
+html[data-mf-style="nord"]:not(.dark) .vditor {
+  --border-color: #d8dee9;
+  --panel-background-color: #eceff4;
+  --toolbar-background-color: #e5e9f0;
+  --toolbar-icon-color: #4c566a;
+  --toolbar-icon-hover-color: #5e81ac;
+  --textarea-background-color: #eceff4;
+  --textarea-text-color: #2e3440;
+  --heading-border-color: #d8dee9;
+  --blockquote-color: #3b4252;
+  --ir-heading-color: #5e81ac;
+  --ir-bi-color: #b48ead;
+  --ir-link-color: #5e81ac;
+}
+
+html[data-mf-style="nord"].dark .vditor,
+html[data-mf-style="nord"].dark .vditor--dark {
+  --border-color: #434c5e;
+  --panel-background-color: #3b4252;
+  --toolbar-background-color: #242933;
+  --toolbar-icon-color: #9aa5ba;
+  --toolbar-icon-hover-color: #88c0d0;
+  --textarea-background-color: #3b4252;
+  --textarea-text-color: #e5e9f0;
+  --heading-border-color: #434c5e;
+  --blockquote-color: #d8dee9;
+  --ir-heading-color: #88c0d0;
+  --ir-bi-color: #ebcb8b;
+  --ir-link-color: #81a1c1;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-toolbar__item button.vditor-menu--current {
+  color: #5e81ac !important;
+  background-color: #dfe7f2 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-toolbar__item button.vditor-menu--current {
+  color: #88c0d0 !important;
+  background-color: rgba(136, 192, 208, 0.16) !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .theme-switch {
+  background-color: #d8dee9;
+  border-color: #bfc7d5;
+}
+
+html[data-mf-style="nord"].dark .theme-switch.dark {
+  background-color: #3b4252;
+  border-color: #4c566a;
+}
+
+html[data-mf-style="nord"].dark .theme-switch.dark .theme-switch-thumb {
+  background: #242933;
+  color: #88c0d0;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-toolbar__item .vditor-panel--arrow,
+html[data-mf-style="nord"]:not(.dark) .table-toolbar-popover,
+html[data-mf-style="nord"]:not(.dark) .context-menu-popover,
+html[data-mf-style="nord"]:not(.dark) .context-menu-submenu,
+html[data-mf-style="nord"]:not(.dark) .vditor-hint,
+html[data-mf-style="nord"]:not(.dark) .vditor-wysiwyg .vditor-panel.vditor-panel--none {
+  background-color: #eceff4 !important;
+  border-color: #d8dee9 !important;
+  color: #2e3440 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-toolbar__item .vditor-panel--arrow,
+html[data-mf-style="nord"].dark .table-toolbar-popover,
+html[data-mf-style="nord"].dark .context-menu-popover,
+html[data-mf-style="nord"].dark .context-menu-submenu,
+html[data-mf-style="nord"].dark .vditor-hint,
+html[data-mf-style="nord"].dark .vditor-wysiwyg .vditor-panel.vditor-panel--none {
+  background-color: #3b4252 !important;
+  border-color: #4c566a !important;
+  color: #e5e9f0 !important;
+}
+
+html[data-mf-style="nord"].dark .table-quick-pill {
+  background-color: rgba(59, 66, 82, 0.96) !important;
+  border-color: #4c566a !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .table-quick-pill {
+  background-color: rgba(236, 239, 244, 0.96) !important;
+  border-color: #d8dee9 !important;
+}
+
+/* ==========================================================================
+   3. 正文排版、表格、引用与 Nord Aurora 代码高亮
+   ========================================================================== */
+html[data-mf-style="nord"] .vditor-reset {
+  font-family: var(--font-body) !important;
+  font-size: var(--doc-font-size) !important;
+  line-height: var(--doc-line-height) !important;
+}
+
+html[data-mf-style="nord"] .vditor-reset:not(.mf-slide-canvas) {
+  padding-left: max(clamp(28px, 3.5vw, 48px), calc(50% - 440px)) !important;
+  padding-right: max(clamp(28px, 3.5vw, 48px), calc(50% - 440px)) !important;
+}
+
+html[data-mf-style="nord"] .vditor-reset h1,
+html[data-mf-style="nord"] .vditor-reset h2,
+html[data-mf-style="nord"] .vditor-reset h3,
+html[data-mf-style="nord"] .vditor-reset h4,
+html[data-mf-style="nord"] .vditor-reset h5,
+html[data-mf-style="nord"] .vditor-reset h6 {
+  font-family: var(--font-heading) !important;
+  color: var(--text-heading) !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset blockquote:not(.callout) {
+  border: none !important;
+  border-left: 4px solid #5e81ac !important;
+  background-color: rgba(94, 129, 172, 0.08) !important;
+  color: #3b4252 !important;
+  border-radius: 0 8px 8px 0 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset blockquote:not(.callout) {
+  border: none !important;
+  border-left: 4px solid #88c0d0 !important;
+  background-color: rgba(136, 192, 208, 0.08) !important;
+  color: #d8dee9 !important;
+  border-radius: 0 8px 8px 0 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: #e5e9f0 !important;
+  color: #5e81ac !important;
+  border: 1px solid #d8dee9 !important;
+  border-radius: 5px !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: #3b4252 !important;
+  color: #88c0d0 !important;
+  border: 1px solid #4c566a !important;
+  border-radius: 5px !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset a {
+  color: #5e81ac !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset a {
+  color: #88c0d0 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset hr {
+  border-top: 1px solid #d8dee9 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset hr {
+  border-top: 1px solid #434c5e !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset table {
+  border: 1px solid #cbd3e1 !important;
+  background-color: #f2f4f8 !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset th,
+html[data-mf-style="nord"]:not(.dark) .vditor-reset td {
+  border: 1px solid #d8dee9 !important;
+  color: #2e3440 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset th {
+  background-color: #e5e9f0 !important;
+  border-bottom: 2px solid #bfc7d5 !important;
+  color: #242933 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: #f2f4f8 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset tbody tr:nth-child(even) td {
+  background-color: #eaeef4 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-reset tbody tr:hover td {
+  background-color: #dfe7f2 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset table {
+  border: 1px solid #4c566a !important;
+  background-color: #2e3440 !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset th,
+html[data-mf-style="nord"].dark .vditor-reset td {
+  border: 1px solid #434c5e !important;
+  color: #e5e9f0 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset th {
+  background-color: #3b4252 !important;
+  border-bottom: 2px solid #4c566a !important;
+  color: #eceff4 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: #2e3440 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset tbody tr:nth-child(even) td {
+  background-color: #353c4a !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-reset tbody tr:hover td {
+  background-color: #434c5e !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-ir__node[data-type="code-block"],
+html[data-mf-style="nord"]:not(.dark) .vditor-ir__node--expand[data-type="code-block"],
+html[data-mf-style="nord"]:not(.dark) .vditor-wysiwyg__block[data-type="code-block"],
+html[data-mf-style="nord"]:not(.dark) .vditor-preview .vditor-reset pre,
+html[data-mf-style="nord"]:not(.dark) .mf-slide-canvas .vditor-reset pre {
+  background-color: #e5e9f0 !important;
+  border: 1px solid #d8dee9 !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-ir__node[data-type="code-block"],
+html[data-mf-style="nord"].dark .vditor-ir__node--expand[data-type="code-block"],
+html[data-mf-style="nord"].dark .vditor-wysiwyg__block[data-type="code-block"],
+html[data-mf-style="nord"].dark .vditor-preview .vditor-reset pre,
+html[data-mf-style="nord"].dark .mf-slide-canvas .vditor-reset pre {
+  background-color: #3b4252 !important;
+  border: 1px solid #434c5e !important;
+  box-shadow: none !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .vditor-ir__node[data-type="code-block"] [data-type="code-block-info"],
+html[data-mf-style="nord"]:not(.dark) .vditor-wysiwyg__block[data-type="code-block"][data-code-lang]::after {
+  color: #5e81ac !important;
+  background-color: #dfe7f2 !important;
+  border: 1px solid #cbd3e1 !important;
+}
+
+html[data-mf-style="nord"].dark .vditor-ir__node[data-type="code-block"] [data-type="code-block-info"],
+html[data-mf-style="nord"].dark .vditor-wysiwyg__block[data-type="code-block"][data-code-lang]::after {
+  color: #88c0d0 !important;
+  background-color: rgba(136, 192, 208, 0.14) !important;
+  border: 1px solid rgba(136, 192, 208, 0.32) !important;
+}
+
+/* Nord Dark Aurora 语法高亮 */
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-keyword,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-selector-tag { color: #81a1c1; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-built_in,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-title,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-title.function_ { color: #88c0d0; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-type,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-title.class_ { color: #8fbcbb; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-string { color: #a3be8c; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-number,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-literal { color: #b48ead; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-params,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-attr { color: #ebcb8b; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-variable.language_,
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .mf-code-receiver { color: #bf616a; }
+html[data-mf-style="nord"].dark .vditor-reset pre code.hljs .hljs-comment { color: #616e88; font-style: italic; }
+
+html[data-mf-style="nord"]:not(.dark) .vditor-sv { color: #2e3440 !important; }
+html[data-mf-style="nord"].dark .vditor-sv { color: #e5e9f0 !important; }
+
+html[data-mf-style="nord"]:not(.dark) .language-mermaid .node rect,
+html[data-mf-style="nord"]:not(.dark) .language-mermaid .node polygon {
+  fill: #eceff4 !important;
+  stroke: #5e81ac !important;
+}
+
+html[data-mf-style="nord"].dark .language-mermaid .node rect,
+html[data-mf-style="nord"].dark .language-mermaid .node polygon {
+  fill: #3b4252 !important;
+  stroke: #88c0d0 !important;
+}
+
+html[data-mf-style="nord"]:not(.dark) .language-mermaid .edgeLabel,
+html[data-mf-style="nord"]:not(.dark) .language-mermaid .edgeLabel span {
+  color: #5e81ac !important;
+  fill: #5e81ac !important;
+}
+
+html[data-mf-style="nord"].dark .language-mermaid .edgeLabel,
+html[data-mf-style="nord"].dark .language-mermaid .edgeLabel span {
+  color: #88c0d0 !important;
+  fill: #88c0d0 !important;
+}

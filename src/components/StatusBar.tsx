@@ -81,12 +81,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             onClick={onToggleSourceMode}
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer font-medium ${
               isSourceActive
-                ? 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 border border-sky-500/40'
-                : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400'
+                ? 'bg-[var(--accent-light)] text-[var(--accent)] border border-[var(--accent)]/40'
+                : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-[var(--accent)]'
             }`}
             title={isSourceActive ? '退出源代码模式，返回富文本编辑 (Ctrl+/)' : '启用源代码模式 (Ctrl+/)'}
           >
-            <Code2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+            <Code2 className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>{MODE_LABEL_MAP[editorMode] || 'Markdown (GFM)'}</span>
           </button>
         )}
@@ -107,7 +107,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             <span>•</span>
             <button
               onClick={onOpenOutline}
-              className="flex items-center gap-1 hover:text-sky-700 dark:hover:text-sky-400 cursor-pointer transition-colors"
+              className="flex items-center gap-1 hover:text-[var(--accent)] cursor-pointer transition-colors"
               title="点击打开侧边栏大纲树 (Ctrl+Alt+O)"
             >
               <ListTree className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
@@ -120,7 +120,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <span>•</span>
         <button
           onClick={onToggleLineEnding}
-          className="hover:text-sky-700 dark:hover:text-sky-400 cursor-pointer font-mono font-medium transition-colors"
+          className="hover:text-[var(--accent)] cursor-pointer font-mono font-medium transition-colors"
           title="点击切换换行符格式 (CRLF / LF)"
         >
           {lineEnding}

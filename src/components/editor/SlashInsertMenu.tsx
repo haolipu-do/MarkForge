@@ -78,7 +78,7 @@ export const SlashInsertMenu: React.FC<SlashInsertMenuProps> = ({
     <div className="relative">
       <button
         onClick={onToggle}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-600 text-white text-xs font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent-btn)] hover:bg-[var(--accent-btn-hover)] text-white text-xs font-medium shadow-lg transition-transform hover:scale-105 active:scale-95"
         title="快捷插入组件 (Esc 关闭)"
       >
         <Sparkles className="w-3.5 h-3.5" />
@@ -86,7 +86,7 @@ export const SlashInsertMenu: React.FC<SlashInsertMenuProps> = ({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 bottom-full mb-2 w-64 bg-white dark:bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl shadow-2xl p-2 z-30 text-xs animate-in fade-in slide-in-from-bottom-2">
+        <div className="absolute right-0 bottom-full mb-2 w-64 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-xl shadow-2xl p-2 z-30 text-xs animate-in fade-in slide-in-from-bottom-2">
           <div className="text-[11px] font-semibold text-[var(--text-muted)] uppercase px-2 py-1">
             快捷插入块元素
           </div>

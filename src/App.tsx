@@ -71,6 +71,14 @@ if (typeof window !== 'undefined' && !window.location.hash.includes('installer')
     preloadEditorAssets();
   } else if (startupKind === 'txt' || startupKind === 'json') {
     preloadTxtViewerAssets();
+  } else {
+    const saved = loadSessionSnapshot();
+    const savedActive = saved?.tabs.find(t => t.id === saved.activeTabId) || saved?.tabs[0];
+    if (savedActive && isTextViewerFile(savedActive.path || savedActive.name)) {
+      preloadTxtViewerAssets();
+    } else {
+      preloadEditorAssets();
+    }
   }
 }
 
@@ -82,18 +90,6 @@ export const App: React.FC = () => {
     !isInstaller &&
     Boolean(window.electronAPI?.getInitialFileData || window.electronAPI?.getInitialFile);
   const [isStartupResolving, setIsStartupResolving] = useState(() => hasElectronStartup);
-
-  useEffect(() => {
-    if (!isInstaller && !new URLSearchParams(window.location.search).get('startup')) {
-      const saved = initialSessionRef.current;
-      const savedActive = saved?.tabs.find(t => t.id === saved.activeTabId) || saved?.tabs[0];
-      if (savedActive && isTextViewerFile(savedActive.path || savedActive.name)) {
-        preloadTxtViewerAssets();
-      } else {
-        preloadEditorAssets();
-      }
-    }
-  }, [isInstaller]);
 
   useEffect(() => {
     window.electronAPI?.installer?.isInstallerMode?.().then((mode) => {
@@ -269,47 +265,101 @@ export const App: React.FC = () => {
           return;
         }
 
-        // 并行读取所有已保存的历史标签页内容
-        const restoredResults = await Promise.all(
-          saved.tabs.map(async (t): Promise<TabItem | null> => {
-            if (t.path && !t.isDirty) {
-              try {
-                if (isTextViewerFile(t.path) && window.electronAPI?.readFileWithEncoding) {
-                  const decoded = await window.electronAPI.readFileWithEncoding(t.path);
-                  if (decoded && typeof decoded.content === 'string') {
-                    return {
-                      id: t.id,
-                      name: t.name,
-                      path: t.path,
-                      content: decoded.content,
-                      isDirty: false,
-                      encoding: decoded.encoding,
-                    };
-                  }
-                } else {
-                  const diskContent = await window.electronAPI?.readFile(t.path);
-                  if (typeof diskContent === 'string') {
-                    return { id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false };
-                  }
+        const readSavedTab = async (t: {
+          id: string;
+          name: string;
+          path?: string;
+          content?: string;
+          isDirty?: boolean;
+        }): Promise<TabItem | null> => {
+          if (t.path && !t.isDirty) {
+            try {
+              if (isTextViewerFile(t.path) && window.electronAPI?.readFileWithEncoding) {
+                const decoded = await window.electronAPI.readFileWithEncoding(t.path);
+                if (decoded && typeof decoded.content === 'string') {
+                  return {
+                    id: t.id,
+                    name: t.name,
+                    path: t.path,
+                    content: decoded.content,
+                    isDirty: false,
+                    encoding: decoded.encoding,
+                  };
                 }
-              } catch {
-                // 磁盘上的文件已不存在
+              } else {
+                const diskContent = await window.electronAPI?.readFile(t.path);
+                if (typeof diskContent === 'string') {
+                  return { id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false };
+                }
               }
-              return null;
-            }
-            if (typeof t.content === 'string') {
-              return {
-                id: t.id,
-                name: t.name,
-                path: t.path,
-                content: t.content,
-                isDirty: Boolean(t.isDirty),
-              };
+            } catch {
+              // 磁盘上的文件已不存在
             }
             return null;
-          })
-        );
+          }
+          if (typeof t.content === 'string') {
+            return {
+              id: t.id,
+              name: t.name,
+              path: t.path,
+              content: t.content,
+              isDirty: Boolean(t.isDirty),
+            };
+          }
+          return null;
+        };
 
+        // 优先仅读取并立即可视化当前活动标签页，后台标签页随后并行水合，消除多标签启动串行等待
+        const preferredIdx = Math.max(
+          0,
+          saved.tabs.findIndex(x => x.id === saved.activeTabId)
+        );
+        const primarySaved = saved.tabs[preferredIdx];
+        const primaryTab = primarySaved ? await readSavedTab(primarySaved) : null;
+        if (cancelled) return;
+
+        if (primaryTab) {
+          setLineEnding(detectLineEnding(primaryTab.content));
+          setTabs(prev => {
+            const onlyEmptyOrWelcome =
+              prev.length === 0 ||
+              (prev.length === 1 && prev[0].id === 'tab-welcome' && !prev[0].isDirty && !prev[0].path);
+            if (!onlyEmptyOrWelcome) return prev;
+            setActiveTabId(primaryTab.id);
+            return [primaryTab];
+          });
+          sessionRestoredRef.current = true;
+          setIsStartupResolving(false);
+
+          const otherSaved = saved.tabs.filter((_, idx) => idx !== preferredIdx);
+          if (otherSaved.length > 0) {
+            void Promise.all(otherSaved.map(readSavedTab)).then((restOthers) => {
+              if (cancelled) return;
+              const validOthers = restOthers.filter((item): item is TabItem => item !== null);
+              if (validOthers.length === 0) return;
+              setTabs(prev => {
+                const existingIds = new Set(prev.map(x => x.id));
+                const existingPaths = new Set(prev.map(x => x.path?.toLowerCase()).filter(Boolean));
+                const additions = validOthers.filter(
+                  x => !existingIds.has(x.id) && (!x.path || !existingPaths.has(x.path.toLowerCase()))
+                );
+                if (additions.length === 0) return prev;
+                const beforePrimary = additions.filter(item => {
+                  const origIdx = saved.tabs.findIndex(st => st.id === item.id);
+                  return origIdx >= 0 && origIdx < preferredIdx;
+                });
+                const afterPrimary = additions.filter(item => !beforePrimary.includes(item));
+                return [...beforePrimary, ...prev, ...afterPrimary];
+              });
+            });
+          }
+          return;
+        }
+
+        // 若原活动标签页文件已不存在，则回退并行读取其余历史标签页
+        const restoredResults = await Promise.all(
+          saved.tabs.filter((_, idx) => idx !== preferredIdx).map(readSavedTab)
+        );
         const restored = restoredResults.filter((item): item is TabItem => item !== null);
         if (cancelled) return;
 
@@ -323,10 +373,9 @@ export const App: React.FC = () => {
               const merged = restored.filter(x => !x.path || !existingPaths.has(x.path.toLowerCase()));
               return [...merged, ...prev];
             }
-            const targetId = restored.some(x => x.id === saved.activeTabId) ? saved.activeTabId : restored[0].id;
+            const targetId = restored[0].id;
             setActiveTabId(targetId);
-            const active = restored.find(x => x.id === targetId) || restored[0];
-            if (active) setLineEnding(detectLineEnding(active.content));
+            setLineEnding(detectLineEnding(restored[0].content));
             return restored;
           });
         } else {
@@ -748,7 +797,7 @@ export const App: React.FC = () => {
               <div className="w-full h-full bg-[var(--bg-canvas)]" />
             ) : !activeTab ? (
               <div className="w-full h-full flex flex-col items-center justify-center px-6 py-10 text-center bg-[var(--bg-canvas)] select-none">
-                <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 font-black text-xl mb-4 shadow-sm">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--accent-light)] border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)] font-black text-xl mb-4 shadow-sm">
                   M
                 </div>
                 <h2 className="text-base font-semibold text-[var(--text-heading)]">暂未打开任何文档</h2>
@@ -760,7 +809,7 @@ export const App: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleOpenNewDocModal}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-btn)] hover:bg-[var(--accent-btn-hover)] text-white text-xs font-medium shadow-sm transition-colors cursor-pointer"
                   >
                     <FilePlus2 className="w-3.5 h-3.5" />
                     <span>新建文档 (Ctrl+N)</span>

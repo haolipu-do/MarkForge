@@ -120,7 +120,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
           className="flex items-center gap-1.5 font-bold text-base text-[var(--text-heading)] mr-1.5 cursor-pointer hover:opacity-90 transition-opacity shrink-0"
           title="点击查看 MarkForge 墨拓关于信息"
         >
-          <div className="w-5 h-5 rounded bg-sky-500 flex items-center justify-center text-white text-xs font-black shadow-sm shrink-0">
+          <div className="w-5 h-5 rounded bg-[var(--accent)] flex items-center justify-center text-white text-xs font-black shadow-sm shrink-0">
             M
           </div>
           <span className="tracking-tight text-sm font-semibold hidden lg:inline shrink-0">MarkForge</span>
@@ -141,7 +141,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
         <ChevronRight className="w-3 h-3 hidden xl:inline shrink-0 text-zinc-600" />
         <span className="text-[var(--text-primary)] font-medium truncate min-w-0 text-center max-w-[280px]">
           {currentFileName}
-          {isDirty && <span className="ml-1 text-sky-400 font-bold">●</span>}
+          {isDirty && <span className="ml-1 text-[var(--accent)] font-bold">●</span>}
         </span>
       </div>
 
@@ -152,7 +152,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
           title={isSlideMode ? '退出幻灯片模式 (Esc 或 Ctrl+Shift+P)' : '开启 Slide 幻灯片演示模式 (Ctrl+Shift+P)'}
           className={`px-2 py-1 rounded flex items-center gap-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             isSlideMode
-              ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
+              ? 'bg-[var(--accent-light)] text-[var(--accent)] border border-[var(--accent)]/40'
               : 'hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -165,7 +165,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
           title={isZenMode ? '退出禅模式 (F11 或 Esc)' : '进入沉浸式禅模式 (F11)'}
           className={`px-2 py-1 rounded flex items-center gap-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             isZenMode
-              ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
+              ? 'bg-[var(--accent-light)] text-[var(--accent)] border border-[var(--accent)]/40'
               : 'hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -230,7 +230,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
           className={`theme-switch ${theme === 'dark' ? 'dark' : ''} ml-1 cursor-pointer shrink-0`}
         >
           <div className="theme-switch-thumb">
-            {theme === 'dark' ? <Moon className="w-3 h-3 text-sky-400" /> : <Sun className="w-3 h-3 text-amber-500" />}
+            {theme === 'dark' ? <Moon className="w-3 h-3 text-[var(--accent)]" /> : <Sun className="w-3 h-3 text-amber-500" />}
           </div>
         </div>
 

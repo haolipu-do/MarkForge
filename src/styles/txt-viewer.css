@@ -6,7 +6,7 @@
 
 .mf-txt-lines {
   counter-reset: txt-line 0;
-  font-family: 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Microsoft YaHei UI', monospace;
+  font-family: var(--font-mono);
   line-height: 1.65;
   tab-size: 4;
 }
@@ -44,7 +44,7 @@
 }
 
 .mf-txt-textarea {
-  font-family: 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Microsoft YaHei UI', monospace;
+  font-family: var(--font-mono);
   line-height: 1.65;
   tab-size: 4;
 }
@@ -190,7 +190,7 @@ html.dark .mf-json-token--punctuation {
 }
 
 .mf-json-editor-metrics {
-  font-family: 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Microsoft YaHei UI', monospace;
+  font-family: var(--font-mono);
   font-variant-ligatures: none;
   letter-spacing: 0;
   word-spacing: normal;

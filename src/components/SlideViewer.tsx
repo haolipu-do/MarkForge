@@ -137,7 +137,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
       {/* 顶部控制栏 */}
       <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-sky-400">MarkForge Slide View</span>
+          <span className="font-bold text-[var(--accent)]">MarkForge Slide View</span>
           <span>•</span>
           <span>快捷键: 空格/方向键切页, ESC 退出</span>
         </div>
@@ -160,14 +160,14 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
           <button
             onClick={() => setCurrentSlide(prev => Math.max(prev - 1, 0))}
             disabled={currentSlide === 0}
-            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-sky-400 transition-colors cursor-pointer"
+            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-[var(--accent)] transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button
             onClick={() => setCurrentSlide(prev => Math.min(prev + 1, slides.length - 1))}
             disabled={currentSlide === slides.length - 1}
-            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-sky-400 transition-colors cursor-pointer"
+            className="p-2 rounded-lg bg-[var(--bg-hover)] disabled:opacity-30 hover:text-[var(--accent)] transition-colors cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -183,7 +183,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
               key={i}
               onClick={() => setCurrentSlide(i)}
               className={`h-1.5 rounded-full cursor-pointer transition-all ${
-                i === currentSlide ? 'w-6 bg-sky-400' : 'w-2 bg-zinc-600 hover:bg-zinc-400'
+                i === currentSlide ? 'w-6 bg-[var(--accent)]' : 'w-2 bg-[var(--border-strong)] hover:bg-[var(--text-muted)]'
               }`}
             />
           ))}

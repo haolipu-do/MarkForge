@@ -267,7 +267,7 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
           <p className="text-xs text-[var(--text-muted)] mb-3">暂未打开工作区文件夹</p>
           <button
             onClick={onOpenFolder}
-            className="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded text-xs font-medium transition-colors shadow-sm w-full"
+            className="px-3 py-1.5 bg-[var(--accent-btn)] hover:bg-[var(--accent-btn-hover)] text-white rounded text-xs font-medium transition-colors shadow-sm w-full"
           >
             打开文件夹
           </button>

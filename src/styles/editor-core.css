@@ -151,8 +151,9 @@ html:not(.dark) .vditor-reset th:focus {
   padding-left: clamp(28px, 3.5vw, 48px) !important;
   padding-right: clamp(28px, 3.5vw, 48px) !important;
   padding-bottom: max(380px, 75vh) !important;
-  line-height: 1.75 !important;
-  font-family: var(--font-family) !important;
+  font-size: var(--doc-font-size) !important;
+  line-height: var(--doc-line-height) !important;
+  font-family: var(--font-body) !important;
   overflow-x: hidden !important;
   box-sizing: border-box !important;
 }
@@ -170,7 +171,7 @@ html:not(.dark) .vditor-reset th:focus {
 
 .vditor-reset > p,
 .vditor-ir__node:not([data-type="code-block"]) p {
-  line-height: 1.75 !important;
+  line-height: var(--doc-line-height) !important;
   margin: 10px 0 !important;
   overflow: visible !important;
 }
@@ -207,12 +208,17 @@ html.dark .vditor-reset h1,
 html.dark .vditor-reset h2,
 html.dark .vditor-reset h3,
 html.dark .vditor-reset h4,
+html.dark .vditor-reset h5,
+html.dark .vditor-reset h6,
 html:not(.dark) .vditor-reset h1,
 html:not(.dark) .vditor-reset h2,
 html:not(.dark) .vditor-reset h3,
-html:not(.dark) .vditor-reset h4 {
+html:not(.dark) .vditor-reset h4,
+html:not(.dark) .vditor-reset h5,
+html:not(.dark) .vditor-reset h6 {
   color: var(--text-heading) !important;
-  font-weight: 600 !important;
+  font-family: var(--font-heading) !important;
+  font-weight: var(--heading-font-weight) !important;
 }
 
 html.dark .vditor-reset h1,
@@ -425,6 +431,11 @@ html:not(.dark) ::highlight(mf-find-match) {
 html:not(.dark) ::highlight(mf-find-active) {
   background-color: #c2410c;
   color: #ffffff;
+}
+
+/* 幻灯片画布内边距隔离保护：避免展示主题对 .vditor-reset 使用 calc(50% - Npx) 按全屏父容器计算从而挤压 max-w-4xl 卡片正文 */
+html[data-mf-style] .mf-slide-canvas.vditor-reset {
+  padding: 24px 32px 28px !important;
 }
 
 /* 打印与 PDF 导出样式隔离 */
