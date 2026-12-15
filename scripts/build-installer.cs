@@ -22,8 +22,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("MarkForge Team")]
 [assembly: AssemblyProduct("MarkForge")]
 [assembly: AssemblyCopyright("Copyright (C) 2026 MarkForge Team")]
-[assembly: AssemblyFileVersion("1.0.7.0")]
-[assembly: AssemblyVersion("1.0.7.0")]
+[assembly: AssemblyFileVersion("1.0.9.0")]
+[assembly: AssemblyVersion("1.0.9.0")]
 
 namespace MarkForgeInstaller
 {
@@ -617,7 +617,7 @@ namespace MarkForgeInstaller
                     if (reg != null)
                     {
                         reg.SetValue("DisplayName", "MarkForge (墨拓笔记)");
-                        reg.SetValue("DisplayVersion", "1.0.7");
+                        reg.SetValue("DisplayVersion", "1.0.9");
                         reg.SetValue("Publisher", "MarkForge Team");
                         reg.SetValue("InstallLocation", targetDir);
                         reg.SetValue("DisplayIcon", iconPath);
@@ -711,6 +711,26 @@ namespace MarkForgeInstaller
                     if (ow4 != null) ow4.SetValue("MarkForge.TextDocument", "");
                 }
 
+                using (RegistryKey jsonProgKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\MarkForge.JsonDocument"))
+                {
+                    if (jsonProgKey != null)
+                    {
+                        jsonProgKey.SetValue("", "JSON 文档");
+                        using (var di = jsonProgKey.CreateSubKey("DefaultIcon"))
+                        {
+                            if (di != null) di.SetValue("", "\"" + txtFileIconPath + "\",0");
+                        }
+                        using (var cmd = jsonProgKey.CreateSubKey(@"shell\open\command"))
+                        {
+                            if (cmd != null) cmd.SetValue("", "\"" + targetExe + "\" \"%1\"");
+                        }
+                    }
+                }
+                using (var owJson = Registry.CurrentUser.CreateSubKey(@"Software\Classes\.json\OpenWithProgids"))
+                {
+                    if (owJson != null) owJson.SetValue("MarkForge.JsonDocument", "");
+                }
+
                 using (var mui = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache", true))
                 {
                     if (mui != null)
@@ -790,7 +810,7 @@ namespace MarkForgeInstaller
             using (var fVer = new Font("Consolas", 8.5f, FontStyle.Regular))
             using (var bVer = new SolidBrush(Color.FromArgb(92, 92, 102)))
             {
-                g.DrawString("MarkForge · v1.0.7", fVer, bVer, S(22), S(16));
+                g.DrawString("MarkForge · v1.0.9", fVer, bVer, S(22), S(16));
             }
 
             Rectangle minRect = new Rectangle(w - S(72), S(10), S(28), S(28));

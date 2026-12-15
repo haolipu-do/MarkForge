@@ -3,6 +3,8 @@
  * @description 渲染进程共享的 ElectronAPI、文件树节点 FileItem 及 Window 全局对象类型声明
  * @module 类型定义模块
  */
+import type { ExportThemePalette } from '../themes/types';
+
 export interface FileItem {
   name: string;
   path: string;
@@ -105,9 +107,9 @@ export interface ElectronAPI {
     options?: { caseSensitive?: boolean; maxResults?: number }
   ) => Promise<WorkspaceSearchResult>;
 
-  exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
-  exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
-  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string; width?: number }) => Promise<string | null>;
+  exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; themeStyle?: string; exportPalette?: ExportThemePalette; baseHref?: string }) => Promise<string | null>;
+  exportHTML: (title: string, htmlContent: string, options?: { theme?: 'light' | 'dark'; themeStyle?: string; exportPalette?: ExportThemePalette; baseHref?: string }) => Promise<string | null>;
+  exportImage: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; themeStyle?: string; exportPalette?: ExportThemePalette; baseHref?: string; width?: number }) => Promise<string | null>;
   exportText: (title: string, content: string, ext?: string) => Promise<string | null>;
   exportCards?: (title: string, cardsHtml: string[], options?: { theme?: 'light' | 'dark'; baseHref?: string; width?: number }) => Promise<string[] | null>;
   copyRichText?: (html: string, text: string) => Promise<boolean>;

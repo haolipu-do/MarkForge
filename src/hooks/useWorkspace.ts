@@ -26,7 +26,7 @@ interface UseWorkspaceOptions {
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
-const FILE_EXT_RE = /\.(md|markdown|txt|log|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
+const FILE_EXT_RE = /\.(md|markdown|txt|log|json|png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
 /**
  * 规范化文件或目录路径（统一正斜杠、去除末尾斜杠并转为小写以便跨平台比较）

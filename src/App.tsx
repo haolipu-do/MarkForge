@@ -9,7 +9,7 @@ import { Header } from './components/Header';
 import { Tabs } from './components/Tabs';
 import { Sidebar, type SidebarTabType } from './components/Sidebar';
 import type { EditorMode } from './components/Editor';
-import { isPlainTextFile } from './utils/fileTypes';
+import { getDocumentKind, isPlainTextFile, isTextViewerFile } from './utils/fileTypes';
 import { StatusBar } from './components/StatusBar';
 import type { PaletteCommand } from './components/QuickOpenModal';
 import { applyLineEnding, detectLineEnding, useTabs } from './hooks/useTabs';
@@ -22,6 +22,13 @@ import {
   type RecentFileEntry,
 } from './utils/sessionStorage';
 import type { TabItem } from './components/Tabs';
+import {
+  THEME_STYLES,
+  THEME_STYLE_STORAGE_KEY,
+  getExportPaletteForTheme,
+  normalizeThemeStyle,
+  type ThemeStyleId,
+} from './constants/themes';
 
 const Editor = React.lazy(() => import('./components/Editor').then(m => ({ default: m.Editor })));
 const TxtViewer = React.lazy(() => import('./components/TxtViewer').then(m => ({ default: m.TxtViewer })));
@@ -62,7 +69,7 @@ if (typeof window !== 'undefined' && !window.location.hash.includes('installer')
   const startupKind = new URLSearchParams(window.location.search).get('startup');
   if (startupKind === 'md') {
     preloadEditorAssets();
-  } else if (startupKind === 'txt') {
+  } else if (startupKind === 'txt' || startupKind === 'json') {
     preloadTxtViewerAssets();
   }
 }
@@ -80,7 +87,7 @@ export const App: React.FC = () => {
     if (!isInstaller && !new URLSearchParams(window.location.search).get('startup')) {
       const saved = initialSessionRef.current;
       const savedActive = saved?.tabs.find(t => t.id === saved.activeTabId) || saved?.tabs[0];
-      if (savedActive && isPlainTextFile(savedActive.path || savedActive.name)) {
+      if (savedActive && isTextViewerFile(savedActive.path || savedActive.name)) {
         preloadTxtViewerAssets();
       } else {
         preloadEditorAssets();
@@ -94,10 +101,17 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // 昼夜主题状态
+  // 昼夜主题与显示风格状态
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return (localStorage.getItem('markforge-theme') as 'light' | 'dark') || 'dark';
   });
+  const [themeStyle, setThemeStyle] = useState<ThemeStyleId>(() => {
+    return normalizeThemeStyle(localStorage.getItem(THEME_STYLE_STORAGE_KEY));
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.mfStyle = themeStyle;
+  }, [themeStyle]);
 
   // 布局与界面弹窗状态
   const [isZenMode, setIsZenMode] = useState(false);
@@ -228,7 +242,7 @@ export const App: React.FC = () => {
               restoreWelcomeTab();
               setPreviewImagePath(preloaded.path);
             } else {
-              if (isPlainTextFile(preloaded.path)) {
+              if (isTextViewerFile(preloaded.path)) {
                 preloadTxtViewerAssets();
               } else {
                 preloadEditorAssets();
@@ -260,7 +274,7 @@ export const App: React.FC = () => {
           saved.tabs.map(async (t): Promise<TabItem | null> => {
             if (t.path && !t.isDirty) {
               try {
-                if (isPlainTextFile(t.path) && window.electronAPI?.readFileWithEncoding) {
+                if (isTextViewerFile(t.path) && window.electronAPI?.readFileWithEncoding) {
                   const decoded = await window.electronAPI.readFileWithEncoding(t.path);
                   if (decoded && typeof decoded.content === 'string') {
                     return {
@@ -444,6 +458,12 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const handleSetThemeStyle = useCallback((nextStyle: ThemeStyleId) => {
+    setThemeStyle(nextStyle);
+    localStorage.setItem(THEME_STYLE_STORAGE_KEY, nextStyle);
+    document.documentElement.dataset.mfStyle = nextStyle;
+  }, []);
+
   const handleToggleAlwaysOnTop = useCallback(async () => {
     const res = await window.electronAPI?.setAlwaysOnTop(!isAlwaysOnTop);
     if (typeof res === 'boolean') setIsAlwaysOnTop(res);
@@ -460,7 +480,7 @@ export const App: React.FC = () => {
     else if (folderPath) window.electronAPI?.showItemInFolder(folderPath);
   }, [activeTab?.path, folderPath]);
 
-  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown|txt|log)$/i, '') || '未命名';
+  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown|txt|log|json)$/i, '') || '未命名';
 
   useEffect(() => {
     if (!activeTab) {
@@ -471,29 +491,35 @@ export const App: React.FC = () => {
   const handleExportPDF = async () => {
     if (!activeTab) return;
     const { getDocumentBaseHref, renderMarkdownForExport } = await import('./utils/exportRenderer');
-    const htmlContent = await renderMarkdownForExport(activeTab.content, 'light');
+    const htmlContent = await renderMarkdownForExport(activeTab.content, 'light', themeStyle);
     await window.electronAPI?.exportPDF(baseDocTitle, {
       htmlContent,
       theme: 'light',
+      themeStyle,
+      exportPalette: getExportPaletteForTheme('light', themeStyle),
       baseHref: getDocumentBaseHref(activeTab.path),
     });
   };
   const handleExportHTML = async () => {
     if (!activeTab) return;
     const { getDocumentBaseHref, renderMarkdownForExport } = await import('./utils/exportRenderer');
-    const htmlContent = await renderMarkdownForExport(activeTab.content, theme);
+    const htmlContent = await renderMarkdownForExport(activeTab.content, theme, themeStyle);
     await window.electronAPI?.exportHTML(baseDocTitle, htmlContent, {
       theme,
+      themeStyle,
+      exportPalette: getExportPaletteForTheme(theme, themeStyle),
       baseHref: getDocumentBaseHref(activeTab.path),
     });
   };
   const handleExportImage = async () => {
     if (!activeTab) return;
     const { getDocumentBaseHref, renderMarkdownForExport } = await import('./utils/exportRenderer');
-    const htmlContent = await renderMarkdownForExport(activeTab.content, theme);
+    const htmlContent = await renderMarkdownForExport(activeTab.content, theme, themeStyle);
     await window.electronAPI?.exportImage(baseDocTitle, {
       htmlContent,
       theme,
+      themeStyle,
+      exportPalette: getExportPaletteForTheme(theme, themeStyle),
       baseHref: getDocumentBaseHref(activeTab.path),
     });
   };
@@ -527,6 +553,12 @@ export const App: React.FC = () => {
       { id: 'cmd-mode-source', category: '视图', label: '切换源代码模式', shortcut: 'Ctrl+/', onExecute: handleToggleSourceMode },
       { id: 'cmd-mode-split', category: '视图', label: '切换为分屏预览模式', onExecute: () => handleSetEditorMode('split') },
       { id: 'cmd-theme', category: '视图', label: '切换深/浅昼夜主题', shortcut: 'Ctrl+Shift+L', onExecute: handleToggleTheme },
+      ...THEME_STYLES.map(styleDef => ({
+        id: `cmd-style-${styleDef.id}`,
+        category: '视图',
+        label: `切换显示风格：${styleDef.name}`,
+        onExecute: () => handleSetThemeStyle(styleDef.id),
+      })),
       { id: 'cmd-zen', category: '视图', label: '切换沉浸式禅模式', shortcut: 'F11', onExecute: () => setIsZenMode(prev => !prev) },
       { id: 'cmd-slide', category: '视图', label: '开启/退出幻灯片演示模式', shortcut: 'Ctrl+Shift+P', onExecute: () => setIsSlideMode(prev => !prev) },
       { id: 'cmd-typewriter', category: '视图', label: '切换打字机模式（光标居中）', onExecute: () => setIsTypewriterMode(prev => !prev) },
@@ -570,11 +602,13 @@ export const App: React.FC = () => {
       handleSetEditorMode,
       handleToggleSourceMode,
       handleToggleTheme,
+      handleSetThemeStyle,
       handleToggleAlwaysOnTop,
       handleOpenOutline,
       handleToggleDevTools,
       activeTab,
       theme,
+      themeStyle,
       lineEnding,
     ]
   );
@@ -619,6 +653,8 @@ export const App: React.FC = () => {
           isDirty={!!activeTab?.isDirty}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          themeStyle={themeStyle}
+          onSetThemeStyle={handleSetThemeStyle}
           isZenMode={isZenMode}
           onToggleZenMode={() => setIsZenMode(prev => !prev)}
           isSlideMode={isSlideMode}
@@ -703,6 +739,7 @@ export const App: React.FC = () => {
               onSelectTab={handleSelectTab}
               onCloseTab={handleCloseTab}
               onNewTab={handleOpenNewDocModal}
+              onOpenFile={handleOpenFile}
             />
           )}
 
@@ -716,7 +753,7 @@ export const App: React.FC = () => {
                 </div>
                 <h2 className="text-base font-semibold text-[var(--text-heading)]">暂未打开任何文档</h2>
                 <p className="text-xs text-[var(--text-muted)] mt-1.5 mb-6 max-w-sm">
-                  可新建 Markdown / 纯文本（.txt）文档，或从本地打开已有文件与知识库文件夹。
+                  可新建 Markdown / 纯文本（.txt）/ JSON 文档，或从本地打开已有文件与知识库文件夹。
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-2.5 mb-8">
@@ -769,7 +806,7 @@ export const App: React.FC = () => {
                   </div>
                 )}
               </div>
-            ) : isPlainTextFile(activeTab.path || activeTab.name) ? (
+            ) : isTextViewerFile(activeTab.path || activeTab.name) ? (
               <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
                 <TxtViewer
                   key={activeTabId}
@@ -795,6 +832,7 @@ export const App: React.FC = () => {
                   value={activeTab.content || ''}
                   onChange={handleContentChange}
                   theme={theme}
+                  themeStyle={themeStyle}
                   initialScrollTop={activeTabScrollTop}
                   onScrollChange={handleScrollChange}
                   onStatsChange={setStats}
@@ -829,7 +867,7 @@ export const App: React.FC = () => {
           onToggleSourceMode={handleToggleSourceMode}
           isDevToolsOpen={isDevToolsOpen}
           onToggleDevTools={handleToggleDevTools}
-          fileKind={isPlainTextFile(activeTab?.path || activeTab?.name) ? 'txt' : 'markdown'}
+          fileKind={getDocumentKind(activeTab?.path || activeTab?.name)}
           textEncoding={activeTab?.encoding || 'utf-8'}
         />
       )}
@@ -841,6 +879,7 @@ export const App: React.FC = () => {
             isOpen={isSlideMode}
             onClose={() => setIsSlideMode(false)}
             theme={theme}
+            themeStyle={themeStyle}
           />
         </Suspense>
       )}

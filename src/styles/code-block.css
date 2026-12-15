@@ -82,7 +82,7 @@ html:not(.dark) .vditor-wysiwyg__block[data-type="code-block"] {
 
 .vditor-wysiwyg__block[data-type="code-block"][data-code-lang]::after {
   content: attr(data-code-lang) !important;
-  pointer-events: none !important;
+  pointer-events: auto !important;
 }
 
 html.dark .vditor-ir__node[data-type="code-block"] [data-type="code-block-info"],
@@ -309,6 +309,190 @@ html:not(.dark) .vditor-wysiwyg__block[data-type="code-block"] .vditor-wysiwyg__
   color: #1e293b !important;
   background: transparent !important;
   font-family: var(--font-mono) !important;
+}
+
+/* 丰富语义语法高亮调色板（强化 TS/JS/Vue 等前端语言对比度与色彩层次） */
+html:not(.dark) .vditor-reset pre code.hljs .hljs-keyword,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-doctag,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-template-tag,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-selector-tag {
+  color: #9333ea;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-built_in {
+  color: #0891b2;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-type,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-title.class_,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-title.class_.inherited__ {
+  color: #0d9488;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-title,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-title.function_ {
+  color: #2563eb;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-property {
+  color: #0369a1;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-params,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-template-variable {
+  color: #c2410c;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-attr,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-attribute,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-selector-attr {
+  color: #1d4ed8;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-string,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-meta .hljs-string {
+  color: #047857;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-number,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-literal {
+  color: #e11d48;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-regexp,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-symbol,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-bullet {
+  color: #d97706;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-variable.language_,
+html:not(.dark) .vditor-reset pre code.hljs .mf-code-receiver {
+  color: #be123c;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-variable {
+  color: #b45309;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-name,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-selector-class,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-selector-id {
+  color: #15803d;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-meta {
+  color: #6366f1;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .mf-code-op {
+  color: #db2777;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .mf-code-bracket-0 {
+  color: #0284c7;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .mf-code-bracket-1 {
+  color: #d97706;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .mf-code-bracket-2 {
+  color: #9333ea;
+}
+
+html:not(.dark) .vditor-reset pre code.hljs .hljs-comment,
+html:not(.dark) .vditor-reset pre code.hljs .hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-keyword,
+html.dark .vditor-reset pre code.hljs .hljs-doctag,
+html.dark .vditor-reset pre code.hljs .hljs-template-tag {
+  color: #c678dd;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-built_in {
+  color: #2dd4bf;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-type,
+html.dark .vditor-reset pre code.hljs .hljs-title.class_,
+html.dark .vditor-reset pre code.hljs .hljs-title.class_.inherited__ {
+  color: #e5c07b;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-title,
+html.dark .vditor-reset pre code.hljs .hljs-title.function_ {
+  color: #61afef;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-property {
+  color: #56b6c2;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-params,
+html.dark .vditor-reset pre code.hljs .hljs-template-variable {
+  color: #d19a66;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-attr,
+html.dark .vditor-reset pre code.hljs .hljs-attribute,
+html.dark .vditor-reset pre code.hljs .hljs-selector-attr {
+  color: #fbbf24;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-string,
+html.dark .vditor-reset pre code.hljs .hljs-meta .hljs-string {
+  color: #98c379;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-number,
+html.dark .vditor-reset pre code.hljs .hljs-literal {
+  color: #fb7185;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-regexp,
+html.dark .vditor-reset pre code.hljs .hljs-symbol,
+html.dark .vditor-reset pre code.hljs .hljs-bullet {
+  color: #38bdf8;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-variable.language_,
+html.dark .vditor-reset pre code.hljs .mf-code-receiver {
+  color: #e06c75;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-name,
+html.dark .vditor-reset pre code.hljs .hljs-selector-tag {
+  color: #e06c75;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-selector-class,
+html.dark .vditor-reset pre code.hljs .hljs-selector-id {
+  color: #e5c07b;
+}
+
+html.dark .vditor-reset pre code.hljs .mf-code-op {
+  color: #f472b6;
+}
+
+html.dark .vditor-reset pre code.hljs .mf-code-bracket-0 {
+  color: #ffd700;
+}
+
+html.dark .vditor-reset pre code.hljs .mf-code-bracket-1 {
+  color: #da70d6;
+}
+
+html.dark .vditor-reset pre code.hljs .mf-code-bracket-2 {
+  color: #38bdf8;
+}
+
+html.dark .vditor-reset pre code.hljs .hljs-comment,
+html.dark .vditor-reset pre code.hljs .hljs-quote {
+  color: #71717a;
+  font-style: italic;
 }
 
 /* 零抖动复制按钮 */

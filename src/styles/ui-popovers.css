@@ -225,12 +225,20 @@ html:not(.dark) .vditor-toolbar__item .vditor-panel--arrow button.vditor-menu--c
 }
 
 .table-quick-pill {
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
+  background-color: rgba(24, 24, 27, 0.94) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.55), 0 8px 10px -6px rgba(0, 0, 0, 0.35) !important;
+}
+
+html:not(.dark) .table-quick-pill {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.08) !important;
 }
 
 .mf-hide-floating-panel .vditor-wysiwyg .vditor-panel.vditor-panel--none,
 .mf-hide-floating-panel .vditor-ir .vditor-panel.vditor-panel--none,
-.mf-image-selected .vditor-wysiwyg .vditor-panel.vditor-panel--none {
+.mf-image-selected .vditor-wysiwyg .vditor-panel.vditor-panel--none,
+body.mf-col-resizing-active .vditor-wysiwyg .vditor-panel.vditor-panel--none,
+body.mf-col-resizing-active .vditor-ir .vditor-panel.vditor-panel--none {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;

@@ -57,11 +57,11 @@ export const WikiLinkAutocomplete: React.FC<WikiLinkAutocompleteProps> = ({
         left: `${Math.min(window.innerWidth - 280, Math.max(12, position.left))}px`,
       }}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-[9999] w-64 max-h-52 overflow-y-auto rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] shadow-2xl p-1.5 text-xs select-none"
+      className="fixed z-[9999] w-64 max-h-52 overflow-y-auto rounded-xl bg-white dark:bg-[var(--bg-card)] border border-[var(--border-strong)] shadow-2xl p-1.5 text-xs select-none"
     >
       <div className="px-2 py-1 text-[10px] font-semibold text-[var(--text-muted)] uppercase flex items-center justify-between">
         <span>插入双链笔记</span>
-        {query && <span className="font-mono text-sky-400">[[{query}</span>}
+        {query && <span className="font-mono text-sky-600 dark:text-sky-400">[[{query}</span>}
       </div>
 
       {items.length === 0 ? (
@@ -76,12 +76,12 @@ export const WikiLinkAutocomplete: React.FC<WikiLinkAutocompleteProps> = ({
             onClick={() => onSelect(item.name)}
             className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition-colors ${
               idx === activeIndex
-                ? 'bg-sky-500/20 text-sky-400 font-medium'
+                ? 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 font-medium'
                 : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
             }`}
           >
             <div className="flex items-center gap-1.5 truncate min-w-0">
-              <Link2 className="w-3 h-3 text-sky-400 shrink-0" />
+              <Link2 className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
               <span className="truncate">{item.name}</span>
             </div>
             <span className="text-[10px] text-[var(--text-muted)] truncate max-w-[90px]">{item.relPath}</span>

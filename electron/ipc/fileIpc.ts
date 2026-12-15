@@ -24,7 +24,7 @@ export interface WorkspaceSearchMatch {
 }
 
 const IMAGE_ASSET_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
-const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt', '.log']);
+const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt', '.log', '.json']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.vscode', 'dist', 'dist-electron', 'release']);
 
 /**
@@ -52,7 +52,7 @@ export function scanDirectory(dir: string, depth = 0, maxDepth = 3): FileItem[] 
         items.push(item);
       } else {
         const ext = path.extname(entry.name).toLowerCase();
-        if (['.md', '.markdown', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
+        if (['.md', '.markdown', '.txt', '.log', '.json', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
           items.push({
             name: entry.name,
             path: fullPath,
@@ -102,7 +102,7 @@ export async function scanDirectoryAsync(dir: string, depth = 0, maxDepth = 3): 
         items.push(item);
       } else {
         const ext = path.extname(entry.name).toLowerCase();
-        if (['.md', '.markdown', '.txt', '.log', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
+        if (['.md', '.markdown', '.txt', '.log', '.json', '.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext)) {
           items.push({
             name: entry.name,
             path: fullPath,
@@ -141,9 +141,10 @@ export function registerFileIpc(
       title: '打开文档或纯文本文件',
       properties: ['openFile'],
       filters: [
-        { name: 'Markdown 与纯文本', extensions: ['md', 'markdown', 'txt', 'log'] },
+        { name: 'Markdown、纯文本与 JSON', extensions: ['md', 'markdown', 'txt', 'log', 'json'] },
         { name: 'Markdown 文档', extensions: ['md', 'markdown'] },
         { name: '纯文本文件', extensions: ['txt', 'log'] },
+        { name: 'JSON 文件', extensions: ['json'] },
         { name: '所有文件', extensions: ['*'] },
       ],
     });
@@ -151,7 +152,7 @@ export function registerFileIpc(
 
     const filePath = result.filePaths[0];
     const name = path.basename(filePath);
-    if (/\.(txt|log)$/i.test(filePath)) {
+    if (/\.(txt|log|json)$/i.test(filePath)) {
       const buf = await fs.promises.readFile(filePath);
       const decoded = decodeTextBuffer(buf);
       return { path: filePath, name, content: decoded.content, encoding: decoded.encoding };
@@ -192,18 +193,27 @@ export function registerFileIpc(
   ipcMain.handle('file:saveAs', async (_event, defaultName: string, content: string) => {
     const win = getMainWindow();
     if (!win) return null;
+    const isJsonDefault = /\.json$/i.test(defaultName || '');
     const isTxtDefault = /\.(txt|log)$/i.test(defaultName || '');
-    const filters = isTxtDefault
+    const filters = isJsonDefault
       ? [
+          { name: 'JSON 文件', extensions: ['json'] },
           { name: '纯文本文件', extensions: ['txt', 'log'] },
           { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
         ]
-      : [
-          { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
-          { name: '纯文本文件', extensions: ['txt', 'log'] },
-        ];
+      : isTxtDefault
+        ? [
+            { name: '纯文本文件', extensions: ['txt', 'log'] },
+            { name: 'JSON 文件', extensions: ['json'] },
+            { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
+          ]
+        : [
+            { name: 'Markdown 文件', extensions: ['md', 'markdown'] },
+            { name: '纯文本文件', extensions: ['txt', 'log'] },
+            { name: 'JSON 文件', extensions: ['json'] },
+          ];
     const result = await dialog.showSaveDialog(win, {
-      title: isTxtDefault ? '另存为纯文本文件' : '另存为 Markdown 文件',
+      title: isJsonDefault ? '另存为 JSON 文件' : isTxtDefault ? '另存为纯文本文件' : '另存为 Markdown 文件',
       defaultPath: defaultName || 'Untitled.md',
       filters,
     });
@@ -214,12 +224,14 @@ export function registerFileIpc(
   });
 
   ipcMain.handle('file:create', async (_event, dirPath: string, fileName: string) => {
-    const hasKnownExt = /\.(md|markdown|txt|log)$/i.test(fileName);
+    const hasKnownExt = /\.(md|markdown|txt|log|json)$/i.test(fileName);
     const targetName = hasKnownExt ? fileName : `${fileName}.md`;
     const targetPath = path.join(dirPath, targetName);
-    const initialContent = /\.(txt|log)$/i.test(targetName)
-      ? ''
-      : `# ${targetName.replace(/\.(md|markdown)$/i, '')}\n\n`;
+    const initialContent = /\.json$/i.test(targetName)
+      ? '{\n  \n}\n'
+      : /\.(txt|log)$/i.test(targetName)
+        ? ''
+        : `# ${targetName.replace(/\.(md|markdown)$/i, '')}\n\n`;
     await fs.promises.writeFile(targetPath, initialContent, 'utf-8');
     return { path: targetPath, name: targetName };
   });

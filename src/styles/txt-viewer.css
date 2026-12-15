@@ -48,3 +48,229 @@
   line-height: 1.65;
   tab-size: 4;
 }
+
+.mf-txt-line--error {
+  background-color: rgba(244, 63, 94, 0.14);
+  box-shadow: inset 3px 0 0 #f43f5e;
+}
+
+/* JSON 语法高亮 Token（昼夜双主题高对比度配色 + 逐层彩虹括号与分色键名） */
+.mf-json-token--key,
+.mf-json-key--0 {
+  color: #0369a1;
+  font-weight: 500;
+}
+.mf-json-key--1 {
+  color: #6d28d9;
+  font-weight: 500;
+}
+.mf-json-key--2 {
+  color: #0f766e;
+  font-weight: 500;
+}
+.mf-json-key--3 {
+  color: #be185d;
+  font-weight: 500;
+}
+.mf-json-key--4 {
+  color: #b45309;
+  font-weight: 500;
+}
+.mf-json-key--5 {
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
+.mf-json-bracket--0 {
+  color: #b45309;
+  font-weight: 600;
+}
+.mf-json-bracket--1 {
+  color: #7c3aed;
+  font-weight: 600;
+}
+.mf-json-bracket--2 {
+  color: #0284c7;
+  font-weight: 600;
+}
+.mf-json-bracket--3 {
+  color: #059669;
+  font-weight: 600;
+}
+.mf-json-bracket--4 {
+  color: #db2777;
+  font-weight: 600;
+}
+.mf-json-bracket--5 {
+  color: #0891b2;
+  font-weight: 600;
+}
+
+.mf-json-token--string {
+  color: #15803d;
+}
+.mf-json-token--number {
+  color: #c2410c;
+}
+.mf-json-token--boolean {
+  color: #7c3aed;
+  font-weight: 600;
+}
+.mf-json-token--null {
+  color: #be123c;
+  font-style: italic;
+}
+.mf-json-token--punctuation {
+  color: #64748b;
+}
+
+html.dark .mf-json-token--key,
+html.dark .mf-json-key--0 {
+  color: #38bdf8;
+}
+html.dark .mf-json-key--1 {
+  color: #a78bfa;
+}
+html.dark .mf-json-key--2 {
+  color: #2dd4bf;
+}
+html.dark .mf-json-key--3 {
+  color: #f472b6;
+}
+html.dark .mf-json-key--4 {
+  color: #fbbf24;
+}
+html.dark .mf-json-key--5 {
+  color: #60a5fa;
+}
+
+html.dark .mf-json-bracket--0 {
+  color: #fbbf24;
+}
+html.dark .mf-json-bracket--1 {
+  color: #c084fc;
+}
+html.dark .mf-json-bracket--2 {
+  color: #38bdf8;
+}
+html.dark .mf-json-bracket--3 {
+  color: #34d399;
+}
+html.dark .mf-json-bracket--4 {
+  color: #f472b6;
+}
+html.dark .mf-json-bracket--5 {
+  color: #22d3ee;
+}
+
+html.dark .mf-json-token--string {
+  color: #4ade80;
+}
+html.dark .mf-json-token--number {
+  color: #fb923c;
+}
+html.dark .mf-json-token--boolean {
+  color: #c084fc;
+}
+html.dark .mf-json-token--null {
+  color: #fb7185;
+}
+html.dark .mf-json-token--punctuation {
+  color: #71717a;
+}
+
+/* JSON 编辑态双层同步高亮叠加层 */
+.mf-json-editor-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+}
+
+.mf-json-editor-metrics {
+  font-family: 'Cascadia Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Microsoft YaHei UI', monospace;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  word-spacing: normal;
+  tab-size: 2;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+
+.mf-json-editor-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  color: var(--text-primary);
+}
+
+.mf-json-editor-backdrop::-webkit-scrollbar-thumb,
+.mf-json-editor-backdrop::-webkit-scrollbar-track,
+.mf-json-editor-backdrop::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+.mf-json-editor-lines {
+  counter-reset: txt-line 0;
+  position: relative;
+}
+
+.mf-json-editor-line {
+  position: relative;
+}
+
+.mf-json-editor-lines--numbered .mf-json-editor-line::before {
+  counter-increment: txt-line;
+  content: counter(txt-line);
+  position: absolute;
+  left: -68px;
+  top: 0;
+  width: 52px;
+  padding-right: 12px;
+  text-align: right;
+  font-size: 0.85em;
+  color: var(--text-muted);
+  opacity: 0.65;
+  border-right: 1px solid var(--border-subtle);
+  user-select: none;
+  pointer-events: none;
+}
+
+.mf-json-editor-textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  resize: none;
+  outline: none;
+  background: transparent;
+  overflow: auto;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: #0284c7;
+}
+
+html.dark .mf-json-editor-textarea {
+  caret-color: #38bdf8;
+}
+
+.mf-json-editor-textarea::selection {
+  background-color: rgba(56, 189, 248, 0.28);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.mf-json-editor-textarea::placeholder {
+  color: var(--text-muted);
+  -webkit-text-fill-color: var(--text-muted);
+  opacity: 0.65;
+}

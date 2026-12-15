@@ -1,0 +1,12 @@
+/*
+ * @file src/themes/default/default.css
+ * @description MarkForge 默认显示风格专属样式入口（亮/暗基准令牌已于 styles/tokens.css 兜底定义，此处预留独立扩展覆盖点）
+ * @module 默认显示风格模块
+ */
+html[data-mf-style="default"]:not(.dark) {
+  color-scheme: light;
+}
+
+html[data-mf-style="default"].dark {
+  color-scheme: dark;
+}

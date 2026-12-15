@@ -4,13 +4,13 @@
  * @module 模态弹窗模块
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { FilePlus, FolderPlus, Edit2, Trash2, AlertCircle, FileCode2, FileText } from 'lucide-react';
+import { FilePlus, FolderPlus, Edit2, Trash2, AlertCircle, FileCode2, FileText, FileJson2 } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { CloseButton } from './ui/CloseButton';
-import { isPlainTextFile } from '../utils/fileTypes';
+import { isJsonFile, isPlainTextFile } from '../utils/fileTypes';
 
 export type FileActionMode = 'create-file' | 'create-folder' | 'rename' | 'delete';
-export type NewDocFormat = 'md' | 'txt';
+export type NewDocFormat = 'md' | 'txt' | 'json';
 
 export interface FileActionModalProps {
   isOpen: boolean;
@@ -23,7 +23,7 @@ export interface FileActionModalProps {
 }
 
 const INVALID_CHARS_REGEX = /[\\/:*?"<>|]/;
-const KNOWN_DOC_EXT_RE = /\.(md|markdown|txt|log)$/i;
+const KNOWN_DOC_EXT_RE = /\.(md|markdown|txt|log|json)$/i;
 
 export const FileActionModal: React.FC<FileActionModalProps> = ({
   isOpen,
@@ -45,7 +45,7 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
     let initialVal = defaultName;
     if (mode === 'create-file') {
       initialVal = defaultName || '新建文档.md';
-      setDocFormat(isPlainTextFile(initialVal) ? 'txt' : 'md');
+      setDocFormat(isJsonFile(initialVal) ? 'json' : isPlainTextFile(initialVal) ? 'txt' : 'md');
     } else if (mode === 'create-folder') {
       initialVal = defaultName || '新建文件夹';
     }
@@ -104,7 +104,9 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
     const next = e.target.value;
     setValue(next);
     if (mode === 'create-file') {
-      if (isPlainTextFile(next)) {
+      if (isJsonFile(next)) {
+        setDocFormat('json');
+      } else if (isPlainTextFile(next)) {
         setDocFormat('txt');
       } else if (/\.(md|markdown)$/i.test(next.trim())) {
         setDocFormat('md');
@@ -133,14 +135,21 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
   let confirmBtnColor = 'bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white';
 
   if (mode === 'create-file') {
-    title = docFormat === 'txt' ? '新建纯文本文档 (.txt)' : '新建 Markdown 文档 (.md)';
+    title =
+      docFormat === 'json'
+        ? '新建 JSON 文档 (.json)'
+        : docFormat === 'txt'
+          ? '新建纯文本文档 (.txt)'
+          : '新建 Markdown 文档 (.md)';
     Icon = FilePlus;
-    iconColor = docFormat === 'txt' ? 'text-amber-400' : 'text-sky-400';
+    iconColor = docFormat === 'json' ? 'text-cyan-400' : docFormat === 'txt' ? 'text-amber-400' : 'text-sky-400';
     confirmBtnText = '创建文档';
     confirmBtnColor =
-      docFormat === 'txt'
-        ? 'bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white'
-        : 'bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white';
+      docFormat === 'json'
+        ? 'bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-700 text-white'
+        : docFormat === 'txt'
+          ? 'bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white'
+          : 'bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white';
   } else if (mode === 'create-folder') {
     title = '新建子文件夹';
     Icon = FolderPlus;
@@ -167,7 +176,7 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      maxWidthClass="max-w-[420px]"
+      maxWidthClass="max-w-[460px]"
       overlayClassName="bg-black/50 backdrop-blur-[2px]"
       className="bg-[#1a1b20] border-zinc-700/70 rounded-xl p-5 text-zinc-100 font-sans select-none"
     >
@@ -214,11 +223,11 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
               <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">
                 文档格式
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => handleSelectFormat('md')}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer ${
                     docFormat === 'md'
                       ? 'bg-sky-500/15 border-sky-500/60 text-sky-300 ring-1 ring-sky-500/30'
                       : 'bg-zinc-900/70 border-zinc-700/70 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
@@ -226,14 +235,14 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
                 >
                   <FileCode2 className="w-4 h-4 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold leading-tight">Markdown (.md)</div>
-                    <div className="text-[10px] opacity-75 truncate mt-0.5">富文本排版与图表</div>
+                    <div className="text-xs font-semibold leading-tight">MD (.md)</div>
+                    <div className="text-[10px] opacity-75 truncate mt-0.5">富文本排版</div>
                   </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSelectFormat('txt')}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer ${
                     docFormat === 'txt'
                       ? 'bg-amber-500/15 border-amber-500/60 text-amber-300 ring-1 ring-amber-500/30'
                       : 'bg-zinc-900/70 border-zinc-700/70 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
@@ -242,7 +251,22 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
                   <FileText className="w-4 h-4 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold leading-tight">纯文本 (.txt)</div>
-                    <div className="text-[10px] opacity-75 truncate mt-0.5">纯净查看 / 轻编辑</div>
+                    <div className="text-[10px] opacity-75 truncate mt-0.5">纯净查看编辑</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectFormat('json')}
+                  className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                    docFormat === 'json'
+                      ? 'bg-cyan-500/15 border-cyan-500/60 text-cyan-300 ring-1 ring-cyan-500/30'
+                      : 'bg-zinc-900/70 border-zinc-700/70 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
+                  }`}
+                >
+                  <FileJson2 className="w-4 h-4 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">JSON (.json)</div>
+                    <div className="text-[10px] opacity-75 truncate mt-0.5">格式化高亮</div>
                   </div>
                 </button>
               </div>
@@ -260,9 +284,11 @@ export const FileActionModal: React.FC<FileActionModalProps> = ({
               onChange={handleChange}
               placeholder={
                 mode === 'create-file'
-                  ? docFormat === 'txt'
-                    ? '例如：日记.txt'
-                    : '例如：笔记.md'
+                  ? docFormat === 'json'
+                    ? '例如：config.json'
+                    : docFormat === 'txt'
+                      ? '例如：日记.txt'
+                      : '例如：笔记.md'
                   : '请输入名称'
               }
               className="w-full px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-700 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 text-zinc-100 placeholder-zinc-500 outline-none transition-all font-mono"

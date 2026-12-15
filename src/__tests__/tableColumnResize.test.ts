@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 import path from 'path';
 import { createRequire } from 'module';
 import {
+  computeTableHorizontalScrollMetrics,
   formatTableColsComment,
   normalizeColumnPercentages,
   parseTableColsComment,
+  parseTableColsMeta,
 } from '../utils/tableColumnResize';
 
 describe('tableColumnResize helpers', () => {
@@ -32,6 +34,12 @@ describe('tableColumnResize helpers', () => {
     const sum = pcts.reduce((a, b) => a + b, 0);
     expect(Math.round(sum * 10) / 10).toBe(100);
     expect(formatTableColsComment([15, 55, 30])).toBe('<!-- mf-cols: 15%,55%,30% -->');
+
+    // 7 列以上宽表允许窄列保持在 2.5%~4%，避免按下起手时窄列被强制撑宽造成分界线跳动
+    const sevenCols = normalizeColumnPercentages([120, 180, 140, 140, 140, 35, 245]);
+    expect(sevenCols[5]).toBeLessThan(4);
+    expect(sevenCols[5]).toBeGreaterThanOrEqual(2.5);
+    expect(Math.round(sevenCols.reduce((a, b) => a + b, 0) * 10) / 10).toBe(100);
   });
 
   it('preserves table Markdown across Vditor WYSIWYG/IR to source mode roundtrip without colgroup', () => {
@@ -55,5 +63,34 @@ describe('tableColumnResize helpers', () => {
     const mdFromIr = lute.VditorIRDOM2Md(tableHtmlWithHeaderWidths);
     expect(mdFromIr).toMatch(/\|\s*列一\s*\|\s*列二\s*\|\s*列三\s*\|/);
     expect(mdFromIr).toMatch(/\|\s*A\s*\|\s*B\s*\|\s*C\s*\|/);
+  });
+
+  it('computes bounded horizontal scroll metrics for wide tables and shrinks cleanly for fitting tables', () => {
+    const fitting = computeTableHorizontalScrollMetrics(800, 960, 50);
+    expect(fitting.maxScrollX).toBe(0);
+    expect(fitting.scrollX).toBe(0);
+
+    const wide = computeTableHorizontalScrollMetrics(1800, 900, 450);
+    expect(wide.maxScrollX).toBe(900);
+    expect(wide.scrollX).toBe(450);
+    expect(wide.thumbWidthPx).toBe(450);
+    expect(wide.thumbLeftPx).toBe(225);
+
+    const clamped = computeTableHorizontalScrollMetrics(1800, 900, 9999);
+    expect(clamped.scrollX).toBe(900);
+    expect(clamped.thumbLeftPx).toBe(450);
+  });
+
+  it('parses and formats optional wide table pixel width metadata cleanly', () => {
+    expect(formatTableColsComment([20, 50, 30], 1880)).toBe('<!-- mf-cols: 20%,50%,30%;w=1880 -->');
+    expect(parseTableColsComment('<!-- mf-cols: 20%,50%,30%;w=1880 -->')).toEqual([20, 50, 30]);
+    expect(parseTableColsMeta('<!-- mf-cols: 20%,50%,30%;w=1880 -->')).toEqual({
+      widths: [20, 50, 30],
+      totalWidthPx: 1880,
+    });
+    expect(parseTableColsMeta('<!-- mf-cols: 20%,50%,30% -->')).toEqual({
+      widths: [20, 50, 30],
+      totalWidthPx: null,
+    });
   });
 });

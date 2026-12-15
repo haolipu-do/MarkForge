@@ -4,7 +4,7 @@
   @description 应用主 HTML 入口，预加载 Vditor 离线图标与中文语言包，并初始化本地昼夜主题防闪烁脚本
   @module 应用入口与基础框架
 -->
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN" class="dark" data-mf-style="default">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -20,6 +20,9 @@
         } else {
           document.documentElement.classList.remove('dark');
         }
+        const rawStyle = localStorage.getItem('markforge-theme-style');
+        const style = rawStyle && /^[a-z0-9-]+$/i.test(rawStyle) ? rawStyle : 'default';
+        document.documentElement.dataset.mfStyle = style;
       })();
     </script>
   </head>

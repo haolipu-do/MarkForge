@@ -1,10 +1,97 @@
 [
   {
+    "version": "v1.0.9",
+    "date": "2026-12-15",
+    "title": "多显示风格双轴主题架构、GitHub 风格（亮/暗双模式）上线及主题模块化重构",
+    "slogan": "引入类似 Typora 的“显示风格 × 昼夜模式”双轴正交主题架构，首发经典 GitHub Primer 风格（同步支持 GitHub Light 与 GitHub Dark），并将各风格拆分封装为独立可维护模块",
+    "isLatest": true,
+    "highlights": [
+      "新增双轴主题切换架构（显示风格 × 昼夜模式）：在保留原有 Ctrl+Shift+L 亮/暗切换及全部功能逻辑的前提下，支持按显示风格独立切换并持久化（localStorage）与首屏防闪烁初始化",
+      "上线 GitHub 显示风格（支持 GitHub Light 亮色与 GitHub Dark 暗色双模式）：覆盖工作台外壳配色、居中阅读栏排版、GitHub 标题底线、纯灰阶引用块、GitHub Alerts (Callout) 警告块、网格表格及 GitHub Primer 代码语法高亮",
+      "实现编辑器、幻灯片、纯文本/JSON 查看器及 HTML / PDF / PNG 离线导出全链路主题感知，GitHub 风格下导出与放映亦自动匹配 GitHub 亮/暗配色",
+      "顶栏快捷菜单、视图菜单（显示风格子菜单）与 Ctrl+P 命令面板全面接入风格切换，支持亮/暗模式预览色板直观挑选",
+      "将显示风格体系重构为 src/themes/ 独立模块化封装（types / registry / default / github），后续新增任意风格只需独立目录加一行注册"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "主题架构",
+        "title": "“显示风格 × 昼夜模式”双轴正交切换与全端主题感知",
+        "desc": "新增 themeStyle 状态与 html[data-mf-style] 维度，与现有 html.dark 昼夜模式正交组合、互不干扰现有编辑器及工作台业务逻辑；index.html 首屏防闪烁脚本支持通用风格标识初始化，并在顶部标题栏调色盘下拉按钮、「视图(V) -> 显示风格 (主题)」子菜单及 Ctrl+P 命令面板中提供一键切换与双模式色板预览。"
+      },
+      {
+        "type": "feature",
+        "category": "GitHub 风格",
+        "title": "经典 GitHub Primer 风格上线（完整支持 GitHub Light & Dark）",
+        "desc": "GitHub 亮色采用 #ffffff 正文画布搭配 #f6f8fa 工作台与 #0969da 强调色，GitHub 暗色采用 #0d1117 正文画布搭配 #010409 顶栏/侧栏、#161b22 卡片及 #4493f8 强调色；正文采用对称居中阅读栏（滚动条仍贴合最右侧并完整兼容表格横向滚动），精细还原 GitHub H1/H2 底线、纯灰阶引用竖线、GitHub Alerts 语义提示块、无边框圆角行内代码、网格表格、GitHub / GitHub Dark 代码高亮及 JSON 查看器配色。"
+      },
+      {
+        "type": "perf",
+        "category": "模块化封装",
+        "title": "独立风格模块封装（src/themes/）与导出引擎解耦",
+        "desc": "将各显示风格的元信息、双模式色板、highlight.js 映射、CSS 样式文件与导出调色板（ExportThemePalette）封装至 src/themes/default 与 src/themes/github 独立目录，通过 registry.ts 统一注册；同步更新 SlideViewer、exportRenderer 与 Electron exportIpc 解耦主题分支，并新增 themes.test.ts 单元测试保障注册表与配色解析可靠性。"
+      }
+    ]
+  },
+  {
+    "version": "v1.0.8",
+    "date": "2026-12-14",
+    "title": "JSON 自动格式化与代码高亮查看/编辑、极简桌面文件图标焕新",
+    "slogan": "打开 .json 即刻自动美化并呈献高对比度语法高亮，配合安全只读保护与错误行列定位；全新极简桌面文档图标同步上线",
+    "isLatest": false,
+    "highlights": [
+      "新增 .json 文件自动美化与代码高亮模式：支持彩虹括号与逐层分色键名、看原文/看美化切换、格式化写回与一键压缩",
+      "增强代码块视觉与语言切换体验：TS/JS/Vue 等前端代码块升级 14+ 语义色阶与彩虹括号高亮，支持点击右下角语言胶囊内联搜索切换及 .vditor-hint 点选，并完整注册 vue/svelte/wxss 等前端语言别名",
+      "全面升级 Markdown 宽表格与长文档导航体验：表格列引入 130px 最低宽度并支持右推加宽与底部自适应横向滚动条，修复首次拖拽跳回顶部与长文档滚动卡顿问题",
+      "修复暗色模式下表格快捷控制胶囊（+加行/-删行/工具箱）白底白字不可见的问题，调整文档内查找栏弹出垂直间距避让表格工具箱，并深度优化日间模式表格斑马条纹、行内代码及弹窗对比度",
+      "修复 30 万字符大文档下侧边栏大纲点击深层小标题（H3~H6）及表格内中文标点/HTML 锚点无法精准跳转的问题",
+      "焕新极简桌面文件图标并打通工作区目录树显示/搜索、Ctrl+O / 另存为过滤器、冷启动并行预读解码与 Windows 右键「打开方式」.json 注册支持"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "JSON 支持",
+        "title": "JSON 打开即自动美化、彩虹括号分色与编辑态实时彩色高亮",
+        "desc": "新增 jsonHighlight 词法分析与格式化引擎并扩展 fileTypes 类型分流：打开 .json 文件时在安全只读视图下自动执行 2 空格美化（超大文件 >5MB 智能跳过冷启动卡顿并支持一键手动美化），同时保留原文件未修改状态（isDirty = false）；支持跨行跟踪嵌套层级的彩虹括号（{} / [] 6 色循环配对）与逐层分色键名，配合 string、number、boolean、null 的昼夜双主题高对比度着色，无论只读预览还是解锁编辑态（双层滚动同步透明编辑叠加层 + 行号）均全程保持彩色高亮；支持「看原文 / 看美化」切换、「格式化写回」、「压缩」及语法错误行列（L:C）定位跳转。"
+      },
+      {
+        "type": "feature",
+        "category": "表格与滚动",
+        "title": "表格最低列宽、右推扩宽联动与吸底可拖拽横向滚动条",
+        "desc": "为 Markdown 表格列设置 130px 最低宽度约束与 440px 自然舒展上限，宽表自动横向展开并挂载零 DOM 侵入的底部可拖拽横向滚动条（长表自动吸底并避让快捷排版按钮，支持滑块拖拽、轨道点击、触控板/Shift+滚轮及键盘光标自动跟随）；统一 CSS 与拖拽引擎下限避免挤占前列，支持右拖最后分隔线超越最低宽度时顺势加宽左侧列并持久化 <!-- mf-cols: ...;w= --> 总宽；修复首次打开未聚焦正文拖拽松开后伴生 click 导致跳回顶部标题的问题，并通过视口裁剪大幅消除大文档竖向滚动卡顿。"
+      },
+      {
+        "type": "feature",
+        "category": "代码块高亮",
+        "title": "TS/前端代码块 14+ 语义多色高亮、vue 别名与内联语言选择器",
+        "desc": "新增 codeHighlightEnhance 语义增强工具与 useCodeBlockSync 主动注册机制：完整注册 vue/svelte/astro/wxml/wxss/postcss/react/jsonc/env/toml 等前端及工程化别名并防止 Vditor 重绘抹除高亮；针对 TypeScript / JS 补充运算符、点访问对象名、参数原始类型、泛型/接口与三色彩虹括号的昼夜高对比色阶；同步修复 WYSIWYG 代码块输入语言时点击 .vditor-hint 选项不生效的问题，并支持点击右下角语言标签弹出紧凑内联语言搜索框。"
+      },
+      {
+        "type": "fix",
+        "category": "导航跳转",
+        "title": "修复侧边栏 H3~H6 小标题及文档内表格锚点跳转定位失效",
+        "desc": "新增 scrollElementIntoEditorView 测量辅助，在跳转瞬间临时解除 content-visibility: auto 对屏外大表格的高度折叠估算误差并执行帧末精校，彻底解决点击大纲 H3 等深层小标题时停留在前段章节的问题，同时清理大纲行内反引号语法；升级 linkUtils 对中文顿号「、」、全角括号「（）」、内嵌 <a id> HTML 锚点、GitHub 去重尾标（-1/-2）及多词段加权模糊匹配的兼容支持。"
+      },
+      {
+        "type": "perf",
+        "category": "昼夜视觉",
+        "title": "修复暗色表格胶囊白底与查找栏遮挡，优化日间表格与菜单对比度",
+        "desc": "修正 TableQuickPill、EditorFindBar 与 TxtViewer 中 Tailwind 透明度变量语法导致暗色模式背景失效变白的问题，使「第 X/Y 行 · 列」快捷胶囊在暗色下呈现高对比深墨玻璃态；同时将文档内查找栏（EditorFindBar）垂直下移至 top-[90px] 避让右上角表格快捷胶囊，避免搜索时遮挡「+加行 / -删行 / 表格工具箱」入口；深化日间模式下表格斑马条纹、行内代码底块及右键上下文菜单/工具箱浮窗的文字锐利度。"
+      },
+      {
+        "type": "perf",
+        "category": "桌面集成",
+        "title": "极简风桌面文档图标与工作区 .json 全链路支持",
+        "desc": "重构极简圆角深色桌面文档图标（M / TXT），升级 EditorFindBar 跨 span 搜索与 Windows 右键「打开方式」.json 文件关联及冷启动预读解码。"
+      }
+    ]
+  },
+  {
     "version": "v1.0.7",
     "date": "2026-12-09",
     "title": "极速冷启动与双击秒开优化、纯文本 TXT 查看/编辑与 MD 自动分流、表格列宽拖拽持久化及搜索高亮",
     "slogan": "移除冷启动同步 PowerShell 阻塞、主进程并行预读文档与按需分包懒加载，双击 .md/.txt 文件秒级直达编辑；表格列线即拖即调、长代码块完整展开",
-    "isLatest": true,
+    "isLatest": false,
     "highlights": [
       "深度优化冷启动与双击文件直开速度：移除主进程启动前同步 PowerShell 注册表阻塞并改为缓存标记 + 延迟异步按需刷新，主进程并行预读命令行目标文档与编码解码，拆分渲染进程体积并按需懒加载编辑器（双击 .txt/.log 零加载 Vditor/Lute）、弹窗与侧栏面板，取消欢迎页无效预挂载与工作区目录阻塞扫描，实现双击文件秒开",
       "新增纯文本（.txt / .log）查看与轻编辑模块，打开 .md 自动进入 Markdown 模式、打开 .txt/.log 自动切换纯文本模式，默认安全只读并支持一键解锁编辑、UTF-8/GBK 编码重解码与侧栏 TXT 文件显隐开关",

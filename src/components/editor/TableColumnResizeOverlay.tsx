@@ -9,6 +9,7 @@ import {
   getTableColumnCount,
   normalizeColumnPercentages,
   persistTableColsToDom,
+  TABLE_MIN_COL_WIDTH_PX,
 } from '../../utils/tableColumnResize';
 
 interface HoveredDivider {
@@ -18,21 +19,49 @@ interface HoveredDivider {
   top: number;
   height: number;
   pointerY: number;
+  isRightEdge: boolean;
 }
 
 interface DragSession {
   table: HTMLTableElement;
   colIndex: number;
   startX: number;
-  colWidthsPx: number[];
+  tableWidthPx: number;
+  containerContentWidth: number;
+  baseColWidthsPx: number[];
+  basePcts: number[];
+  minColPct: number;
   top: number;
   height: number;
   latestPcts: number[] | null;
+  latestTotalWidthPx: number | null;
+  hadPresetTotalWidthPx: number | null;
   moved: boolean;
   hadPresetCols: boolean;
   colEls: HTMLElement[];
   rafId: number | null;
   pendingClientX: number | null;
+  pendingClientY: number | null;
+}
+
+function getResetContentBounds(table: HTMLTableElement) {
+  const resetEl = table.closest('.vditor-reset') as HTMLElement | null;
+  if (!resetEl) return null;
+  const style = window.getComputedStyle(resetEl);
+  const padLeft = parseFloat(style.paddingLeft) || 0;
+  const padRight = parseFloat(style.paddingRight) || 0;
+  const rect = resetEl.getBoundingClientRect();
+  const contentLeft = rect.left + padLeft;
+  const contentRight = rect.right - padRight;
+  return {
+    contentLeft,
+    contentRight,
+    contentWidth: Math.max(0, contentRight - contentLeft),
+  };
+}
+
+function notifyTableLayoutChanged(table: HTMLTableElement) {
+  window.dispatchEvent(new CustomEvent('markforge-table-layout-change', { detail: { table } }));
 }
 
 interface TableColumnResizeOverlayProps {
@@ -62,6 +91,8 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
   const hoveredRef = useRef<HoveredDivider | null>(null);
   const readyTableRef = useRef<HTMLTableElement | null>(null);
   const dragSessionRef = useRef<DragSession | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<number | null>(null);
   const onCommitRef = useRef(onCommitTableCols);
   onCommitRef.current = onCommitTableCols;
 
@@ -130,17 +161,27 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
         const visibleHeight = visibleBottom - visibleTop;
         if (visibleHeight < 12) continue;
 
-        let bestMatch: { colIndex: number; dividerX: number; dist: number } | null = null;
-        for (let i = 0; i < firstRow.cells.length - 1; i++) {
+        let bestMatch: { colIndex: number; dividerX: number; dist: number; isRightEdge: boolean } | null = null;
+        const contentBounds = getResetContentBounds(table);
+        const visibleLeft = contentBounds ? Math.max(clipRect.left, contentBounds.contentLeft) : clipRect.left;
+        const visibleRight = contentBounds ? Math.min(clipRect.right, contentBounds.contentRight) : clipRect.right;
+
+        for (let i = 0; i < firstRow.cells.length; i++) {
           const cellRect = firstRow.cells[i].getBoundingClientRect();
           const dividerX = cellRect.right;
+          if (dividerX < visibleLeft - 4 || dividerX > visibleRight + 6) continue;
           const dist = Math.abs(clientX - dividerX);
           const isStickySame =
             !overrideRadius && prevHovered?.table === table && prevHovered.colIndex === i;
           const radius = overrideRadius ?? (isStickySame ? STICKY_HIT_RADIUS_PX : HOVER_HIT_RADIUS_PX);
 
           if (dist <= radius && (!bestMatch || dist < bestMatch.dist)) {
-            bestMatch = { colIndex: i, dividerX, dist };
+            bestMatch = {
+              colIndex: i,
+              dividerX,
+              dist,
+              isRightEdge: i === firstRow.cells.length - 1,
+            };
           }
         }
 
@@ -152,6 +193,7 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
             top: visibleTop,
             height: visibleHeight,
             pointerY: clientY,
+            isRightEdge: bestMatch.isRightEdge,
           };
         }
       }
@@ -212,7 +254,7 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
       if (!dragSessionRef.current) clearHover();
     };
 
-    const applyDragFrame = (clientX: number) => {
+    const applyDragFrame = (clientX: number, clientY?: number) => {
       const session = dragSessionRef.current;
       if (!session) return;
 
@@ -221,37 +263,115 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
         session.moved = true;
       }
 
-      const widths = [...session.colWidthsPx];
-      const totalPx = widths.reduce((a, b) => a + b, 0) || 1;
-      const minColPx = Math.max(44, totalPx * 0.05);
-      const pairPx = widths[session.colIndex] + widths[session.colIndex + 1];
+      const isRightEdgeDrag = session.colIndex === session.colEls.length - 1;
+      let nextPcts: number[];
+      let labelText: string;
 
-      const nextLeftPx = Math.min(pairPx - minColPx, Math.max(minColPx, widths[session.colIndex] + dx));
-      widths[session.colIndex] = nextLeftPx;
-      widths[session.colIndex + 1] = pairPx - nextLeftPx;
+      if (isRightEdgeDrag) {
+        const nextWidthsPx = [...session.baseColWidthsPx];
+        const minLastW = TABLE_MIN_COL_WIDTH_PX;
+        nextWidthsPx[session.colIndex] = Math.max(minLastW, session.baseColWidthsPx[session.colIndex] + dx);
+        const rawSum = nextWidthsPx.reduce((a, b) => a + b, 0);
+        const minTableW = Math.max(
+          session.containerContentWidth,
+          session.colEls.length * TABLE_MIN_COL_WIDTH_PX
+        );
+        const targetTotalW = Math.max(minTableW, Math.round(rawSum));
+        const wideTotalW = targetTotalW > session.containerContentWidth + 4 ? targetTotalW : null;
+        const effectiveMinPct = Math.min(25, Math.max(2, (TABLE_MIN_COL_WIDTH_PX / targetTotalW) * 100));
+        nextPcts = normalizeColumnPercentages(nextWidthsPx, effectiveMinPct);
+        session.latestPcts = nextPcts;
+        session.latestTotalWidthPx = wideTotalW;
 
-      const nextPcts = normalizeColumnPercentages(widths, 5);
-      session.latestPcts = nextPcts;
-
-      // 拖拽过程中直接同步写回首行单元格百分比宽度（不使用 <colgroup>），保持零闪烁实时响应与 Lute 兼容
-      if (session.colEls.length === nextPcts.length) {
-        for (let i = 0; i < nextPcts.length; i++) {
-          session.colEls[i].style.width = `${nextPcts[i]}%`;
-        }
+        applyWidthsToTableElement(session.table, nextPcts, wideTotalW);
+        notifyTableLayoutChanged(session.table);
+        labelText = wideTotalW ? `表格总宽: ${wideTotalW}px (可横向滚动)` : `表格总宽: 自适应 100%`;
       } else {
-        applyWidthsToTableElement(session.table, nextPcts);
+        const rightBaseW = session.baseColWidthsPx[session.colIndex + 1];
+        const leftBaseW = session.baseColWidthsPx[session.colIndex];
+        const maxRightShrinkPx = Math.max(0, rightBaseW - TABLE_MIN_COL_WIDTH_PX);
+
+        if (dx > maxRightShrinkPx) {
+          // 当右侧邻列已达最低宽度且继续向右拖拽时，保持其余列宽不变、仅加宽当前列并顺势拓宽整表触发横向滚动条
+          const nextWidthsPx = [...session.baseColWidthsPx];
+          nextWidthsPx[session.colIndex] = leftBaseW + dx;
+          nextWidthsPx[session.colIndex + 1] = TABLE_MIN_COL_WIDTH_PX;
+          const targetTotalW = Math.round(
+            Math.max(session.tableWidthPx, session.containerContentWidth, nextWidthsPx.reduce((a, b) => a + b, 0))
+          );
+          const wideTotalW = targetTotalW > session.containerContentWidth + 4 ? targetTotalW : null;
+          const effectiveMinPct = Math.min(25, Math.max(2, (TABLE_MIN_COL_WIDTH_PX / targetTotalW) * 100));
+          nextPcts = normalizeColumnPercentages(nextWidthsPx, effectiveMinPct);
+          session.latestPcts = nextPcts;
+          session.latestTotalWidthPx = wideTotalW;
+
+          applyWidthsToTableElement(session.table, nextPcts, wideTotalW);
+          notifyTableLayoutChanged(session.table);
+          labelText = wideTotalW
+            ? `列 ${session.colIndex + 1} 加宽 · 总宽 ${targetTotalW}px (可横向滚动)`
+            : `列 ${session.colIndex + 1}: ${nextPcts[session.colIndex]}% | 列 ${session.colIndex + 2}: ${nextPcts[session.colIndex + 1]}%`;
+        } else {
+          const dxPct = (dx / Math.max(1, session.tableWidthPx)) * 100;
+          const pairPct = session.basePcts[session.colIndex] + session.basePcts[session.colIndex + 1];
+          const minPairMemberPct = Math.min(session.minColPct, Math.max(2, pairPct * 0.45));
+
+          const nextLeftPct =
+            Math.round(
+              Math.min(
+                pairPct - minPairMemberPct,
+                Math.max(minPairMemberPct, session.basePcts[session.colIndex] + dxPct)
+              ) * 10
+            ) / 10;
+          const nextRightPct = Math.round((pairPct - nextLeftPct) * 10) / 10;
+
+          nextPcts = [...session.basePcts];
+          nextPcts[session.colIndex] = nextLeftPct;
+          nextPcts[session.colIndex + 1] = nextRightPct;
+          session.latestPcts = nextPcts;
+          session.latestTotalWidthPx = session.hadPresetTotalWidthPx ?? (
+            session.tableWidthPx > session.containerContentWidth + 4 ? Math.round(session.tableWidthPx) : null
+          );
+
+          // 若本次拖拽曾跨过推宽阈值再缩回原总宽，需先恢复原总宽限制
+          const baseTotalW = session.latestTotalWidthPx;
+          if (session.table.offsetWidth > (baseTotalW ?? session.containerContentWidth) + 4) {
+            applyWidthsToTableElement(session.table, nextPcts, baseTotalW);
+            notifyTableLayoutChanged(session.table);
+          } else if (session.colEls.length === nextPcts.length) {
+            session.colEls[session.colIndex].style.width = `${nextLeftPct}%`;
+            session.colEls[session.colIndex + 1].style.width = `${nextRightPct}%`;
+          } else {
+            applyWidthsToTableElement(session.table, nextPcts, baseTotalW);
+          }
+          labelText = `列 ${session.colIndex + 1}: ${nextPcts[session.colIndex]}% | 列 ${session.colIndex + 2}: ${nextPcts[session.colIndex + 1]}%`;
+        }
       }
+
+      const tRect = session.table.getBoundingClientRect();
+      const clipRect = getClipBounds();
+      const liveTop = clipRect ? Math.max(tRect.top, clipRect.top) : tRect.top;
+      const liveBottom = clipRect ? Math.min(tRect.bottom, clipRect.bottom) : tRect.bottom;
+      const liveHeight = Math.max(12, liveBottom - liveTop);
+      session.top = liveTop;
+      session.height = liveHeight;
 
       const updatedCell = session.table.rows?.[0]?.cells?.[session.colIndex];
       const liveX = updatedCell ? updatedCell.getBoundingClientRect().right : clientX;
 
       if (guideLineRef.current) {
         guideLineRef.current.style.left = `${liveX - 9}px`;
+        guideLineRef.current.style.top = `${liveTop}px`;
+        guideLineRef.current.style.height = `${liveHeight}px`;
+      }
+      if (gripPillRef.current && clientY !== undefined) {
+        const clampedRelY = Math.max(14, Math.min(liveHeight - 14, clientY - liveTop));
+        gripPillRef.current.style.top = `${clampedRelY - 14}px`;
       }
       if (labelPillRef.current) {
-        const clampedX = Math.max(85, Math.min(window.innerWidth - 185, liveX));
+        const clampedX = Math.max(95, Math.min(window.innerWidth - 185, liveX));
         labelPillRef.current.style.left = `${clampedX}px`;
-        labelPillRef.current.textContent = `列 ${session.colIndex + 1}: ${nextPcts[session.colIndex]}% | 列 ${session.colIndex + 2}: ${nextPcts[session.colIndex + 1]}%`;
+        labelPillRef.current.style.top = `${Math.max(48, liveTop - 32)}px`;
+        labelPillRef.current.textContent = labelText;
       }
     };
 
@@ -268,16 +388,33 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
 
       e.preventDefault();
       e.stopPropagation();
+      suppressNextClickRef.current = true;
+      if (suppressClickTimerRef.current !== null) {
+        clearTimeout(suppressClickTimerRef.current);
+        suppressClickTimerRef.current = null;
+      }
+      try {
+        window.getSelection()?.removeAllRanges();
+      } catch {}
 
       const colWidthsPx = Array.from(firstRow.cells).map(cell =>
-        Math.max(40, cell.getBoundingClientRect().width)
+        Math.max(28, cell.getBoundingClientRect().width)
       );
-      const initialPcts = normalizeColumnPercentages(colWidthsPx, 5);
+      const tableWidthPx = colWidthsPx.reduce((acc, w) => acc + w, 0) || 1;
+      const contentBounds = getResetContentBounds(table);
+      const containerContentWidth = contentBounds?.contentWidth || tableWidthPx;
+      const minColPct = Math.min(25, Math.max(2, (TABLE_MIN_COL_WIDTH_PX / tableWidthPx) * 100));
+      const initialPcts = normalizeColumnPercentages(colWidthsPx, minColPct);
 
       const hadPresetCols = table.hasAttribute('data-mf-cols');
+      const presetWidthAttr = table.getAttribute('data-mf-table-width');
+      const hadPresetTotalWidthPx = presetWidthAttr ? Number.parseInt(presetWidthAttr, 10) || null : null;
+      const initialTotalWidthPx =
+        tableWidthPx > containerContentWidth + 4 ? Math.round(tableWidthPx) : hadPresetTotalWidthPx;
 
-      // 拖拽起手即初始化首行单元格宽度并缓存引用（不插入 <colgroup>）
-      applyWidthsToTableElement(table, initialPcts);
+      // 拖拽起手即锁定当前表格总宽与首行百分比（不收缩宽表，也不插入 <colgroup>）
+      applyWidthsToTableElement(table, initialPcts, initialTotalWidthPx);
+      notifyTableLayoutChanged(table);
       const colEls = Array.from(firstRow.cells) as HTMLElement[];
 
       hoveredRef.current = hit;
@@ -288,15 +425,22 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
         table,
         colIndex,
         startX: e.clientX,
-        colWidthsPx,
+        tableWidthPx,
+        containerContentWidth,
+        baseColWidthsPx: colWidthsPx,
+        basePcts: initialPcts,
+        minColPct,
         top,
         height,
         latestPcts: initialPcts,
+        latestTotalWidthPx: initialTotalWidthPx,
+        hadPresetTotalWidthPx,
         moved: false,
         hadPresetCols,
         colEls,
         rafId: null,
         pendingClientX: null,
+        pendingClientY: e.clientY,
       };
       setIsDragging(true);
       document.body.classList.add('mf-col-resizing-active');
@@ -305,11 +449,18 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
       requestAnimationFrame(() => {
         if (guideLineRef.current) {
           guideLineRef.current.style.left = `${x - 9}px`;
+          guideLineRef.current.style.top = `${top}px`;
+          guideLineRef.current.style.height = `${height}px`;
         }
         if (labelPillRef.current) {
-          const clampedX = Math.max(85, Math.min(window.innerWidth - 185, x));
+          const clampedX = Math.max(95, Math.min(window.innerWidth - 185, x));
           labelPillRef.current.style.left = `${clampedX}px`;
-          labelPillRef.current.textContent = `列 ${colIndex + 1}: ${initialPcts[colIndex]}% | 列 ${colIndex + 2}: ${initialPcts[colIndex + 1]}%`;
+          labelPillRef.current.style.top = `${Math.max(48, top - 32)}px`;
+          labelPillRef.current.textContent = hit.isRightEdge
+            ? initialTotalWidthPx
+              ? `表格总宽: ${initialTotalWidthPx}px (可横向滚动)`
+              : `表格总宽: 自适应 100%`
+            : `列 ${colIndex + 1}: ${initialPcts[colIndex]}% | 列 ${colIndex + 2}: ${initialPcts[colIndex + 1]}%`;
         }
       });
 
@@ -317,13 +468,14 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
         const session = dragSessionRef.current;
         if (!session) return;
         session.pendingClientX = moveEv.clientX;
+        session.pendingClientY = moveEv.clientY;
         if (session.rafId !== null) return;
         session.rafId = requestAnimationFrame(() => {
           const s = dragSessionRef.current;
           if (!s) return;
           s.rafId = null;
           if (s.pendingClientX !== null) {
-            applyDragFrame(s.pendingClientX);
+            applyDragFrame(s.pendingClientX, s.pendingClientY ?? undefined);
           }
         });
       };
@@ -339,19 +491,36 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
           cancelAnimationFrame(session.rafId);
           session.rafId = null;
           if (session.pendingClientX !== null) {
-            applyDragFrame(session.pendingClientX);
+            applyDragFrame(session.pendingClientX, session.pendingClientY ?? undefined);
           }
         }
         dragSessionRef.current = null;
         setIsDragging(false);
 
+        const resetEl = session?.table?.closest?.('.vditor-reset') as HTMLElement | null;
+        const savedScrollTop = resetEl ? resetEl.scrollTop : null;
+
         if (session?.moved && session.latestPcts) {
-          persistTableColsToDom(session.table, session.latestPcts);
+          persistTableColsToDom(session.table, session.latestPcts, session.latestTotalWidthPx);
+          notifyTableLayoutChanged(session.table);
           onCommitRef.current();
         } else if (session && !session.moved && !session.hadPresetCols) {
           // 仅按下未拖动时保持原有表格列宽状态（若原本无自定义列宽则还原）
           applyWidthsToTableElement(session.table, null);
+          notifyTableLayoutChanged(session.table);
         }
+        if (resetEl && savedScrollTop !== null) {
+          resetEl.scrollTop = savedScrollTop;
+          requestAnimationFrame(() => {
+            if (resetEl && Math.abs(resetEl.scrollTop - savedScrollTop) > 2) {
+              resetEl.scrollTop = savedScrollTop;
+            }
+          });
+        }
+        suppressClickTimerRef.current = window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+          suppressClickTimerRef.current = null;
+        }, 120);
         clearHover();
       };
 
@@ -360,25 +529,44 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
       window.addEventListener('blur', finishDrag, true);
     };
 
+    const handleClickCapture = (e: MouseEvent) => {
+      if (!suppressNextClickRef.current) return;
+      suppressNextClickRef.current = false;
+      if (suppressClickTimerRef.current !== null) {
+        clearTimeout(suppressClickTimerRef.current);
+        suppressClickTimerRef.current = null;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+
     const handleDoubleClickCapture = (e: MouseEvent) => {
       const hit = computeDividerAtPoint(e.clientX, e.clientY, CLICK_HIT_RADIUS_PX);
       if (!hit) return;
       e.preventDefault();
       e.stopPropagation();
       persistTableColsToDom(hit.table, null);
+      notifyTableLayoutChanged(hit.table);
       clearHover();
       onCommitRef.current();
     };
 
     container.addEventListener('mousemove', handleMouseMove, { passive: true });
     container.addEventListener('mousedown', handleMouseDownCapture, true);
+    window.addEventListener('click', handleClickCapture, true);
     container.addEventListener('dblclick', handleDoubleClickCapture, true);
     container.addEventListener('mouseleave', handleMouseLeave);
     container.addEventListener('scroll', handleScroll, true);
 
     return () => {
+      if (suppressClickTimerRef.current !== null) {
+        clearTimeout(suppressClickTimerRef.current);
+        suppressClickTimerRef.current = null;
+      }
       container.removeEventListener('mousemove', handleMouseMove);
       container.removeEventListener('mousedown', handleMouseDownCapture, true);
+      window.removeEventListener('click', handleClickCapture, true);
       container.removeEventListener('dblclick', handleDoubleClickCapture, true);
       container.removeEventListener('mouseleave', handleMouseLeave);
       container.removeEventListener('scroll', handleScroll, true);
@@ -409,8 +597,8 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
         <div
           className={`relative h-full transition-colors ${
             isDragging
-              ? 'w-[2.5px] bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.9)]'
-              : 'w-[2px] bg-sky-400/80'
+              ? 'w-[2px] bg-sky-600 dark:bg-sky-400 dark:shadow-[0_0_8px_rgba(56,189,248,0.85)]'
+              : 'w-[2px] bg-sky-600/75 dark:bg-sky-400/80'
           }`}
         >
           <div
@@ -418,8 +606,8 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
             style={{ top: `${initialGripTop}px` }}
             className={`absolute left-1/2 -translate-x-1/2 w-[6px] h-[28px] rounded-full border transition-colors ${
               isDragging
-                ? 'bg-sky-300 border-white/80 shadow-[0_0_8px_rgba(56,189,248,0.95)]'
-                : 'bg-sky-400 border-sky-200/80 shadow-sm'
+                ? 'bg-sky-600 dark:bg-sky-300 border-white dark:border-white/85 shadow-md dark:shadow-[0_0_8px_rgba(56,189,248,0.9)]'
+                : 'bg-sky-600 dark:bg-sky-400 border-white/90 dark:border-sky-200/80 shadow-sm'
             }`}
           />
         </div>
@@ -431,11 +619,11 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
           style={{
             position: 'fixed',
             left: `${Math.max(85, Math.min(window.innerWidth - 185, hovered.x))}px`,
-            top: `${Math.max(48, hovered.top - 30)}px`,
+            top: `${Math.max(48, hovered.top - 32)}px`,
             transform: 'translateX(-50%)',
-            zIndex: 60,
+            zIndex: 99999,
           }}
-          className="px-2.5 py-0.5 rounded-md bg-zinc-900/95 text-sky-300 border border-sky-500/40 shadow-lg text-[11px] font-mono whitespace-nowrap pointer-events-none"
+          className="px-2.5 py-0.5 rounded-md bg-white/95 dark:bg-zinc-900/95 text-sky-700 dark:text-sky-300 border border-slate-300 dark:border-sky-500/40 shadow-lg text-[11px] font-mono font-medium whitespace-nowrap pointer-events-none"
         />
       )}
     </>

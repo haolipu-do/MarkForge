@@ -3,9 +3,12 @@
  * @description 纯文本（.txt / .log）查看与安全编辑组件，默认启用只读保护并支持行号、自动换行、字号缩放、GBK/UTF-8 编码重解码、大文件分页及页内查找替换
  * @module 纯文本查看器模块
  */
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import {
+  AlertTriangle,
+  Braces,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +17,7 @@ import {
   FileCode2,
   ListOrdered,
   Lock,
+  Minimize2,
   Minus,
   Plus,
   Search,
@@ -23,11 +27,44 @@ import {
 import { EditorFindBar } from './EditorFindBar';
 import { CloseButton } from './ui/CloseButton';
 import { analyzeMarkdownContent, type MarkdownStats } from '../utils/markdownStats';
-import { getPlainTextBadgeLabel } from '../utils/fileTypes';
+import { getDocumentBadgeLabel, isJsonFile } from '../utils/fileTypes';
+import {
+  minifyJson,
+  parseAndFormatJson,
+  tokenizeJsonLines,
+  type JsonToken,
+} from '../utils/jsonHighlight';
 
 const LINES_PER_PAGE = 2000;
 const AUTO_PAGE_THRESHOLD = 4000;
 const MAX_FULL_EXPAND_LINES = 20000;
+const MAX_JSON_EDIT_HIGHLIGHT_LINES = 12000;
+
+function getJsonTokenClassName(tok: JsonToken): string | null {
+  if (tok.type === 'whitespace' || tok.type === 'plain') return null;
+  if (tok.type === 'bracket') {
+    const idx = Math.max(0, tok.depth ?? 0) % 6;
+    return `mf-json-bracket--${idx}`;
+  }
+  if (tok.type === 'key') {
+    const idx = Math.max(0, (tok.depth ?? 1) - 1) % 6;
+    return `mf-json-key--${idx}`;
+  }
+  return `mf-json-token--${tok.type}`;
+}
+
+function renderJsonTokens(tokens: JsonToken[]): React.ReactNode {
+  return tokens.map((tok, idx) => {
+    const cls = getJsonTokenClassName(tok);
+    return cls ? (
+      <span key={idx} className={cls}>
+        {tok.text}
+      </span>
+    ) : (
+      <React.Fragment key={idx}>{tok.text}</React.Fragment>
+    );
+  });
+}
 
 export interface TxtViewerProps {
   /** 当前标签页 ID */
@@ -89,6 +126,8 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
     return Number.isFinite(raw) && raw >= 12 && raw <= 22 ? raw : 14;
   });
   const [copied, setCopied] = useState(false);
+  const [jsonRawView, setJsonRawView] = useState(false);
+  const [forcePrettyLarge, setForcePrettyLarge] = useState(false);
 
   // 大文件分页状态
   const [currentPage, setCurrentPage] = useState(1);
@@ -108,12 +147,54 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
 
   const viewerScrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editBackdropRef = useRef<HTMLDivElement>(null);
   const editFindInputRef = useRef<HTMLInputElement>(null);
   const restoredTabRef = useRef<string | null>(null);
 
-  const badgeLabel = getPlainTextBadgeLabel(filePath || fileName);
-  const lines = useMemo(() => (value === '' ? [''] : value.split(/\r?\n/)), [value]);
-  const lineCount = value === '' ? 0 : lines.length;
+  const isJson = isJsonFile(filePath || fileName);
+  const badgeLabel = getDocumentBadgeLabel(filePath || fileName);
+
+  const jsonAnalysis = useMemo(() => {
+    if (!isJson) return null;
+    return parseAndFormatJson(value, { force: forcePrettyLarge });
+  }, [isJson, value, forcePrettyLarge]);
+
+  const displayValue = useMemo(() => {
+    if (
+      isJson &&
+      readOnly &&
+      !jsonRawView &&
+      jsonAnalysis &&
+      jsonAnalysis.isValid &&
+      !jsonAnalysis.skippedAutoFormat
+    ) {
+      return jsonAnalysis.formatted;
+    }
+    return value;
+  }, [isJson, readOnly, jsonRawView, jsonAnalysis, value]);
+
+  const lines = useMemo(() => (displayValue === '' ? [''] : displayValue.split(/\r?\n/)), [displayValue]);
+  const lineCount = displayValue === '' ? 0 : lines.length;
+  const lineHeightPx = Math.round(fontSize * 1.65);
+
+  const shouldUseJsonEditOverlay =
+    isJson && !readOnly && lines.length <= MAX_JSON_EDIT_HIGHLIGHT_LINES;
+
+  const tokenizedJsonLines = useMemo(() => {
+    if (!isJson) return null;
+    if (!readOnly && lines.length > MAX_JSON_EDIT_HIGHLIGHT_LINES) return null;
+    return tokenizeJsonLines(lines);
+  }, [isJson, readOnly, lines]);
+
+  // 保持编辑态彩色背景层与透明 textarea 滚动严格同步
+  useLayoutEffect(() => {
+    if (!shouldUseJsonEditOverlay) return;
+    const ta = textareaRef.current;
+    const backdrop = editBackdropRef.current;
+    if (!ta || !backdrop) return;
+    backdrop.scrollTop = ta.scrollTop;
+    backdrop.scrollLeft = ta.scrollLeft;
+  }, [shouldUseJsonEditOverlay, value, wordWrap, fontSize, showLineNumbers]);
 
   const shouldAutoPage = readOnly && !forceShowAll && lines.length > AUTO_PAGE_THRESHOLD;
   const totalPages = shouldAutoPage ? Math.max(1, Math.ceil(lines.length / LINES_PER_PAGE)) : 1;
@@ -246,6 +327,9 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
       } else if (key === 'h' && !e.shiftKey) {
         e.preventDefault();
         if (readOnly) {
+          if (isJson && !jsonRawView && jsonAnalysis?.isValid && jsonAnalysis.wasFormatted) {
+            onChange(jsonAnalysis.formatted);
+          }
           setReadOnly(false);
           setFindOpen(false);
           setEditFindOpen(true);
@@ -260,26 +344,80 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [readOnly]);
+  }, [readOnly, isJson, jsonRawView, jsonAnalysis, onChange]);
 
   const handleToggleMode = useCallback(() => {
     setReadOnly(prev => {
       const next = !prev;
+      if (prev && isJson && !jsonRawView && jsonAnalysis?.isValid && jsonAnalysis.wasFormatted) {
+        // 解锁编辑时若当前处于展示态自动美化视图，将美化内容带入编辑区
+        onChange(jsonAnalysis.formatted);
+      }
       setFindOpen(false);
       setEditFindOpen(false);
       return next;
     });
-  }, []);
+  }, [isJson, jsonRawView, jsonAnalysis, onChange]);
+
+  const handleFormatJson = useCallback(() => {
+    if (!isJson) return;
+    setForcePrettyLarge(true);
+    setJsonRawView(false);
+    const res = parseAndFormatJson(value, { force: true });
+    if (res.isValid && res.formatted !== value.replace(/\r\n/g, '\n')) {
+      onChange(res.formatted);
+    } else if (res.isValid && res.formatted !== value) {
+      onChange(res.formatted);
+    }
+  }, [isJson, value, onChange]);
+
+  const handleMinifyJson = useCallback(() => {
+    if (!isJson) return;
+    const res = minifyJson(value);
+    if (res.isValid) {
+      setJsonRawView(true);
+      onChange(res.minified);
+    }
+  }, [isJson, value, onChange]);
+
+  const handleJumpToJsonErrorLine = useCallback(() => {
+    if (!jsonAnalysis?.errorLine) return;
+    const targetLine = jsonAnalysis.errorLine;
+    if (readOnly) {
+      if (shouldAutoPage) {
+        const targetPage = Math.max(1, Math.min(totalPages, Math.ceil(targetLine / LINES_PER_PAGE)));
+        setCurrentPage(targetPage);
+      }
+      requestAnimationFrame(() => {
+        const container = viewerScrollRef.current;
+        if (!container) return;
+        const lineInPage = shouldAutoPage ? (targetLine - 1) % LINES_PER_PAGE : targetLine - 1;
+        const approxLineHeight = fontSize * 1.65;
+        container.scrollTo({
+          top: Math.max(0, lineInPage * approxLineHeight - container.clientHeight / 3),
+          behavior: 'smooth',
+        });
+      });
+    } else if (textareaRef.current) {
+      const ta = textareaRef.current;
+      const approxLineHeight = fontSize * 1.65;
+      ta.focus();
+      ta.scrollTo({
+        top: Math.max(0, (targetLine - 1) * approxLineHeight - ta.clientHeight / 3),
+        behavior: 'smooth',
+      });
+    }
+  }, [jsonAnalysis?.errorLine, readOnly, shouldAutoPage, totalPages, fontSize]);
 
   const handleCopyAll = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(displayValue);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
       // 忽略剪贴板写入拒绝异常
     }
-  }, [value]);
+  }, [displayValue]);
 
   const scrollThrottleRef = useRef<number | null>(null);
   const handleScroll = useCallback(
@@ -307,12 +445,18 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
 
   return (
     <div className="relative flex flex-col w-full h-full bg-[var(--bg-canvas)] text-[var(--text-primary)] select-text">
-      {/* 顶部纯文本工具栏 */}
+      {/* 顶部纯文本 / JSON 工具栏 */}
       <div className="h-10 shrink-0 px-3 flex items-center justify-between gap-2 bg-[var(--bg-toolbar)] border-b border-[var(--border-subtle)] text-xs select-none overflow-x-auto">
         <div className="flex items-center gap-2 shrink-0">
-          <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
-            {badgeLabel} 纯文本
-          </span>
+          {isJson ? (
+            <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
+              JSON 高亮
+            </span>
+          ) : (
+            <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+              {badgeLabel} 纯文本
+            </span>
+          )}
 
           <button
             type="button"
@@ -328,13 +472,102 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
             <span>{readOnly ? '只读查看 · 解锁编辑' : '编辑中 · 锁定只读'}</span>
           </button>
 
+          {isJson && jsonAnalysis && (
+            jsonAnalysis.isValid ? (
+              jsonAnalysis.skippedAutoFormat ? (
+                <button
+                  type="button"
+                  onClick={() => setForcePrettyLarge(true)}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-300 text-[11px] hover:bg-amber-500/25 transition-colors"
+                  title="文件超过 5MB，已跳过冷启动自动格式化，点击立即美化"
+                >
+                  <Braces className="w-3 h-3" />
+                  <span>大文件未自动格式化 · 点击美化</span>
+                </button>
+              ) : (
+                <span
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 dark:text-emerald-300 text-[11px]"
+                  title={
+                    readOnly && jsonAnalysis.wasFormatted && !jsonRawView
+                      ? '已为你自动美化并高亮展示（未修改原文件）'
+                      : 'JSON 语法校验通过'
+                  }
+                >
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>
+                    {readOnly && jsonAnalysis.wasFormatted && !jsonRawView ? '已自动美化' : 'JSON 有效'}
+                  </span>
+                </span>
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={handleJumpToJsonErrorLine}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/35 text-rose-600 dark:text-rose-300 text-[11px] hover:bg-rose-500/25 transition-colors cursor-pointer"
+                title={jsonAnalysis.errorMessage || 'JSON 语法错误'}
+              >
+                <AlertTriangle className="w-3 h-3" />
+                <span>
+                  语法错误
+                  {jsonAnalysis.errorLine
+                    ? ` L${jsonAnalysis.errorLine}${jsonAnalysis.errorColumn ? `:${jsonAnalysis.errorColumn}` : ''}`
+                    : ''}
+                </span>
+              </button>
+            )
+          )}
+
           <span className="text-[11px] text-[var(--text-muted)] tabular-nums pl-1">
             共 {lineCount.toLocaleString()} 行
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {readOnly && (
+          {isJson && (
+            <>
+              {readOnly && jsonAnalysis?.isValid && jsonAnalysis.wasFormatted && (
+                <button
+                  type="button"
+                  onClick={() => setJsonRawView(v => !v)}
+                  className={`px-2 py-1 rounded-md border text-[11px] transition-colors ${
+                    jsonRawView
+                      ? 'bg-[var(--bg-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title={jsonRawView ? '当前查看原文件文本，点击切换回美化视图' : '查看磁盘原始文本'}
+                >
+                  {jsonRawView ? '看美化' : '看原文'}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={!jsonAnalysis?.isValid}
+                onClick={handleFormatJson}
+                className="flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-cyan-500/10 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title={
+                  readOnly && jsonAnalysis?.wasFormatted
+                    ? '将当前美化格式写入文件并保存'
+                    : '按 2 空格缩进格式化 JSON'
+                }
+              >
+                <Braces className="w-3.5 h-3.5" />
+                <span>{readOnly && jsonAnalysis?.wasFormatted ? '格式化写回' : '格式化'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!jsonAnalysis?.isValid}
+                onClick={handleMinifyJson}
+                className="flex items-center gap-1 px-2 py-1 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                title="压缩为紧凑单行 JSON"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>压缩</span>
+              </button>
+            </>
+          )}
+          {(readOnly || isJson) && (
             <button
               type="button"
               onClick={toggleLineNumbers}
@@ -441,7 +674,7 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
               type="button"
               onClick={onConvertToMarkdown}
               className="flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-sky-500/10 hover:text-sky-600 dark:hover:text-sky-300 hover:border-sky-500/30 transition-colors"
-              title="将当前文本复制为新的 .md 标签页进行排版（不改动原 TXT 文件）"
+              title="将当前内容复制为新的 .md 标签页进行排版（不改动原文件）"
             >
               <FileCode2 className="w-3.5 h-3.5" />
               <span>转为 MD</span>
@@ -505,7 +738,7 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
           onClose={() => setFindOpen(false)}
           showReplaceInitially={false}
           focusTrigger={findFocusTrigger}
-          contentVersion={`${value.length}-${safePage}-${forceShowAll ? 1 : 0}`}
+          contentVersion={`${displayValue.length}-${safePage}-${forceShowAll ? 1 : 0}-${jsonRawView ? 1 : 0}`}
           getEditorContainer={() => viewerScrollRef.current}
           onReplaceAll={() => 0}
           onSyncAfterReplace={() => {}}
@@ -515,7 +748,7 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
       {/* 编辑模式：内嵌查找与替换浮窗 */}
       {!readOnly && editFindOpen && (
         <div
-          className="absolute top-12 right-6 z-40 flex items-start gap-1.5 p-2 rounded-xl bg-[var(--bg-card)]/95 border border-[var(--border-strong)] shadow-2xl backdrop-blur-md text-xs"
+          className="absolute top-12 right-6 z-40 flex items-start gap-1.5 p-2 rounded-xl bg-white/95 dark:bg-zinc-900/95 border border-[var(--border-strong)] shadow-2xl backdrop-blur-md text-xs"
           onMouseDown={e => e.stopPropagation()}
         >
           <button
@@ -648,24 +881,129 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
               counterReset: `txt-line ${startLineOffset}`,
             }}
           >
-            {visibleLines.map((line, idx) => (
-              <div key={startLineOffset + idx} className="mf-txt-line">
-                {line.length > 0 ? line : <br />}
-              </div>
-            ))}
+            {visibleLines.map((line, idx) => {
+              const absLineIdx = startLineOffset + idx;
+              const absLineNo = absLineIdx + 1;
+              const isErrorLine = isJson && jsonAnalysis && !jsonAnalysis.isValid && jsonAnalysis.errorLine === absLineNo;
+              const lineTokens = tokenizedJsonLines?.[absLineIdx];
+              return (
+                <div
+                  key={absLineIdx}
+                  className={`mf-txt-line ${isErrorLine ? 'mf-txt-line--error' : ''}`}
+                >
+                  {line.length === 0 ? (
+                    <br />
+                  ) : lineTokens ? (
+                    renderJsonTokens(lineTokens)
+                  ) : (
+                    line
+                  )}
+                </div>
+              );
+            })}
           </div>
+        </div>
+      ) : shouldUseJsonEditOverlay ? (
+        <div className="mf-json-editor-stage">
+          <div
+            ref={editBackdropRef}
+            aria-hidden="true"
+            className={`mf-json-editor-backdrop mf-json-editor-metrics ${
+              wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+            }`}
+            style={{
+              fontSize: `${fontSize}px`,
+              lineHeight: `${lineHeightPx}px`,
+              padding: `16px 20px 16px ${showLineNumbers ? 68 : 16}px`,
+            }}
+          >
+            <div className={`mf-json-editor-lines ${showLineNumbers ? 'mf-json-editor-lines--numbered' : ''}`}>
+              {lines.map((line, idx) => {
+                const isErrorLine = jsonAnalysis && !jsonAnalysis.isValid && jsonAnalysis.errorLine === idx + 1;
+                const lineTokens = tokenizedJsonLines?.[idx];
+                return (
+                  <div
+                    key={idx}
+                    className={`mf-json-editor-line ${isErrorLine ? 'mf-txt-line--error' : ''}`}
+                    style={{ minHeight: `${lineHeightPx}px` }}
+                  >
+                    {line.length === 0 ? (
+                      <br />
+                    ) : lineTokens ? (
+                      renderJsonTokens(lineTokens)
+                    ) : (
+                      line
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <textarea
+            ref={textareaRef}
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Tab' && !e.shiftKey) {
+                e.preventDefault();
+                const ta = e.currentTarget;
+                const start = ta.selectionStart;
+                const end = ta.selectionEnd;
+                const nextVal = value.slice(0, start) + '  ' + value.slice(end);
+                onChange(nextVal);
+                requestAnimationFrame(() => {
+                  ta.selectionStart = start + 2;
+                  ta.selectionEnd = start + 2;
+                });
+              }
+            }}
+            onScroll={e => {
+              const ta = e.currentTarget;
+              if (editBackdropRef.current) {
+                editBackdropRef.current.scrollTop = ta.scrollTop;
+                editBackdropRef.current.scrollLeft = ta.scrollLeft;
+              }
+              handleScroll(e);
+            }}
+            spellCheck={false}
+            wrap={wordWrap ? 'soft' : 'off'}
+            style={{
+              fontSize: `${fontSize}px`,
+              lineHeight: `${lineHeightPx}px`,
+              padding: `16px 20px 16px ${showLineNumbers ? 68 : 16}px`,
+            }}
+            className={`mf-json-editor-textarea mf-json-editor-metrics ${
+              wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+            }`}
+            placeholder="在此输入 JSON 内容..."
+          />
         </div>
       ) : (
         <textarea
           ref={textareaRef}
           value={value}
           onChange={e => onChange(e.target.value)}
+          onKeyDown={e => {
+            if (isJson && e.key === 'Tab' && !e.shiftKey) {
+              e.preventDefault();
+              const ta = e.currentTarget;
+              const start = ta.selectionStart;
+              const end = ta.selectionEnd;
+              const nextVal = value.slice(0, start) + '  ' + value.slice(end);
+              onChange(nextVal);
+              requestAnimationFrame(() => {
+                ta.selectionStart = start + 2;
+                ta.selectionEnd = start + 2;
+              });
+            }
+          }}
           onScroll={handleScroll}
           spellCheck={false}
           wrap={wordWrap ? 'soft' : 'off'}
           style={{ fontSize: `${fontSize}px` }}
           className="mf-txt-textarea flex-1 w-full h-full resize-none outline-none border-0 px-6 py-4 bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-auto"
-          placeholder="在此输入纯文本内容..."
+          placeholder={isJson ? '在此输入 JSON 内容...' : '在此输入纯文本内容...'}
         />
       )}
     </div>

@@ -3,18 +3,26 @@
  * @description 正文 Markdown 排版核心样式：100% 满宽表格、专注/打字机模式、源码模式文本域及公式/引用卡片渲染
  * @module 全局样式架构
  */
-/* 高对比度锐利表格样式（默认 100% 满宽） */
+/* 高对比度锐利表格样式（默认撑满可视宽度，宽表按列最低宽度横向展开并支持底部滚动） */
 .vditor-reset table {
   display: table !important;
-  width: 100% !important;
+  max-width: none !important;
   table-layout: auto !important;
   word-break: normal !important;
 }
 
+.vditor-reset table:not([data-mf-cols]) {
+  width: max-content !important;
+  min-width: 100% !important;
+}
+
 .vditor-reset th,
 .vditor-reset td {
+  min-width: 130px !important;
+  max-width: 440px !important;
   white-space: normal !important;
   word-break: break-word !important;
+  box-sizing: border-box !important;
 }
 
 .vditor-reset th code,
@@ -28,11 +36,12 @@
 
 .vditor-reset table[data-mf-cols] {
   table-layout: fixed !important;
-  width: 100% !important;
 }
 
 .vditor-reset table[data-mf-cols] th,
 .vditor-reset table[data-mf-cols] td {
+  min-width: 130px !important;
+  max-width: none !important;
   overflow-wrap: anywhere !important;
   word-break: break-word !important;
 }
@@ -54,7 +63,6 @@ body.mf-col-resizing-active * {
 
 html.dark .vditor-reset table {
   border-collapse: collapse !important;
-  width: 100% !important;
   margin: 16px 0 !important;
   border: 1px solid var(--border-strong) !important;
   background-color: #1a1a20 !important;
@@ -70,54 +78,72 @@ html.dark .vditor-reset td {
 }
 
 html.dark .vditor-reset th {
-  background-color: #24242c !important;
+  background-color: #2b2e3a !important;
+  border-bottom: 2px solid #52525b !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 }
 
-html.dark .vditor-reset tr:nth-child(even) td {
-  background-color: #16161b !important;
+html.dark .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: #181920 !important;
+}
+
+html.dark .vditor-reset tbody tr:nth-child(even) td {
+  background-color: #22242d !important;
+}
+
+html.dark .vditor-reset tbody tr:hover td {
+  background-color: #1e2d3d !important;
 }
 
 html.dark .vditor-reset td:focus,
 html.dark .vditor-reset th:focus {
   outline: 2px solid #38bdf8 !important;
   outline-offset: -2px !important;
-  background-color: rgba(56, 189, 248, 0.12) !important;
+  background-color: rgba(56, 189, 248, 0.14) !important;
 }
 
 html:not(.dark) .vditor-reset table {
   border-collapse: collapse !important;
-  width: 100% !important;
   margin: 16px 0 !important;
-  border: 1px solid #cbd5e1 !important;
+  border: 1px solid #94a3b8 !important;
   background-color: #ffffff !important;
   border-radius: 6px !important;
   overflow: hidden !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
 }
 
 html:not(.dark) .vditor-reset th,
 html:not(.dark) .vditor-reset td {
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid #cbd5e1 !important;
   padding: 8px 14px !important;
-  color: #1e293b !important;
+  color: #0f172a !important;
 }
 
 html:not(.dark) .vditor-reset th {
-  background-color: #f8fafc !important;
+  background-color: #dce6f2 !important;
+  border-bottom: 2px solid #94a3b8 !important;
   color: #0f172a !important;
   font-weight: 600 !important;
 }
 
-html:not(.dark) .vditor-reset tr:nth-child(even) td {
-  background-color: #f8fafc !important;
+html:not(.dark) .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) .vditor-reset tbody tr:nth-child(even) td {
+  background-color: #edf2f8 !important;
+}
+
+html:not(.dark) .vditor-reset tbody tr:hover td {
+  background-color: #dff0fe !important;
 }
 
 html:not(.dark) .vditor-reset td:focus,
 html:not(.dark) .vditor-reset th:focus {
   outline: 2px solid #0284c7 !important;
   outline-offset: -2px !important;
-  background-color: rgba(2, 132, 199, 0.08) !important;
+  background-color: rgba(2, 132, 199, 0.1) !important;
 }
 
 /* 充足正文排版宽度与底部留白（防止文字裁切） */
@@ -136,6 +162,10 @@ html:not(.dark) .vditor-reset th:focus {
 .vditor-ir .vditor-reset > * {
   content-visibility: auto;
   contain-intrinsic-size: auto 44px;
+}
+
+.vditor-reset.mf-reveal-cv > * {
+  content-visibility: visible !important;
 }
 
 .vditor-reset > p,
@@ -198,22 +228,24 @@ html:not(.dark) .vditor-reset h2 {
 }
 
 /* 行内代码 (`code:not(pre code)`) */
-html.dark .vditor-reset code:not(pre code) {
-  background-color: #27273a !important;
+html.dark .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: rgba(255, 255, 255, 0.09) !important;
   color: #f472b6 !important;
-  border: 1px solid #3f3f46 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   font-family: var(--font-mono) !important;
-  padding: 2px 6px !important;
+  padding: 1.5px 6px !important;
+  margin: 0 2px !important;
   border-radius: 4px !important;
   font-size: 13px !important;
 }
 
-html:not(.dark) .vditor-reset code:not(pre code) {
-  background-color: #f1f5f9 !important;
-  color: #0284c7 !important;
-  border: 1px solid #e2e8f0 !important;
+html:not(.dark) .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+  color: #be185d !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
   font-family: var(--font-mono) !important;
-  padding: 2px 6px !important;
+  padding: 1.5px 6px !important;
+  margin: 0 2px !important;
   border-radius: 4px !important;
   font-weight: 500 !important;
   font-size: 13px !important;
@@ -230,8 +262,11 @@ html.dark .vditor-reset blockquote {
 
 html:not(.dark) .vditor-reset blockquote {
   border-left: 4px solid #0284c7 !important;
+  border-top: 1px solid #bae6fd !important;
+  border-right: 1px solid #bae6fd !important;
+  border-bottom: 1px solid #bae6fd !important;
   background-color: #f0f9ff !important;
-  color: #1e293b !important;
+  color: #0f172a !important;
   padding: 10px 16px !important;
   border-radius: 0 6px 6px 0 !important;
 }

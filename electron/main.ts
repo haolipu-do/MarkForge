@@ -63,7 +63,8 @@ function extractFilePathFromArgv(argv: string[]): string | null {
 }
 
 const PLAIN_TEXT_EXT_RE = /\.(txt|log)$/i;
-const OPENWITH_REG_SCHEMA = 1;
+const JSON_EXT_RE = /\.json$/i;
+const OPENWITH_REG_SCHEMA = 2;
 
 export interface InitialFileData {
   path: string;
@@ -77,9 +78,10 @@ let fileToOpenOnStartup: string | null = extractFilePathFromArgv(process.argv);
 let initialFileDataPromise: Promise<InitialFileData | null> | null = null;
 let openWithScheduled = false;
 
-function getStartupKind(filePath: string | null): 'img' | 'txt' | 'md' | null {
+function getStartupKind(filePath: string | null): 'img' | 'txt' | 'json' | 'md' | null {
   if (!filePath) return null;
   if (IMAGE_ASSET_EXT_RE.test(filePath)) return 'img';
+  if (JSON_EXT_RE.test(filePath)) return 'json';
   if (PLAIN_TEXT_EXT_RE.test(filePath)) return 'txt';
   return 'md';
 }
@@ -96,7 +98,7 @@ async function preloadInitialFileData(filePath: string | null): Promise<InitialF
     }
 
     setActiveAssetContext(cleanPath, null);
-    if (PLAIN_TEXT_EXT_RE.test(cleanPath)) {
+    if (PLAIN_TEXT_EXT_RE.test(cleanPath) || JSON_EXT_RE.test(cleanPath)) {
       const buf = await fs.promises.readFile(cleanPath);
       const decoded = decodeTextBuffer(buf);
       return { path: cleanPath, name, content: decoded.content, encoding: decoded.encoding };
@@ -273,6 +275,19 @@ foreach ($ext in @('.txt', '.log')) {
   if (-not (Test-Path $ow)) { New-Item -Path $ow -Force | Out-Null };
   Set-ItemProperty -Path $ow -Name 'MarkForge.TextDocument' -Value '';
 };
+
+$jsonProgKey = 'HKCU:\\Software\\Classes\\MarkForge.JsonDocument';
+if (-not (Test-Path $jsonProgKey)) { New-Item -Path $jsonProgKey -Force | Out-Null };
+Set-ItemProperty -Path $jsonProgKey -Name '(Default)' -Value 'JSON 文档';
+$jsonProgIcon = Join-Path $jsonProgKey 'DefaultIcon';
+if (-not (Test-Path $jsonProgIcon)) { New-Item -Path $jsonProgIcon -Force | Out-Null };
+Set-ItemProperty -Path $jsonProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+$jsonProgCmd = Join-Path $jsonProgKey 'shell\\open\\command';
+if (-not (Test-Path $jsonProgCmd)) { New-Item -Path $jsonProgCmd -Force | Out-Null };
+Set-ItemProperty -Path $jsonProgCmd -Name '(Default)' -Value ('"' + '${currentExe.replace(/'/g, "''")}' + '" "%1"');
+$owJson = 'HKCU:\\Software\\Classes\\.json\\OpenWithProgids';
+if (-not (Test-Path $owJson)) { New-Item -Path $owJson -Force | Out-Null };
+Set-ItemProperty -Path $owJson -Name 'MarkForge.JsonDocument' -Value '';
 
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {

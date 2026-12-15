@@ -4,6 +4,7 @@
  * @module 文档导出渲染模块
  */
 import Vditor from 'vditor';
+import { DEFAULT_THEME_STYLE, getHljsStyleForTheme, type ThemeStyleId } from '../constants/themes';
 import { applyImageSizesInContainer } from './imageResize';
 import { applyTableColumnWidthsInContainer } from './tableColumnResize';
 
@@ -66,7 +67,8 @@ function restoreHeadLink(id: string, snap: { existed: boolean; href: string | nu
  */
 export async function renderMarkdownForExport(
   markdown: string,
-  theme: 'light' | 'dark'
+  theme: 'light' | 'dark',
+  themeStyle: ThemeStyleId = DEFAULT_THEME_STYLE
 ): Promise<string> {
   const activeUiTheme: 'light' | 'dark' = document.documentElement.classList.contains('dark')
     ? 'dark'
@@ -88,7 +90,7 @@ export async function renderMarkdownForExport(
         current: activeUiTheme,
       },
       hljs: {
-        style: activeUiTheme === 'dark' ? 'atom-one-dark' : 'github',
+        style: getHljsStyleForTheme(activeUiTheme, themeStyle),
         lineNumber: true,
       },
       math: {

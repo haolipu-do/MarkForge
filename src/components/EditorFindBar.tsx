@@ -117,31 +117,83 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
 
       const ranges: Range[] = [];
       const needle = caseSensitive ? query : query.toLowerCase();
-      const walker = document.createTreeWalker(activeReset, NodeFilter.SHOW_TEXT);
+      const lineElements = activeReset.querySelectorAll<HTMLElement>('.mf-txt-line');
 
-      while (walker.nextNode()) {
-        const node = walker.currentNode as Text;
-        const parent = node.parentElement;
-        if (!parent) continue;
+      if (lineElements.length > 0) {
+        // 纯文本/JSON 逐行视图：拼接整行多 span 文本，支持跨 Token 词法节点搜索
+        for (let i = 0; i < lineElements.length; i++) {
+          if (ranges.length >= 5000) break;
+          const lineEl = lineElements[i];
+          const textWalker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT);
+          const segments: Array<{ node: Text; start: number; end: number }> = [];
+          let fullText = '';
 
-        // 跳过折叠/不可见的 Vditor 语法标记与隐藏容器
-        if (parent.closest('.vditor-ir__marker') && parent.offsetWidth === 0 && parent.offsetHeight === 0) {
-          continue;
-        }
-
-        const text = node.nodeValue || '';
-        if (!text) continue;
-
-        const hay = caseSensitive ? text : text.toLowerCase();
-        let pos = 0;
-        while ((pos = hay.indexOf(needle, pos)) !== -1) {
-          const r = document.createRange();
-          r.setStart(node, pos);
-          r.setEnd(node, pos + query.length);
-          if (r.getClientRects().length > 0) {
-            ranges.push(r);
+          while (textWalker.nextNode()) {
+            const node = textWalker.currentNode as Text;
+            const text = node.nodeValue || '';
+            if (!text) continue;
+            const start = fullText.length;
+            fullText += text;
+            segments.push({ node, start, end: fullText.length });
           }
-          pos += Math.max(1, query.length);
+
+          if (!fullText) continue;
+          const hay = caseSensitive ? fullText : fullText.toLowerCase();
+          let pos = 0;
+          let segCursor = 0;
+
+          while ((pos = hay.indexOf(needle, pos)) !== -1) {
+            const matchEnd = pos + query.length;
+            while (segCursor < segments.length && segments[segCursor].end <= pos) {
+              segCursor++;
+            }
+            if (segCursor >= segments.length) break;
+
+            const startSeg = segments[segCursor];
+            let endIdx = segCursor;
+            while (endIdx < segments.length && segments[endIdx].start < matchEnd) {
+              if (segments[endIdx].end >= matchEnd) break;
+              endIdx++;
+            }
+            const endSeg = segments[Math.min(endIdx, segments.length - 1)];
+
+            const r = document.createRange();
+            r.setStart(startSeg.node, Math.max(0, pos - startSeg.start));
+            r.setEnd(endSeg.node, Math.min(endSeg.node.length, matchEnd - endSeg.start));
+            if (r.getClientRects().length > 0) {
+              ranges.push(r);
+            }
+            if (ranges.length >= 5000) break;
+            pos += Math.max(1, query.length);
+          }
+        }
+      } else {
+        const walker = document.createTreeWalker(activeReset, NodeFilter.SHOW_TEXT);
+
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          const parent = node.parentElement;
+          if (!parent) continue;
+
+          // 跳过折叠/不可见的 Vditor 语法标记与隐藏容器
+          if (parent.closest('.vditor-ir__marker') && parent.offsetWidth === 0 && parent.offsetHeight === 0) {
+            continue;
+          }
+
+          const text = node.nodeValue || '';
+          if (!text) continue;
+
+          const hay = caseSensitive ? text : text.toLowerCase();
+          let pos = 0;
+          while ((pos = hay.indexOf(needle, pos)) !== -1) {
+            const r = document.createRange();
+            r.setStart(node, pos);
+            r.setEnd(node, pos + query.length);
+            if (r.getClientRects().length > 0) {
+              ranges.push(r);
+            }
+            pos += Math.max(1, query.length);
+          }
         }
       }
 
@@ -281,7 +333,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
 
   return (
     <div
-      className="absolute top-[52px] right-6 z-40 flex items-start gap-1.5 p-2 rounded-xl bg-[var(--bg-card)]/95 border border-[var(--border-strong)] shadow-2xl backdrop-blur-md text-xs animate-in fade-in slide-in-from-top-1 duration-150"
+      className="absolute top-[90px] right-6 z-40 flex items-start gap-1.5 p-2 rounded-xl bg-white/95 dark:bg-zinc-900/95 border border-[var(--border-strong)] shadow-2xl backdrop-blur-md text-xs animate-in fade-in slide-in-from-top-1 duration-150"
       onMouseDown={(e) => e.stopPropagation()}
     >
       {/* 展开/收起替换抽屉按钮 */}

@@ -4,6 +4,11 @@
  * @module 侧边栏导航模块
  */
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  normalizeAnchorText,
+  scrollElementIntoEditorView,
+  stripMarkdownInlineSyntax,
+} from '../../utils/linkUtils';
 
 interface OutlinePanelProps {
   markdownContent: string;
@@ -56,7 +61,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
         while (p < i && (markdownContent.charCodeAt(p) === 32 || markdownContent.charCodeAt(p) === 9)) p++;
         const firstCh = p < i ? markdownContent.charCodeAt(p) : 0;
 
-        if (firstCh === 96 && markdownContent.startsWith('```', p)) {
+        if ((firstCh === 96 && markdownContent.startsWith('```', p)) || (firstCh === 126 && markdownContent.startsWith('~~~', p))) {
           inCode = !inCode;
         } else if (!inCode && firstCh === 35 /* '#' */) {
           let level = 0;
@@ -69,7 +74,8 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
             p + level < i &&
             (markdownContent.charCodeAt(p + level) === 32 || markdownContent.charCodeAt(p + level) === 9)
           ) {
-            const text = markdownContent.slice(p + level + 1, i).trim();
+            const rawText = markdownContent.slice(p + level + 1, i).trim();
+            const text = stripMarkdownInlineSyntax(rawText) || rawText;
             if (text) {
               list.push({ level, text, line: lineNum, index: headingIdx++ });
             }
@@ -183,61 +189,44 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
       const activeReset = getActiveEditorElement();
       if (!activeReset) return;
 
-      const domHeadings =
-        domHeadingsRef.current.length > 0 && activeReset.contains(domHeadingsRef.current[0])
-          ? domHeadingsRef.current
-          : (domHeadingsRef.current = Array.from(
-              activeReset.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, [data-type="heading"]')
-            ));
+      const domHeadings = Array.from(
+        activeReset.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, [data-type="heading"]')
+      );
+      domHeadingsRef.current = domHeadings;
 
       if (domHeadings.length === 0) return;
 
       let targetH: HTMLElement | null = null;
-      const cleanTarget = headingText.replace(/[*_`~[\]#]/g, '').trim().toLowerCase();
+      const cleanTarget = normalizeAnchorText(stripMarkdownInlineSyntax(headingText));
 
       if (originalIndex >= 0 && originalIndex < domHeadings.length) {
         const candidate = domHeadings[originalIndex];
-        const candText = candidate.textContent?.replace(/[*_`~[\]#]/g, '').trim().toLowerCase() || '';
-        if (candText.includes(cleanTarget) || cleanTarget.includes(candText)) {
+        const candText = normalizeAnchorText(candidate.textContent || '');
+        if (candText && cleanTarget && (candText === cleanTarget || candText.includes(cleanTarget) || cleanTarget.includes(candText))) {
           targetH = candidate;
         }
       }
 
-      if (!targetH) {
-        targetH = domHeadings.find(h => {
-          const hText = h.textContent?.replace(/[*_`~[\]#]/g, '').trim().toLowerCase() || '';
-          return hText.includes(cleanTarget) || cleanTarget.includes(hText);
-        }) || null;
+      if (!targetH && cleanTarget) {
+        targetH =
+          domHeadings.find((h) => normalizeAnchorText(h.textContent || '') === cleanTarget) ||
+          domHeadings.find((h) => {
+            const hText = normalizeAnchorText(h.textContent || '');
+            return Boolean(hText && (hText.includes(cleanTarget) || cleanTarget.includes(hText)));
+          }) ||
+          null;
       }
 
       if (!targetH) return;
-
-      // 超大文档（>80 个标题）采用即时滚动并跳过滚动前的 getBoundingClientRect 重排计算
-      const useInstant = headings.length > 80 || Math.abs(targetH.getBoundingClientRect().top) > 800;
 
       isNavigatingRef.current = true;
       if (navTimerRef.current) clearTimeout(navTimerRef.current);
       navTimerRef.current = setTimeout(() => {
         isNavigatingRef.current = false;
-      }, useInstant ? 120 : 850);
+      }, 650);
 
       setActiveHeadingIndex(originalIndex);
-      targetH.scrollIntoView({
-        behavior: useInstant ? 'auto' : 'smooth',
-        block: 'start',
-      });
-
-      targetH.style.transition = 'background-color 0.3s ease, box-shadow 0.3s ease, border-radius 0.3s ease';
-      targetH.style.backgroundColor = 'rgba(56, 189, 248, 0.25)';
-      targetH.style.boxShadow = '0 0 0 4px rgba(56, 189, 248, 0.15)';
-      targetH.style.borderRadius = '6px';
-
-      setTimeout(() => {
-        if (targetH) {
-          targetH.style.backgroundColor = 'transparent';
-          targetH.style.boxShadow = 'none';
-        }
-      }, 1600);
+      scrollElementIntoEditorView(targetH, activeReset, 20);
     } catch (err) {
       console.warn('Failed to jump to heading:', err);
     }

@@ -104,10 +104,10 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
       {/* 顶部标题与当前行列坐标指示器 */}
       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--border-subtle)] text-[var(--text-heading)]">
         <div className="flex items-center gap-1.5 font-semibold text-xs">
-          <Table className="w-4 h-4 text-sky-400" />
+          <Table className="w-4 h-4 text-sky-600 dark:text-sky-400" />
           <span>表格操作工具箱</span>
           {context.inTable && (
-            <span className="text-[10px] text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded font-mono">
+            <span className="text-[10px] text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-1.5 py-0.5 rounded font-mono">
               第 {context.rowIndex + 1}/{context.totalRows} 行 · 第 {context.colIndex + 1}/{context.totalCols} 列
             </span>
           )}
@@ -123,38 +123,38 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={() => { onAction('insert-row-above'); onClose(); }}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowUpToLine className="w-3.5 h-3.5 text-sky-400" /> 上方插入行
+              <ArrowUpToLine className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" /> 上方插入行
             </span>
           </button>
 
           <button
             onClick={() => { onAction('insert-row-below'); onClose(); }}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowDownToLine className="w-3.5 h-3.5 text-emerald-400" /> 下方插入行
+              <ArrowDownToLine className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> 下方插入行
             </span>
             <span className="text-[9px] text-[var(--text-muted)] font-mono">Ctrl+Enter</span>
           </button>
 
           <button
             onClick={() => { onAction('insert-col-left'); onClose(); }}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowLeftToLine className="w-3.5 h-3.5 text-blue-400" /> 左侧插入列
+              <ArrowLeftToLine className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> 左侧插入列
             </span>
           </button>
 
           <button
             onClick={() => { onAction('insert-col-right'); onClose(); }}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowRightToLine className="w-3.5 h-3.5 text-indigo-400" /> 右侧插入列
+              <ArrowRightToLine className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> 右侧插入列
             </span>
           </button>
         </div>
@@ -169,10 +169,10 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
           <button
             onClick={() => { onAction('move-row-up'); }}
             disabled={context.isHeader}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowUp className="w-3.5 h-3.5 text-amber-400" /> 上移该行
+              <ArrowUp className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> 上移该行
             </span>
             <span className="text-[9px] text-[var(--text-muted)] font-mono">Alt+↑</span>
           </button>
@@ -180,10 +180,10 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
           <button
             onClick={() => { onAction('move-row-down'); }}
             disabled={context.isHeader}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowDown className="w-3.5 h-3.5 text-amber-400" /> 下移该行
+              <ArrowDown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> 下移该行
             </span>
             <span className="text-[9px] text-[var(--text-muted)] font-mono">Alt+↓</span>
           </button>
@@ -191,10 +191,10 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
           <button
             onClick={() => { onAction('move-col-left'); }}
             disabled={context.colIndex <= 0}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" /> 左移该列
+              <ArrowLeft className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" /> 左移该列
             </span>
             <span className="text-[9px] text-[var(--text-muted)] font-mono">Alt+←</span>
           </button>
@@ -202,10 +202,10 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
           <button
             onClick={() => { onAction('move-col-right'); }}
             disabled={context.colIndex >= context.totalCols - 1}
-            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+            className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 disabled:opacity-40 disabled:pointer-events-none text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           >
             <span className="flex items-center gap-1.5">
-              <ArrowRight className="w-3.5 h-3.5 text-cyan-400" /> 右移该列
+              <ArrowRight className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" /> 右移该列
             </span>
             <span className="text-[9px] text-[var(--text-muted)] font-mono">Alt+→</span>
           </button>
@@ -217,12 +217,12 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
         <div className="text-[10px] font-semibold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
           当前列对齐
         </div>
-        <div className="flex items-center gap-1 bg-zinc-900/60 p-1 rounded-lg border border-[var(--border-subtle)]">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-900/60 p-1 rounded-lg border border-[var(--border-subtle)]">
           <button
             onClick={() => onAction('set-align', 'left')}
             className={`flex-1 py-1 rounded flex items-center justify-center gap-1 text-[11px] transition-colors ${
               context.currentAlign === 'left' || !context.currentAlign
-                ? 'bg-sky-500 text-white font-medium'
+                ? 'bg-sky-600 dark:bg-sky-500 text-white font-medium'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
@@ -232,7 +232,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
             onClick={() => onAction('set-align', 'center')}
             className={`flex-1 py-1 rounded flex items-center justify-center gap-1 text-[11px] transition-colors ${
               context.currentAlign === 'center'
-                ? 'bg-sky-500 text-white font-medium'
+                ? 'bg-sky-600 dark:bg-sky-500 text-white font-medium'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
@@ -242,7 +242,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
             onClick={() => onAction('set-align', 'right')}
             className={`flex-1 py-1 rounded flex items-center justify-center gap-1 text-[11px] transition-colors ${
               context.currentAlign === 'right'
-                ? 'bg-sky-500 text-white font-medium'
+                ? 'bg-sky-600 dark:bg-sky-500 text-white font-medium'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
@@ -255,16 +255,16 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
       <div className="grid grid-cols-3 gap-1.5 mb-2.5 pt-2 border-t border-[var(--border-subtle)]">
         <button
           onClick={handleCopy}
-          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-400 font-medium">已复制</span>
+              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-emerald-700 dark:text-emerald-400 font-medium">已复制</span>
             </>
           ) : (
             <>
-              <Copy className="w-3.5 h-3.5 text-purple-400" />
+              <Copy className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
               <span>复制表格</span>
             </>
           )}
@@ -272,16 +272,16 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
 
         <button
           onClick={handleFormat}
-          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
         >
           {formatted ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-400 font-medium">已对齐</span>
+              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-emerald-700 dark:text-emerald-400 font-medium">已对齐</span>
             </>
           ) : (
             <>
-              <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+              <Wand2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>格式化</span>
             </>
           )}
@@ -289,10 +289,10 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
 
         <button
           onClick={() => { onAction('reset-col-widths'); onClose(); }}
-          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
+          className="flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-[var(--bg-hover)] hover:bg-sky-500/15 dark:hover:bg-sky-500/20 text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400 border border-[var(--border-subtle)] transition-colors"
           title="清除自定义列宽，恢复自动分配（也可双击列分隔线）"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-sky-400" />
+          <RotateCcw className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
           <span>重置列宽</span>
         </button>
       </div>
@@ -301,7 +301,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
       <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-1.5">
         <button
           onClick={() => { onAction('delete-row'); onClose(); }}
-          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-colors"
+          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 transition-colors"
           title="删除当前行 (Ctrl+Shift+退格)"
         >
           <Trash2 className="w-3.5 h-3.5" />
@@ -310,7 +310,7 @@ export const TableToolbarPopover: React.FC<TableToolbarPopoverProps> = ({
 
         <button
           onClick={() => { onAction('delete-col'); onClose(); }}
-          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-colors"
+          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 transition-colors"
           title="删除当前列"
         >
           <Trash className="w-3.5 h-3.5" />

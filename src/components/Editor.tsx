@@ -10,9 +10,11 @@ import { TableToolbarPopover } from './TableToolbarPopover';
 import { ContextMenu } from './ContextMenu';
 import { EditorFindBar } from './EditorFindBar';
 import { SlashInsertMenu } from './editor/SlashInsertMenu';
+import { CodeLangPickerPopover, CodeLangPickerState } from './editor/CodeLangPickerPopover';
 import { LinkHoverTooltip, HoverLinkTooltipState } from './editor/LinkHoverTooltip';
 import { TableQuickPill } from './editor/TableQuickPill';
 import { TableColumnResizeOverlay } from './editor/TableColumnResizeOverlay';
+import { TableHorizontalScrollOverlay } from './editor/TableHorizontalScrollOverlay';
 import { ImageResizeOverlay } from './editor/ImageResizeOverlay';
 import { WikiLinkAutocomplete, flattenMarkdownNotes } from './editor/WikiLinkAutocomplete';
 import { useCodeBlockSync } from '../hooks/editor/useCodeBlockSync';
@@ -26,6 +28,11 @@ import { applyTableColumnWidthsInContainer } from '../utils/tableColumnResize';
 import { resolveWikiTarget } from '../utils/wikiLinks';
 import type { FileItem } from '../types/electron';
 import {
+  DEFAULT_THEME_STYLE,
+  getHljsStyleForTheme,
+  type ThemeStyleId,
+} from '../constants/themes';
+import {
   TableContext,
   getTableContext,
   handleTableTab,
@@ -37,6 +44,7 @@ interface EditorProps {
   value: string;
   onChange: (value: string) => void;
   theme: 'light' | 'dark';
+  themeStyle?: ThemeStyleId;
   initialScrollTop?: number;
   onScrollChange?: (scrollTop: number) => void;
   onStatsChange?: (stats: { words: number; chars: number; readTime: number }) => void;
@@ -73,10 +81,71 @@ const TOOLBAR_TOOLTIPS: Record<string, string> = {
   'edit-mode': '视图模式 (即时渲染 / 所见即所得 / 源码模式 Ctrl+/)',
 };
 
+/**
+ * 同步更新 WYSIWYG 代码块的语言类名、预览 DOM、浮动输入值与高亮重绘状态
+ */
+function updateWysiwygCodeBlockDomLang(
+  editorContainer: HTMLElement | null,
+  blockEl: HTMLElement | null,
+  cleanLang: string,
+  langInput?: HTMLInputElement | null,
+  moveFocusToCode = false
+): boolean {
+  if (!editorContainer || !blockEl || !editorContainer.contains(blockEl)) {
+    return false;
+  }
+
+  const preEl = blockEl.querySelector('pre.vditor-wysiwyg__pre') as HTMLElement | null;
+  const previewEl = blockEl.querySelector('pre.vditor-wysiwyg__preview') as HTMLElement | null;
+  const preCodeEl = (preEl?.querySelector('code') || blockEl.querySelector('code')) as HTMLElement | null;
+
+  if (preCodeEl) {
+    preCodeEl.className = 'language-' + cleanLang;
+  }
+  blockEl.setAttribute('data-code-lang', cleanLang);
+
+  if (previewEl && preEl) {
+    previewEl.innerHTML = preEl.innerHTML;
+  }
+  blockEl.querySelectorAll('code').forEach((c) => {
+    c.className = 'language-' + cleanLang;
+  });
+
+  if (langInput) {
+    langInput.value = cleanLang;
+  }
+
+  if (preCodeEl) {
+    preCodeEl.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  if (moveFocusToCode) {
+    langInput?.blur();
+    if (preCodeEl) {
+      try {
+        (preCodeEl.closest('[contenteditable="true"]') as HTMLElement | null)?.focus({ preventScroll: true });
+        if (!preCodeEl.firstChild) {
+          preCodeEl.appendChild(document.createTextNode(''));
+        }
+        const range = document.createRange();
+        range.selectNodeContents(preCodeEl);
+        range.collapse(true);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      } catch {
+        // 忽略选区定位异常
+      }
+    }
+  }
+  return true;
+}
+
 export const Editor: React.FC<EditorProps> = ({
   value,
   onChange,
   theme,
+  themeStyle = DEFAULT_THEME_STYLE,
   initialScrollTop,
   onScrollChange,
   onStatsChange,
@@ -96,6 +165,12 @@ export const Editor: React.FC<EditorProps> = ({
   const slashMenuRef = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
   const [showSlashMenu, setShowSlashMenu] = useState(false);
+  const [codeLangPicker, setCodeLangPicker] = useState<CodeLangPickerState>({
+    isOpen: false,
+    anchorRect: { left: 0, top: 0, right: 0, bottom: 0 },
+    currentLang: 'text',
+    blockEl: null,
+  });
   const [selectedImageEl, setSelectedImageEl] = useState<HTMLImageElement | null>(null);
   const [wikiMenu, setWikiMenu] = useState<{
     isOpen: boolean;
@@ -107,6 +182,8 @@ export const Editor: React.FC<EditorProps> = ({
   wikiMenuRef.current = wikiMenu;
   const isInternalChange = useRef(false);
   const lastEmittedValueRef = useRef<string | null>(null);
+  const tableCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tableStatsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMountedValueRef = useRef<string>(value || '');
   const currentModeRef = useRef<EditorMode>(editorMode);
   const lastRichModeRef = useRef<'ir' | 'wysiwyg'>(editorMode === 'ir' ? 'ir' : 'wysiwyg');
@@ -352,7 +429,7 @@ export const Editor: React.FC<EditorProps> = ({
           current: theme === 'dark' ? 'dark' : 'light',
         },
         hljs: {
-          style: theme === 'dark' ? 'atom-one-dark' : 'github',
+          style: getHljsStyleForTheme(theme, themeStyle),
           lineNumber: true,
         },
         math: {
@@ -526,16 +603,16 @@ export const Editor: React.FC<EditorProps> = ({
     }
   }, [value, isReady]);
 
-  // 动态切换深/浅昼夜主题样式
+  // 动态切换深/浅昼夜主题与显示风格样式
   useEffect(() => {
     if (isReady && vditorInstance.current) {
       vditorInstance.current.setTheme(
         theme === 'dark' ? 'dark' : 'classic',
         theme === 'dark' ? 'dark' : 'light',
-        theme === 'dark' ? 'atom-one-dark' : 'github'
+        getHljsStyleForTheme(theme, themeStyle)
       );
     }
-  }, [theme, isReady]);
+  }, [theme, themeStyle, isReady]);
 
   // 代码块语言自动补全与键盘/点击交互（方向键、回车、点击选中）
   useEffect(() => {
@@ -543,7 +620,76 @@ export const Editor: React.FC<EditorProps> = ({
     if (!isReady || !editorContainer) return;
 
     let activeCodeInfoEl: HTMLElement | null = null;
+    let activeWysiwygCodeBlockEl: HTMLElement | null = null;
+    let activeWysiwygLangInputEl: HTMLInputElement | null = null;
     let suppressHintUntil = 0;
+
+    const findExpandedWysiwygCodeBlock = (): HTMLElement | null => {
+      if (
+        activeWysiwygCodeBlockEl &&
+        editorContainer.contains(activeWysiwygCodeBlockEl) &&
+        (activeWysiwygCodeBlockEl.firstElementChild as HTMLElement | null)?.style?.display !== 'none'
+      ) {
+        return activeWysiwygCodeBlockEl;
+      }
+      const blocks = Array.from(
+        editorContainer.querySelectorAll('.vditor-wysiwyg .vditor-wysiwyg__block[data-type="code-block"]')
+      ) as HTMLElement[];
+      const expanded = blocks.find((block) => {
+        const pre = block.querySelector('pre.vditor-wysiwyg__pre') as HTMLElement | null;
+        return pre ? pre.style.display === 'block' || window.getComputedStyle(pre).display !== 'none' : false;
+      });
+      if (expanded) return expanded;
+
+      const sel = window.getSelection();
+      const anchor = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+      const anchorEl = anchor?.nodeType === 3 ? anchor.parentElement : (anchor as HTMLElement | null);
+      const fromSel = anchorEl?.closest?.('.vditor-wysiwyg__block[data-type="code-block"]') as HTMLElement | null;
+      if (fromSel && editorContainer.contains(fromSel)) return fromSel;
+
+      if (activeWysiwygCodeBlockEl && editorContainer.contains(activeWysiwygCodeBlockEl)) {
+        return activeWysiwygCodeBlockEl;
+      }
+      return null;
+    };
+
+    const getClickedWysiwygBadgeMetrics = (target: HTMLElement | null, clientX: number, clientY: number) => {
+      const blockEl = target?.closest?.('.vditor-wysiwyg__block[data-type="code-block"]') as HTMLElement | null;
+      if (!blockEl || !editorContainer.contains(blockEl) || !blockEl.hasAttribute('data-code-lang')) {
+        return null;
+      }
+      const rect = blockEl.getBoundingClientRect();
+      const afterStyle = window.getComputedStyle(blockEl, '::after');
+      if (!afterStyle || afterStyle.content === 'none') {
+        return null;
+      }
+      const rightOffset = parseFloat(afterStyle.right) || 14;
+      const bottomOffset = parseFloat(afterStyle.bottom) || 9;
+      const width = Math.max(parseFloat(afterStyle.width) || 44, 32);
+      const height = Math.max(parseFloat(afterStyle.height) || 22, 20);
+      const pad = 5;
+      const badgeRight = rect.right - rightOffset;
+      const badgeLeft = badgeRight - width;
+      const badgeBottom = rect.bottom - bottomOffset;
+      const badgeTop = badgeBottom - height;
+      if (
+        clientX >= badgeLeft - pad &&
+        clientX <= badgeRight + pad &&
+        clientY >= badgeTop - pad &&
+        clientY <= badgeBottom + pad
+      ) {
+        return {
+          blockEl,
+          anchorRect: {
+            left: badgeLeft,
+            top: badgeTop,
+            right: badgeRight,
+            bottom: badgeBottom,
+          },
+        };
+      }
+      return null;
+    };
 
     const handleFocusOrInput = (e: Event) => {
       const target = e.target as HTMLElement;
@@ -551,11 +697,55 @@ export const Editor: React.FC<EditorProps> = ({
       if (infoEl) {
         activeCodeInfoEl = infoEl;
       }
+      const wysiwygBlock = target?.closest?.('.vditor-wysiwyg__block[data-type="code-block"]') as HTMLElement | null;
+      if (wysiwygBlock) {
+        activeWysiwygCodeBlockEl = wysiwygBlock;
+      }
+      if (
+        target instanceof HTMLInputElement &&
+        target.classList.contains('vditor-input') &&
+        target.closest('.vditor-wysiwyg .vditor-panel--none')
+      ) {
+        activeWysiwygLangInputEl = target;
+      }
+    };
+
+    const hideVditorHint = (vd: any, recentLang?: string) => {
+      const hintEl = (editorContainer.querySelector('.vditor-content > .vditor-hint') ||
+        document.querySelector('.vditor-hint')) as HTMLElement | null;
+      if (hintEl) {
+        hintEl.style.display = 'none';
+        hintEl.innerHTML = '';
+      }
+      if (vd?.hint?.element) {
+        vd.hint.element.style.display = 'none';
+        vd.hint.element.innerHTML = '';
+        if (recentLang) {
+          vd.hint.recentLanguage = recentLang;
+        }
+      }
+    };
+
+    const commitEditorChangeAndUndo = (vd: any) => {
+      if (!vditorInstance.current) return;
+      const val = vditorInstance.current.getValue();
+      lastEmittedValueRef.current = val;
+      onChangeRef.current(val);
+      analyzeContent(val);
+      if (vd?.undo) {
+        vd.undo.addToUndoStack(vd);
+      }
     };
 
     const applyLanguageSelection = (selectedLang: string) => {
       suppressHintUntil = Date.now() + 600;
 
+      const cleanLang = decodeURIComponent(selectedLang).trim().toLowerCase();
+      if (!cleanLang) return;
+
+      const vd = (vditorInstance.current as any)?.vditor;
+
+      // 优先检查 IR 模式下的 [data-type="code-block-info"]
       let infoEl = activeCodeInfoEl;
       if (!infoEl || !editorContainer.contains(infoEl)) {
         infoEl = editorContainer.querySelector('.vditor-ir__node--expand [data-type="code-block-info"]') as HTMLElement;
@@ -563,60 +753,62 @@ export const Editor: React.FC<EditorProps> = ({
       if (!infoEl) {
         infoEl = editorContainer.querySelector('[data-type="code-block-info"]:focus') as HTMLElement;
       }
-      if (!infoEl) return;
 
-      const cleanLang = decodeURIComponent(selectedLang).trim().toLowerCase();
-      if (!cleanLang) return;
+      if (infoEl) {
+        // 1. 更新语言标记文本内容
+        infoEl.textContent = '\u200B' + cleanLang;
 
-      // 1. 更新语言标记文本内容
-      infoEl.textContent = '\u200B' + cleanLang;
-
-      // 2. 更新代码块 code 标签的语言类名
-      const blockEl = infoEl.closest('[data-type="code-block"]');
-      if (blockEl) {
-        blockEl.querySelectorAll('code').forEach((c) => {
-          c.className = 'language-' + cleanLang;
-        });
-      }
-
-      // 3. 强制隐藏并清空语言补全浮窗
-      const hintEl = document.querySelector('.vditor-hint') as HTMLElement;
-      if (hintEl) {
-        hintEl.style.display = 'none';
-        hintEl.innerHTML = '';
-      }
-      const vd = (vditorInstance.current as any)?.vditor;
-      if (vd?.hint?.element) {
-        vd.hint.element.style.display = 'none';
-        vd.hint.element.innerHTML = '';
-        vd.hint.recentLanguage = cleanLang;
-      }
-
-      // 4. 失焦语言标记并将光标移入代码正文区
-      infoEl.blur();
-      const codeNode = blockEl?.querySelector('code');
-      if (codeNode) {
-        try {
-          const range = document.createRange();
-          range.selectNodeContents(codeNode);
-          range.collapse(true);
-          const sel = window.getSelection();
-          sel?.removeAllRanges();
-          sel?.addRange(range);
-        } catch (e) {
-          // 忽略异常
+        // 2. 更新代码块 code 标签的语言类名
+        const blockEl = infoEl.closest('[data-type="code-block"]');
+        if (blockEl) {
+          blockEl.querySelectorAll('code').forEach((c) => {
+            c.className = 'language-' + cleanLang;
+          });
         }
+
+        // 3. 强制隐藏并清空语言补全浮窗
+        hideVditorHint(vd, cleanLang);
+
+        // 4. 失焦语言标记并将光标移入代码正文区
+        infoEl.blur();
+        const codeNode = blockEl?.querySelector('code');
+        if (codeNode) {
+          try {
+            const range = document.createRange();
+            range.selectNodeContents(codeNode);
+            range.collapse(true);
+            const sel = window.getSelection();
+            sel?.removeAllRanges();
+            sel?.addRange(range);
+          } catch (e) {
+            // 忽略异常
+          }
+        }
+
+        // 5. 直接同步 Markdown 值而不触发语言提示弹窗
+        commitEditorChangeAndUndo(vd);
+        return;
       }
 
-      // 5. 直接同步 Markdown 值而不触发语言提示弹窗
-      if (vditorInstance.current) {
-        const val = vditorInstance.current.getValue();
-        onChange(val);
-        analyzeContent(val);
-        if (vd?.undo) {
-          vd.undo.addToUndoStack(vd);
-        }
+      // WYSIWYG 模式：处理 .vditor-panel--none .vditor-input 语言补全选中
+      const langInput =
+        (activeWysiwygLangInputEl && editorContainer.contains(activeWysiwygLangInputEl)
+          ? activeWysiwygLangInputEl
+          : null) ||
+        (document.activeElement instanceof HTMLInputElement &&
+        document.activeElement.classList.contains('vditor-input') &&
+        document.activeElement.closest('.vditor-wysiwyg .vditor-panel--none')
+          ? document.activeElement
+          : null) ||
+        (editorContainer.querySelector('.vditor-wysiwyg .vditor-panel--none input.vditor-input') as HTMLInputElement | null);
+
+      const wysiwygBlock = findExpandedWysiwygCodeBlock();
+      if (!updateWysiwygCodeBlockDomLang(editorContainer, wysiwygBlock, cleanLang, langInput, true)) {
+        return;
       }
+
+      hideVditorHint(vd, cleanLang);
+      commitEditorChangeAndUndo(vd);
     };
 
     // 持续记录编辑器最近有效选区，防止点击工具栏导致选区丢失
@@ -726,7 +918,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     document.addEventListener('selectionchange', scheduleSelectionUpdate);
 
-    // 拦截 mousedown 失焦，保护代码语言输入区焦点与文字选区
+    // 拦截 mousedown 失焦，保护代码语言输入区焦点与右下角语言标签点击
     const handleMouseDownCapture = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       // 不拦截工具栏下拉菜单或标题按钮！
@@ -737,6 +929,12 @@ export const Editor: React.FC<EditorProps> = ({
       const btn = target?.closest?.('.vditor-hint button') as HTMLButtonElement;
       if (btn) {
         e.preventDefault();
+        return;
+      }
+
+      if (e.button === 0 && getClickedWysiwygBadgeMetrics(target, e.clientX, e.clientY)) {
+        e.preventDefault();
+        e.stopPropagation();
       }
     };
 
@@ -849,7 +1047,7 @@ export const Editor: React.FC<EditorProps> = ({
       }
 
       // 将焦点还原至编辑区
-      rootEl.focus();
+      rootEl.focus({ preventScroll: true });
 
       // 同步文档状态与撤销栈
       if (vditorInstance.current) {
@@ -981,7 +1179,7 @@ export const Editor: React.FC<EditorProps> = ({
       });
     }
 
-    // 点击语言提示项：应用所选编程语言
+    // 点击语言提示项或代码块右下角语言标签：应用或编辑所选编程语言
     const handleClickCapture = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       // 不拦截工具栏下拉菜单或标题按钮！
@@ -999,6 +1197,27 @@ export const Editor: React.FC<EditorProps> = ({
 
         const rawVal = btn.getAttribute('data-value') || btn.textContent || '';
         applyLanguageSelection(rawVal);
+        return;
+      }
+
+      if (e.button === 0) {
+        const badgeHit = getClickedWysiwygBadgeMetrics(target, e.clientX, e.clientY);
+        if (badgeHit) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+
+          const vd = (vditorInstance.current as any)?.vditor;
+          hideVditorHint(vd);
+
+          const currentLang = (badgeHit.blockEl.getAttribute('data-code-lang') || 'text').trim().toLowerCase();
+          setCodeLangPicker({
+            isOpen: true,
+            anchorRect: badgeHit.anchorRect,
+            currentLang,
+            blockEl: badgeHit.blockEl,
+          });
+        }
       }
     };
 
@@ -1384,11 +1603,12 @@ export const Editor: React.FC<EditorProps> = ({
 
     const handleScroll = (e: Event) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest?.('.context-menu-popover, .context-menu-submenu')) {
+      if (target?.closest?.('.context-menu-popover, .context-menu-submenu, [data-testid="code-lang-picker-popover"]')) {
         return;
       }
       setContextMenu(null);
       setHoverLinkTooltip(null);
+      setCodeLangPicker(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
       if (target?.closest?.('.vditor-reset, .vditor-sv, .vditor-content')) {
         const hintEl = editorContainer.querySelector('.vditor-hint') as HTMLElement | null;
         if (hintEl && hintEl.style.display !== 'none') {
@@ -1439,7 +1659,16 @@ export const Editor: React.FC<EditorProps> = ({
           e.stopPropagation();
           e.stopImmediatePropagation();
           setHoverLinkTooltip(null);
-          scrollToHeadingByAnchor(linkInfo.href, linkInfo.text, getActiveEditorReset());
+          const scrollContainer =
+            (target.closest('.vditor-reset') as HTMLElement | null) || getActiveEditorReset();
+          const scrolled = scrollToHeadingByAnchor(linkInfo.href, linkInfo.text, scrollContainer);
+          if (scrolled) {
+            const vd = (vditorInstance.current as any)?.vditor;
+            if (vd?.wysiwyg?.popover) {
+              vd.wysiwyg.popover.style.display = 'none';
+            }
+            window.getSelection()?.removeAllRanges();
+          }
           return;
         }
       } else {
@@ -1523,7 +1752,31 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 当 Vditor 重绘 DOM 节点时保持图片 alt 缩放尺寸与表格列宽元数据同步生效
     let imgSyncRaf: number | null = null;
-    const scheduleImgSizeSync = () => {
+    const scheduleImgSizeSync = (mutations?: MutationRecord[]) => {
+      if (mutations && mutations.length > 0) {
+        let hasRelevant = false;
+        for (const m of mutations) {
+          if (m.target instanceof HTMLElement && m.target.getAttribute('data-type') === 'html-block') {
+            continue;
+          }
+          for (const node of Array.from(m.addedNodes)) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            const el = node as HTMLElement;
+            if (el.getAttribute('data-mf-table-cols-meta') === 'true') continue;
+            if (
+              el.tagName === 'IMG' ||
+              el.tagName === 'TABLE' ||
+              el.classList?.contains('vditor-reset') ||
+              el.querySelector?.('img, table')
+            ) {
+              hasRelevant = true;
+              break;
+            }
+          }
+          if (hasRelevant) break;
+        }
+        if (!hasRelevant) return;
+      }
       if (imgSyncRaf !== null) return;
       imgSyncRaf = requestAnimationFrame(() => {
         imgSyncRaf = null;
@@ -1690,7 +1943,7 @@ export const Editor: React.FC<EditorProps> = ({
   }, [showSlashMenu]);
 
   useFocusAndTypewriter(editorRef, isReady, isTypewriterMode, isFocusMode);
-  useCodeBlockSync(editorRef, isReady, theme);
+  useCodeBlockSync(editorRef, isReady, theme, themeStyle);
 
   // 当激活块滑出可视区或块顶部滚过编辑区上沿时自动隐藏所有块级浮动工具栏
   useEffect(() => {
@@ -1819,11 +2072,50 @@ export const Editor: React.FC<EditorProps> = ({
   const handleCommitTableCols = useCallback(() => {
     const vd = vditorInstance.current;
     if (!vd) return;
-    const val = vd.getValue();
+    if (tableCommitTimerRef.current) clearTimeout(tableCommitTimerRef.current);
+    tableCommitTimerRef.current = setTimeout(() => {
+      tableCommitTimerRef.current = null;
+      const curVd = vditorInstance.current;
+      if (!curVd) return;
+      const val = curVd.getValue();
+      lastEmittedValueRef.current = val;
+      onChangeRef.current(val);
+      const internalVd = (curVd as any)?.vditor;
+      if (internalVd?.undo) {
+        internalVd.undo.addToUndoStack(internalVd);
+      }
+      if (tableStatsTimerRef.current) clearTimeout(tableStatsTimerRef.current);
+      tableStatsTimerRef.current = setTimeout(() => {
+        tableStatsTimerRef.current = null;
+        analyzeContent(val);
+      }, val.length > 50000 ? 300 : 0);
+    }, 60);
+  }, [analyzeContent]);
+
+  const handleSelectWysiwygBadgeLang = useCallback((lang: string, blockEl: HTMLElement | null) => {
+    const editorContainer = editorRef.current;
+    const vdInst = vditorInstance.current;
+    if (!editorContainer || !vdInst || !blockEl) return;
+
+    const cleanLang = lang.trim().toLowerCase() || 'text';
+    const preEl = blockEl.querySelector('pre.vditor-wysiwyg__pre') as HTMLElement | null;
+    const isExpanded = preEl ? preEl.style.display === 'block' || window.getComputedStyle(preEl).display !== 'none' : false;
+    const activeLangInput = isExpanded
+      ? (editorContainer.querySelector('.vditor-wysiwyg .vditor-panel--none input.vditor-input') as HTMLInputElement | null)
+      : null;
+
+    if (!updateWysiwygCodeBlockDomLang(editorContainer, blockEl, cleanLang, activeLangInput, isExpanded)) {
+      return;
+    }
+
+    const internalVd = (vdInst as any)?.vditor;
+    if (internalVd?.hint) {
+      internalVd.hint.recentLanguage = cleanLang;
+    }
+    const val = vdInst.getValue();
     lastEmittedValueRef.current = val;
     onChangeRef.current(val);
     analyzeContent(val);
-    const internalVd = (vd as any)?.vditor;
     if (internalVd?.undo) {
       internalVd.undo.addToUndoStack(internalVd);
     }
@@ -1966,11 +2258,23 @@ export const Editor: React.FC<EditorProps> = ({
         onCommitTableCols={handleCommitTableCols}
       />
 
+      <TableHorizontalScrollOverlay
+        editorRef={editorRef}
+        isReady={isReady}
+        editorMode={editorMode}
+      />
+
       <SlashInsertMenu
         menuRef={slashMenuRef}
         isOpen={showSlashMenu}
         onToggle={() => setShowSlashMenu(prev => !prev)}
         onInsert={insertText}
+      />
+
+      <CodeLangPickerPopover
+        state={codeLangPicker}
+        onSelect={handleSelectWysiwygBadgeLang}
+        onClose={() => setCodeLangPicker(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev))}
       />
     </div>
   );

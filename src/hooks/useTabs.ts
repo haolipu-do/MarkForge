@@ -6,7 +6,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { TabItem } from '../components/Tabs';
 import { DEFAULT_WELCOME_DOC } from '../constants/welcomeDoc';
-import { isPlainTextFile } from '../utils/fileTypes';
+import { isJsonFile, isPlainTextFile, isTextViewerFile } from '../utils/fileTypes';
+import { parseAndFormatJson } from '../utils/jsonHighlight';
 import type { InitialFileData } from '../types/electron';
 
 export function createWelcomeTab(): TabItem {
@@ -22,7 +23,7 @@ export function createWelcomeTab(): TabItem {
  * 读取指定标签页的最新正文（纯文本标签直接读取受控状态，避免误读已卸载的 Markdown 编辑器缓存）
  */
 function getLatestTabContent(tab: TabItem): string {
-  if (isPlainTextFile(tab.path || tab.name)) {
+  if (isTextViewerFile(tab.path || tab.name)) {
     return tab.content;
   }
   return (window as any).__vditor?.getValue?.() ?? tab.content;
@@ -147,11 +148,12 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
       const trimmed = typeof customFileName === 'string' ? customFileName.trim() : '';
       const targetName = trimmed || `未命名-${prev.length + 1}.md`;
       const isTxt = isPlainTextFile(targetName);
-      const title = targetName.replace(/\.(md|markdown|txt|log)$/i, '') || '新文档';
+      const isJson = isJsonFile(targetName);
+      const title = targetName.replace(/\.(md|markdown|txt|log|json)$/i, '') || '新文档';
       const newTab: TabItem = {
         id: `tab-${Date.now()}`,
         name: targetName,
-        content: isTxt ? '' : `# ${title}\n\n在此输入正文内容...\n`,
+        content: isJson ? '{\n  \n}\n' : isTxt ? '' : `# ${title}\n\n在此输入正文内容...\n`,
         isDirty: false,
         encoding: 'utf-8',
       };
@@ -282,7 +284,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
 
       let content: string | undefined;
       let encoding: 'utf-8' | 'gbk' = 'utf-8';
-      if (isPlainTextFile(cleanPath) && window.electronAPI?.readFileWithEncoding) {
+      if (isTextViewerFile(cleanPath) && window.electronAPI?.readFileWithEncoding) {
         const decoded = await window.electronAPI.readFileWithEncoding(cleanPath);
         content = decoded?.content;
         encoding = decoded?.encoding || 'utf-8';
@@ -458,11 +460,17 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     (tabId: string) => {
       const source = tabs.find(t => t.id === tabId);
       if (!source) return;
-      const baseName = source.name.replace(/\.(txt|log)$/i, '') || '未命名文档';
+      const isJson = isJsonFile(source.path || source.name);
+      const baseName = source.name.replace(/\.(txt|log|json)$/i, '') || '未命名文档';
+      let mdContent = source.content;
+      if (isJson) {
+        const formatted = parseAndFormatJson(source.content).formatted;
+        mdContent = `# ${baseName}\n\n\`\`\`json\n${formatted}\n\`\`\`\n`;
+      }
       const mdTab: TabItem = {
         id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: `${baseName}.md`,
-        content: source.content,
+        content: mdContent,
         isDirty: true,
         encoding: 'utf-8',
       };

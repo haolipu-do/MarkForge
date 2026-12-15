@@ -25,25 +25,25 @@ export const LinkHoverTooltip: React.FC<{ tooltip: HoverLinkTooltipState | null 
   return (
     <div
       style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}
-      className="fixed z-[99999] pointer-events-none px-2.5 py-1.5 rounded-lg text-xs font-sans shadow-xl border border-sky-500/30 bg-zinc-900/95 text-zinc-100 backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-[99999] pointer-events-none px-2.5 py-1.5 rounded-lg text-xs font-sans shadow-xl border border-slate-300 dark:border-sky-500/30 bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-100 backdrop-blur-md flex items-center gap-2 animate-in fade-in zoom-in-95 duration-100"
     >
       {tooltip.isInternal ? (
         <>
-          <Compass className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
-          <span className="text-zinc-300">
-            按住 <Kbd className="bg-zinc-800 border-zinc-700 text-sky-300">Ctrl</Kbd> 单击跳转至章节
+          <Compass className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+          <span className="text-slate-600 dark:text-zinc-300">
+            按住 <Kbd className="bg-slate-100 dark:bg-zinc-800 border-slate-300 dark:border-zinc-700 text-sky-700 dark:text-sky-300">Ctrl</Kbd> 单击跳转至章节
           </span>
-          <span className="text-sky-300 font-medium truncate max-w-[150px]">
+          <span className="text-sky-700 dark:text-sky-300 font-medium truncate max-w-[150px]">
             "{tooltip.text}"
           </span>
         </>
       ) : (
         <>
-          <ExternalLink className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
-          <span className="text-zinc-300">
-            按住 <Kbd className="bg-zinc-800 border-zinc-700 text-sky-300">Ctrl</Kbd> 单击在浏览器中打开:
+          <ExternalLink className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+          <span className="text-slate-600 dark:text-zinc-300">
+            按住 <Kbd className="bg-slate-100 dark:bg-zinc-800 border-slate-300 dark:border-zinc-700 text-sky-700 dark:text-sky-300">Ctrl</Kbd> 单击在浏览器中打开:
           </span>
-          <span className="text-sky-300 underline underline-offset-2 max-w-[180px] truncate font-mono text-[11px]">
+          <span className="text-sky-700 dark:text-sky-300 underline underline-offset-2 max-w-[180px] truncate font-mono text-[11px]">
             {tooltip.href}
           </span>
         </>

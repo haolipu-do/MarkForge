@@ -11,9 +11,10 @@ import {
   Scissors, Copy, Clipboard, Check, CheckSquare, Bold, Italic, Underline,
   Strikethrough, Code, Sigma, Highlighter, Quote, List, ListOrdered,
   Link as LinkIcon, Pin, PinOff, Eye, Keyboard, Search, Image as ImageIcon,
-  Columns, ListTree, FileCode, Sparkles, Info, Terminal, Network, Cloud, Share2,
+  Columns, ListTree, FileCode, Sparkles, Info, Terminal, Network, Cloud, Share2, Palette,
 } from 'lucide-react';
 import { CURRENT_APP_VERSION } from '../../data/changelog';
+import { DEFAULT_THEME_STYLE, THEME_STYLES, type ThemeStyleId } from '../../constants/themes';
 import type { EditorMode } from '../Editor';
 import {
   DropdownRoot, DropdownTrigger, DropdownContent, DropdownItem,
@@ -27,6 +28,7 @@ export interface HeaderMenuBarProps {
   setOpenMenu: (m: MenuKey | null) => void;
   currentFileName: string;
   theme: 'light' | 'dark';
+  themeStyle?: ThemeStyleId;
   isTypewriterMode: boolean;
   isFocusMode: boolean;
   isAlwaysOnTop: boolean;
@@ -46,6 +48,7 @@ export interface HeaderMenuBarProps {
   onToggleSlideMode: () => void;
   onToggleZenMode: () => void;
   onToggleTheme: () => void;
+  onSetThemeStyle?: (style: ThemeStyleId) => void;
   onSetEditorMode?: (mode: EditorMode) => void;
   onToggleDevTools?: () => void;
   onExportPDF: () => void;
@@ -61,7 +64,7 @@ export interface HeaderMenuBarProps {
 }
 
 interface MenuEntry {
-  type?: 'separator' | 'submenu-table';
+  type?: 'separator' | 'submenu-table' | 'submenu-theme-style';
   label?: string;
   icon?: React.ReactNode;
   shortcut?: string;
@@ -214,6 +217,7 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
         { type: 'separator' },
         { icon: <Presentation className="w-3.5 h-3.5 text-amber-400" />, label: '幻灯片演示模式', shortcut: 'Ctrl+Shift+P', onSelect: props.onToggleSlideMode },
         { icon: <Maximize className="w-3.5 h-3.5 text-purple-400" />, label: '沉浸式禅模式', shortcut: 'F11', onSelect: props.onToggleZenMode },
+        { type: 'submenu-theme-style' },
         { icon: props.theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-sky-400" />, label: '切换昼夜主题', shortcut: 'Ctrl+Shift+L', onSelect: props.onToggleTheme },
       ],
     },
@@ -255,6 +259,35 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
           <DropdownSubTriggerItem icon={<Table className="w-3.5 h-3.5 text-blue-400" />} label="表格工具箱(B)" />
           <DropdownSubContent className="w-56">
             {tableSubmenuItems.map((sub, sIdx) => renderEntry(sub, sIdx))}
+          </DropdownSubContent>
+        </DropdownSub>
+      );
+    }
+    if (entry.type === 'submenu-theme-style') {
+      const currentStyle = props.themeStyle || DEFAULT_THEME_STYLE;
+      return (
+        <DropdownSub key="sub-theme-style">
+          <DropdownSubTriggerItem icon={<Palette className="w-3.5 h-3.5 text-sky-400" />} label="显示风格 (主题)" />
+          <DropdownSubContent className="w-60">
+            {THEME_STYLES.map((styleDef) => {
+              const colors = styleDef.swatches[props.theme];
+              const isSelected = currentStyle === styleDef.id;
+              return (
+                <DropdownItem
+                  key={styleDef.id}
+                  icon={
+                    <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+                      <span className="w-2.5 h-2.5 rounded-full border border-black/20 dark:border-white/20" style={{ backgroundColor: colors[0] }} />
+                      <span className="w-2.5 h-2.5 rounded-full border border-black/20 dark:border-white/20" style={{ backgroundColor: colors[2] }} />
+                    </span>
+                  }
+                  label={styleDef.name}
+                  rightSlot={isSelected ? <Check className="w-3.5 h-3.5 text-[var(--accent)]" /> : null}
+                  className={isSelected ? 'font-medium' : ''}
+                  onSelect={() => props.onSetThemeStyle?.(styleDef.id)}
+                />
+              );
+            })}
           </DropdownSubContent>
         </DropdownSub>
       );

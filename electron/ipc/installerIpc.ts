@@ -277,6 +277,19 @@ $ow4 = 'HKCU:\\Software\\Classes\\.log\\OpenWithProgids';
 if (-not (Test-Path $ow4)) { New-Item -Path $ow4 -Force | Out-Null };
 Set-ItemProperty -Path $ow4 -Name 'MarkForge.TextDocument' -Value '';
 
+$jsonProgKey = 'HKCU:\\Software\\Classes\\MarkForge.JsonDocument';
+if (-not (Test-Path $jsonProgKey)) { New-Item -Path $jsonProgKey -Force | Out-Null };
+Set-ItemProperty -Path $jsonProgKey -Name '(Default)' -Value 'JSON 文档';
+$jsonProgIcon = Join-Path $jsonProgKey 'DefaultIcon';
+if (-not (Test-Path $jsonProgIcon)) { New-Item -Path $jsonProgIcon -Force | Out-Null };
+Set-ItemProperty -Path $jsonProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+$jsonProgCmd = Join-Path $jsonProgKey 'shell\\open\\command';
+if (-not (Test-Path $jsonProgCmd)) { New-Item -Path $jsonProgCmd -Force | Out-Null };
+Set-ItemProperty -Path $jsonProgCmd -Name '(Default)' -Value ('"' + '${targetExe.replace(/'/g, "''")}' + '" "%1"');
+$owJson = 'HKCU:\\Software\\Classes\\.json\\OpenWithProgids';
+if (-not (Test-Path $owJson)) { New-Item -Path $owJson -Force | Out-Null };
+Set-ItemProperty -Path $owJson -Name 'MarkForge.JsonDocument' -Value '';
+
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {
   Set-ItemProperty -Path $mui -Name ('${targetExe.replace(/'/g, "''")}' + '.FriendlyAppName') -Value 'MarkForge' -ErrorAction SilentlyContinue;

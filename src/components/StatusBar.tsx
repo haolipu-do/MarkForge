@@ -24,7 +24,7 @@ interface StatusBarProps {
   onToggleSourceMode?: () => void;
   isDevToolsOpen?: boolean;
   onToggleDevTools?: () => void;
-  fileKind?: 'markdown' | 'txt';
+  fileKind?: 'markdown' | 'txt' | 'json';
   textEncoding?: 'utf-8' | 'gbk';
 }
 
@@ -53,12 +53,22 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 }) => {
   const isSourceActive = editorMode === 'source';
   const isTxt = fileKind === 'txt';
+  const isJson = fileKind === 'json';
+  const isNonMarkdown = isTxt || isJson;
 
   return (
     <footer className="h-6 bg-[var(--status-bar-bg)] border-t border-[var(--border-subtle)] flex items-center justify-between px-3 text-[11px] text-[var(--text-muted)] select-none shrink-0">
       {/* 左侧：文档模式标识、源码快捷键及 DevTools 触发器 */}
       <div className="flex items-center gap-2">
-        {isTxt ? (
+        {isJson ? (
+          <div
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 font-medium"
+            title="当前为 JSON 自动格式化与语法高亮查看/编辑模式"
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>JSON 高亮模式</span>
+          </div>
+        ) : isTxt ? (
           <div
             className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30 font-medium"
             title="当前为纯文本查看/编辑模式（跳过 Markdown 语法解析）"
@@ -71,12 +81,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             onClick={onToggleSourceMode}
             className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer font-medium ${
               isSourceActive
-                ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
-                : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-sky-400'
+                ? 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-700 dark:text-sky-400 border border-sky-500/40'
+                : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)] hover:text-sky-700 dark:hover:text-sky-400'
             }`}
             title={isSourceActive ? '退出源代码模式，返回富文本编辑 (Ctrl+/)' : '启用源代码模式 (Ctrl+/)'}
           >
-            <Code2 className={`w-3.5 h-3.5 ${isSourceActive ? 'text-sky-400' : 'text-sky-400'}`} />
+            <Code2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>{MODE_LABEL_MAP[editorMode] || 'Markdown (GFM)'}</span>
           </button>
         )}
@@ -84,23 +94,23 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           onClick={onToggleDevTools}
           className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
             isDevToolsOpen
-              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-medium'
-              : 'hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-emerald-400'
+              ? 'bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/40 font-medium'
+              : 'hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-emerald-700 dark:hover:text-emerald-400'
           }`}
           title={isDevToolsOpen ? '关闭开发者模式 DevTools (F12)' : '打开开发者模式 DevTools (F12)'}
         >
           <Terminal className="w-3 h-3" />
           <span>开发者模式</span>
         </button>
-        {!isTxt && (
+        {!isNonMarkdown && (
           <>
             <span>•</span>
             <button
               onClick={onOpenOutline}
-              className="flex items-center gap-1 hover:text-sky-400 cursor-pointer transition-colors"
+              className="flex items-center gap-1 hover:text-sky-700 dark:hover:text-sky-400 cursor-pointer transition-colors"
               title="点击打开侧边栏大纲树 (Ctrl+Alt+O)"
             >
-              <ListTree className="w-3 h-3 text-emerald-400" />
+              <ListTree className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
               <span>大纲</span>
             </button>
           </>
@@ -110,14 +120,14 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <span>•</span>
         <button
           onClick={onToggleLineEnding}
-          className="hover:text-sky-400 cursor-pointer font-mono font-medium transition-colors"
+          className="hover:text-sky-700 dark:hover:text-sky-400 cursor-pointer font-mono font-medium transition-colors"
           title="点击切换换行符格式 (CRLF / LF)"
         >
           {lineEnding}
         </button>
         <span>•</span>
         <div className="flex items-center gap-1">
-          <CheckCircle className={`w-3 h-3 ${isSaved ? 'text-emerald-400' : 'text-amber-400'}`} />
+          <CheckCircle className={`w-3 h-3 ${isSaved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
           <span>{isSaved ? '已保存至本地' : '未保存变更'}</span>
         </div>
 
@@ -158,7 +168,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <span>阅读约 {stats.readTime} 分钟</span>
         </div>
         <span>•</span>
-        <span className="text-zinc-400 font-mono text-[10px]">100%</span>
+        <span className="text-zinc-500 dark:text-zinc-400 font-mono text-[10px]">100%</span>
       </div>
     </footer>
   );

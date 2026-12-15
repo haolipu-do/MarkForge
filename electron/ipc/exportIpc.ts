@@ -9,9 +9,40 @@ import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
+export interface ExportThemePalette {
+  bgColor: string;
+  fgColor: string;
+  headingColor: string;
+  borderMuted: string;
+  linkColor: string;
+  inlineCodeBg: string;
+  inlineCodeFg: string;
+  inlineCodeBorder: string;
+  inlineCodeRadius: string;
+  preBg: string;
+  preBorder: string;
+  preRadius: string;
+  quoteBg: string;
+  quoteFg: string;
+  quoteBorder: string;
+  quoteBorderWidth: string;
+  quoteRadius: string;
+  quotePadding: string;
+  tableBorder: string;
+  cellBorder: string;
+  thBg: string;
+  evenRowBg: string;
+  hrStyle: string;
+  lineHeight: string;
+  pageMaxWidth: string;
+  hljsStyle: string;
+}
+
 export interface ExportRenderOptions {
   htmlContent?: string;
   theme?: 'light' | 'dark';
+  themeStyle?: string;
+  exportPalette?: ExportThemePalette;
   baseHref?: string;
   width?: number;
 }
@@ -65,10 +96,70 @@ function loadKatexCss(vditorDir: string | null, embedFonts: boolean): string {
   return css;
 }
 
-function loadHljsCss(vditorDir: string | null, theme: 'light' | 'dark'): string {
+function resolveDefaultExportPalette(isDark: boolean): ExportThemePalette {
+  return isDark
+    ? {
+        bgColor: '#18181b',
+        fgColor: '#f4f4f5',
+        headingColor: '#ffffff',
+        borderMuted: '#2e2e33',
+        linkColor: '#38bdf8',
+        inlineCodeBg: '#27273a',
+        inlineCodeFg: '#f472b6',
+        inlineCodeBorder: '1px solid #3f3f46',
+        inlineCodeRadius: '4px',
+        preBg: '#202127',
+        preBorder: '#3f3f46',
+        preRadius: '8px',
+        quoteBg: 'rgba(56, 189, 248, 0.08)',
+        quoteFg: '#e4e4e7',
+        quoteBorder: '#38bdf8',
+        quoteBorderWidth: '4px',
+        quoteRadius: '0 6px 6px 0',
+        quotePadding: '10px 16px',
+        tableBorder: '#3f3f46',
+        cellBorder: '#2e2e33',
+        thBg: '#24242c',
+        evenRowBg: '#16161b',
+        hrStyle: 'border-top: 1px solid #3f3f46;',
+        lineHeight: '1.75',
+        pageMaxWidth: '880px',
+        hljsStyle: 'atom-one-dark',
+      }
+    : {
+        bgColor: '#ffffff',
+        fgColor: '#1e293b',
+        headingColor: '#0f172a',
+        borderMuted: '#e2e8f0',
+        linkColor: '#0284c7',
+        inlineCodeBg: '#f1f5f9',
+        inlineCodeFg: '#0284c7',
+        inlineCodeBorder: '1px solid #e2e8f0',
+        inlineCodeRadius: '4px',
+        preBg: '#f8fafc',
+        preBorder: '#e2e8f0',
+        preRadius: '8px',
+        quoteBg: '#f0f9ff',
+        quoteFg: '#1e293b',
+        quoteBorder: '#0284c7',
+        quoteBorderWidth: '4px',
+        quoteRadius: '0 6px 6px 0',
+        quotePadding: '10px 16px',
+        tableBorder: '#cbd5e1',
+        cellBorder: '#e2e8f0',
+        thBg: '#f8fafc',
+        evenRowBg: '#f8fafc',
+        hrStyle: 'border-top: 1px solid #e2e8f0;',
+        lineHeight: '1.75',
+        pageMaxWidth: '880px',
+        hljsStyle: 'github',
+      };
+}
+
+function loadHljsCss(vditorDir: string | null, hljsStyleName: string): string {
   if (!vditorDir) return '';
-  const styleName = theme === 'dark' ? 'atom-one-dark.min.css' : 'github.min.css';
-  const cssPath = path.join(vditorDir, 'js/highlight.js/styles', styleName);
+  const safeName = /^[a-z0-9-]+$/i.test(hljsStyleName) ? hljsStyleName : 'github';
+  const cssPath = path.join(vditorDir, 'js/highlight.js/styles', `${safeName}.min.css`);
   if (!fs.existsSync(cssPath)) return '';
   return fs.readFileSync(cssPath, 'utf-8');
 }
@@ -76,18 +167,19 @@ function loadHljsCss(vditorDir: string | null, theme: 'light' | 'dark'): string 
 function buildStandaloneHTML(
   title: string,
   bodyHtml: string,
-  options: { theme: 'light' | 'dark'; baseHref?: string; embedFonts: boolean; forPrint?: boolean }
+  options: { theme: 'light' | 'dark'; themeStyle?: string; exportPalette?: ExportThemePalette; baseHref?: string; embedFonts: boolean; forPrint?: boolean }
 ): string {
-  const { theme, baseHref, embedFonts, forPrint } = options;
+  const { theme, themeStyle = 'default', exportPalette, baseHref, embedFonts, forPrint } = options;
+  const isDark = theme === 'dark' && !forPrint;
+  const palette = exportPalette || resolveDefaultExportPalette(isDark);
   const vditorDir = resolveVditorDistDir();
   const katexCss = loadKatexCss(vditorDir, embedFonts);
-  const hljsCss = loadHljsCss(vditorDir, theme);
-  const isDark = theme === 'dark' && !forPrint;
+  const hljsCss = loadHljsCss(vditorDir, palette.hljsStyle);
 
   const baseTag = baseHref ? `<base href="${escapeHtml(baseHref)}">` : '';
 
   return `<!DOCTYPE html>
-<html lang="zh-CN" class="${isDark ? 'dark' : 'light'}">
+<html lang="zh-CN" class="${isDark ? 'dark' : 'light'}" data-mf-style="${escapeHtml(themeStyle)}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -103,14 +195,14 @@ function buildStandaloneHTML(
     html, body {
       margin: 0;
       padding: 0;
-      background-color: ${isDark ? '#18181b' : '#ffffff'};
-      color: ${isDark ? '#f4f4f5' : '#1e293b'};
+      background-color: ${palette.bgColor};
+      color: ${palette.fgColor};
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      line-height: 1.75;
+      line-height: ${palette.lineHeight};
       -webkit-font-smoothing: antialiased;
     }
     .mf-export-page {
-      max-width: ${forPrint ? '100%' : '880px'};
+      max-width: ${forPrint ? '100%' : palette.pageMaxWidth};
       margin: ${forPrint ? '0' : '40px auto'};
       padding: ${forPrint ? '0 8px' : '0 32px 48px'};
     }
@@ -119,21 +211,21 @@ function buildStandaloneHTML(
       margin-bottom: 14px;
       font-weight: 600;
       line-height: 1.3;
-      color: ${isDark ? '#ffffff' : '#0f172a'};
+      color: ${palette.headingColor};
     }
-    h1 { font-size: 2em; border-bottom: 1px solid ${isDark ? '#2e2e33' : '#e2e8f0'}; padding-bottom: 0.3em; }
-    h2 { font-size: 1.5em; border-bottom: 1px solid ${isDark ? '#2e2e33' : '#e2e8f0'}; padding-bottom: 0.25em; }
+    h1 { font-size: 2em; border-bottom: 1px solid ${palette.borderMuted}; padding-bottom: 0.3em; }
+    h2 { font-size: 1.5em; border-bottom: 1px solid ${palette.borderMuted}; padding-bottom: 0.25em; }
     p { margin: 10px 0; }
-    a { color: ${isDark ? '#38bdf8' : '#0284c7'}; text-decoration: none; }
+    a { color: ${palette.linkColor}; text-decoration: none; }
     a:hover { text-decoration: underline; }
     code:not(pre code) {
       font-family: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
       padding: 2px 6px;
       font-size: 86%;
-      border-radius: 4px;
-      background-color: ${isDark ? '#27273a' : '#f1f5f9'};
-      color: ${isDark ? '#f472b6' : '#0284c7'};
-      border: 1px solid ${isDark ? '#3f3f46' : '#e2e8f0'};
+      border-radius: ${palette.inlineCodeRadius};
+      background-color: ${palette.inlineCodeBg};
+      color: ${palette.inlineCodeFg};
+      border: ${palette.inlineCodeBorder};
     }
     pre {
       position: relative;
@@ -142,48 +234,48 @@ function buildStandaloneHTML(
       overflow-x: auto;
       font-size: 13.5px;
       line-height: 1.65;
-      background-color: ${isDark ? '#202127' : '#f8fafc'};
-      border: 1px solid ${isDark ? '#3f3f46' : '#e2e8f0'};
-      border-radius: 8px;
+      background-color: ${palette.preBg};
+      border: 1px solid ${palette.preBorder};
+      border-radius: ${palette.preRadius};
     }
     pre code {
       background: transparent !important;
       border: none !important;
       padding: 0 !important;
       font-family: ui-monospace, "Cascadia Code", "Fira Code", Consolas, monospace;
-      color: ${isDark ? '#f4f4f5' : '#1e293b'};
+      color: ${palette.fgColor};
     }
     .vditor-linenumber__rows { display: none; }
     blockquote {
       margin: 14px 0;
-      padding: 10px 16px;
-      color: ${isDark ? '#e4e4e7' : '#1e293b'};
-      background-color: ${isDark ? 'rgba(56, 189, 248, 0.08)' : '#f0f9ff'};
-      border-left: 4px solid ${isDark ? '#38bdf8' : '#0284c7'};
-      border-radius: 0 6px 6px 0;
+      padding: ${palette.quotePadding};
+      color: ${palette.quoteFg};
+      background-color: ${palette.quoteBg};
+      border-left: ${palette.quoteBorderWidth} solid ${palette.quoteBorder};
+      border-radius: ${palette.quoteRadius};
     }
     table {
       border-collapse: collapse;
       width: 100%;
       margin: 16px 0;
-      border: 1px solid ${isDark ? '#3f3f46' : '#cbd5e1'};
+      border: 1px solid ${palette.tableBorder};
     }
     th, td {
-      border: 1px solid ${isDark ? '#2e2e33' : '#e2e8f0'};
+      border: 1px solid ${palette.cellBorder};
       padding: 8px 14px;
       text-align: left;
     }
     th {
-      background-color: ${isDark ? '#24242c' : '#f8fafc'};
-      color: ${isDark ? '#ffffff' : '#0f172a'};
+      background-color: ${palette.thBg};
+      color: ${palette.headingColor};
       font-weight: 600;
     }
     tr:nth-child(even) td {
-      background-color: ${isDark ? '#16161b' : '#f8fafc'};
+      background-color: ${palette.evenRowBg};
     }
     hr {
       border: none;
-      border-top: 1px solid ${isDark ? '#3f3f46' : '#e2e8f0'};
+      ${palette.hrStyle}
       margin: 24px 0;
     }
     img { max-width: 100%; height: auto; border-radius: 6px; }
@@ -331,6 +423,8 @@ export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
     if (options?.htmlContent) {
       const fullHTML = buildStandaloneHTML(defaultTitle || 'Document', options.htmlContent, {
         theme: 'light',
+        themeStyle: options.themeStyle || 'default',
+        exportPalette: options.exportPalette,
         baseHref: options.baseHref,
         embedFonts: true,
         forPrint: true,
@@ -373,6 +467,8 @@ export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
 
       const fullHTML = buildStandaloneHTML(defaultTitle || 'Document', htmlContent || '', {
         theme: options?.theme || 'light',
+        themeStyle: options?.themeStyle || 'default',
+        exportPalette: options?.exportPalette,
         baseHref: options?.baseHref,
         embedFonts: true,
         forPrint: false,
@@ -395,17 +491,25 @@ export function registerExportIpc(getMainWindow: () => BrowserWindow | null) {
 
     if (options?.htmlContent) {
       const theme = options.theme || 'dark';
+      const themeStyle = options.themeStyle || 'default';
       const renderWidth = options.width || 960;
       const fullHTML = buildStandaloneHTML(defaultTitle || 'Document', options.htmlContent, {
         theme,
+        themeStyle,
+        exportPalette: options.exportPalette,
         baseHref: options.baseHref,
         embedFonts: true,
         forPrint: false,
       });
 
+      const bgFallback = options.exportPalette?.bgColor || (theme === 'dark' ? '#18181b' : '#ffffff');
       const pngBuffer = await withOffscreenRenderWindow(
         fullHTML,
-        { width: renderWidth, height: 1200, backgroundColor: theme === 'dark' ? '#18181b' : '#ffffff' },
+        {
+          width: renderWidth,
+          height: 1200,
+          backgroundColor: bgFallback,
+        },
         (offscreenWin) => captureFullDocumentPng(offscreenWin, renderWidth)
       );
       await fs.promises.writeFile(result.filePath, pngBuffer);

@@ -7,12 +7,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CloseButton } from './ui/CloseButton';
 import { renderMarkdownForExport } from '../utils/exportRenderer';
+import { DEFAULT_THEME_STYLE, type ThemeStyleId } from '../constants/themes';
 
 interface SlideViewerProps {
   content: string;
   isOpen: boolean;
   onClose: () => void;
   theme: 'light' | 'dark';
+  themeStyle?: ThemeStyleId;
 }
 
 /**
@@ -67,6 +69,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
   isOpen,
   onClose,
   theme,
+  themeStyle = DEFAULT_THEME_STYLE,
 }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [renderedHtml, setRenderedHtml] = useState<string>('');
@@ -104,7 +107,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
   // 通过完整 Vditor 管线渲染当前页（支持 KaTeX、代码高亮、Mermaid、表格与 Callout）
   useEffect(() => {
     if (!isOpen) return;
-    const cacheKey = `${theme}::${currentContent}`;
+    const cacheKey = `${themeStyle}::${theme}::${currentContent}`;
     const cached = renderCacheRef.current.get(cacheKey);
     if (cached) {
       setRenderedHtml(cached);
@@ -112,7 +115,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     }
 
     let cancelled = false;
-    renderMarkdownForExport(currentContent, theme).then((html) => {
+    renderMarkdownForExport(currentContent, theme, themeStyle).then((html) => {
       if (cancelled) return;
       renderCacheRef.current.set(cacheKey, html);
       if (renderCacheRef.current.size > 60) {
@@ -125,7 +128,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, currentContent, theme]);
+  }, [isOpen, currentContent, theme, themeStyle]);
 
   if (!isOpen) return null;
 
@@ -145,7 +148,7 @@ export const SlideViewer: React.FC<SlideViewerProps> = ({
       {/* 幻灯片主画布 */}
       <div className="flex-1 flex items-center justify-center p-6 overflow-hidden">
         <div
-          className="vditor-reset w-full max-w-4xl max-h-full overflow-y-auto px-8 py-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/40 shadow-xl select-text"
+          className="mf-slide-canvas vditor-reset w-full max-w-4xl max-h-full overflow-y-auto px-8 py-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/40 shadow-xl select-text"
           style={{ paddingBottom: '28px' }}
           dangerouslySetInnerHTML={{ __html: renderedHtml }}
         />

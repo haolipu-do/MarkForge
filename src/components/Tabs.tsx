@@ -1,11 +1,11 @@
 /**
  * @file src/components/Tabs.tsx
- * @description 多文档顶部标签页切换栏，支持切换、未保存圆点提示、新建文档标签及中键/按钮关闭
+ * @description 多文档顶部标签页切换栏，支持切换、未保存圆点提示、打开文件按钮、双击空白新建文档及中键/按钮关闭
  * @module 多标签页模块
  */
 import React from 'react';
-import { FileText, Plus, X } from 'lucide-react';
-import { getPlainTextBadgeLabel, isPlainTextFile } from '../utils/fileTypes';
+import { FileJson2, FileText, Plus, X } from 'lucide-react';
+import { getDocumentBadgeLabel, isJsonFile, isPlainTextFile } from '../utils/fileTypes';
 
 export interface TabItem {
   id: string;
@@ -23,6 +23,7 @@ interface TabsProps {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string, e: React.MouseEvent) => void;
   onNewTab: () => void;
+  onOpenFile: () => void;
 }
 
 export const Tabs: React.FC<TabsProps> = ({
@@ -31,6 +32,7 @@ export const Tabs: React.FC<TabsProps> = ({
   onSelectTab,
   onCloseTab,
   onNewTab,
+  onOpenFile,
 }) => {
   return (
     <div 
@@ -46,6 +48,10 @@ export const Tabs: React.FC<TabsProps> = ({
     >
       {tabs.map((tab) => {
         const isActive = tab.id === activeTabId;
+        const targetName = tab.path || tab.name;
+        const isJson = isJsonFile(targetName);
+        const isTxt = isPlainTextFile(targetName);
+        const badge = getDocumentBadgeLabel(targetName);
         return (
           <div
             key={tab.id}
@@ -60,27 +66,41 @@ export const Tabs: React.FC<TabsProps> = ({
             }}
             className={`group relative flex items-center gap-2 px-3 py-1.5 text-xs rounded-t-md cursor-pointer transition-all border-t border-x ${
               isActive
-                ? 'bg-[var(--bg-canvas)] text-[var(--text-heading)] font-medium border-[var(--border-subtle)] border-b-transparent shadow-sm'
+                ? 'mf-tab-active bg-[var(--bg-canvas)] text-[var(--text-heading)] font-medium border-[var(--border-subtle)] border-b-transparent shadow-sm'
                 : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border-transparent'
             }`}
             style={{ maxWidth: '200px' }}
             title={tab.path || tab.name}
           >
-            <FileText
-              className={`w-3.5 h-3.5 shrink-0 ${
-                isPlainTextFile(tab.path || tab.name)
-                  ? isActive
-                    ? 'text-amber-500 dark:text-amber-400'
-                    : 'text-amber-500/70'
-                  : isActive
-                    ? 'text-sky-600 dark:text-sky-400'
-                    : 'text-zinc-500'
-              }`}
-            />
+            {isJson ? (
+              <FileJson2
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isActive ? 'text-cyan-600 dark:text-cyan-400' : 'text-cyan-500/70'
+                }`}
+              />
+            ) : (
+              <FileText
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isTxt
+                    ? isActive
+                      ? 'text-amber-500 dark:text-amber-400'
+                      : 'text-amber-500/70'
+                    : isActive
+                      ? 'text-sky-600 dark:text-sky-400'
+                      : 'text-zinc-500'
+                }`}
+              />
+            )}
             <span className="truncate">{tab.name}</span>
-            {isPlainTextFile(tab.path || tab.name) && (
-              <span className="shrink-0 px-1 py-px rounded text-[9px] font-mono font-semibold leading-none bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">
-                {getPlainTextBadgeLabel(tab.path || tab.name)}
+            {badge && (
+              <span
+                className={`shrink-0 px-1 py-px rounded text-[9px] font-mono font-semibold leading-none border ${
+                  isJson
+                    ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/25'
+                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
+                }`}
+              >
+                {badge}
               </span>
             )}
 
@@ -94,7 +114,7 @@ export const Tabs: React.FC<TabsProps> = ({
                   e.stopPropagation();
                   onCloseTab(tab.id, e);
                 }}
-                className={`p-0.5 rounded-full hover:bg-[var(--bg-hover)] text-zinc-400 hover:text-zinc-200 transition-colors ${
+                className={`p-0.5 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors ${
                   tab.isDirty
                     ? 'hidden group-hover:block'
                     : isActive
@@ -110,11 +130,12 @@ export const Tabs: React.FC<TabsProps> = ({
         );
       })}
 
-      {/* 新建文档标签页按钮 */}
+      {/* 打开文件按钮 */}
       <button
-        onClick={onNewTab}
-        className="p-1 ml-1 text-zinc-400 hover:text-zinc-200 hover:bg-[var(--bg-hover)] rounded transition-colors"
-        title="新建文档 (Ctrl+N，或双击标签栏空白)"
+        type="button"
+        onClick={onOpenFile}
+        className="p-1 ml-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] rounded transition-colors"
+        title="打开文件 (Ctrl+O)"
       >
         <Plus className="w-3.5 h-3.5" />
       </button>

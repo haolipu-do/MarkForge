@@ -4,16 +4,20 @@
  * @module 顶部导航与窗口栏
  */
 import React, { useState, useEffect } from 'react';
-import { Sun, Moon, Presentation, Maximize, Minimize2, ChevronRight } from 'lucide-react';
+import { Sun, Moon, Presentation, Maximize, Minimize2, ChevronRight, Palette, Check } from 'lucide-react';
 import type { EditorMode } from './Editor';
 import { HeaderMenuBar, MenuKey } from './header/HeaderMenuBar';
 import { WindowControls } from './header/WindowControls';
+import { DEFAULT_THEME_STYLE, THEME_STYLES, type ThemeStyleId } from '../constants/themes';
+import { DropdownRoot, DropdownTrigger, DropdownContent, DropdownItem, DropdownSeparator } from './ui/DropdownMenu';
 
 interface HeaderProps {
   currentFileName: string;
   isDirty: boolean;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  themeStyle?: ThemeStyleId;
+  onSetThemeStyle?: (style: ThemeStyleId) => void;
   isZenMode: boolean;
   onToggleZenMode: () => void;
   isSlideMode: boolean;
@@ -55,6 +59,8 @@ export const Header: React.FC<HeaderProps> = (props) => {
     isDirty,
     theme,
     onToggleTheme,
+    themeStyle = DEFAULT_THEME_STYLE,
+    onSetThemeStyle,
     isZenMode,
     onToggleZenMode,
     isSlideMode,
@@ -78,7 +84,9 @@ export const Header: React.FC<HeaderProps> = (props) => {
   useEffect(() => {
     checkMaximized();
     window.addEventListener('resize', checkMaximized);
-    return () => window.removeEventListener('resize', checkMaximized);
+    const activeStyleDef = THEME_STYLES.find(s => s.id === themeStyle) || THEME_STYLES[0];
+
+  return () => window.removeEventListener('resize', checkMaximized);
   }, []);
 
   const handleMinimize = (e: React.MouseEvent) => {
@@ -97,6 +105,8 @@ export const Header: React.FC<HeaderProps> = (props) => {
     if (onCloseApp) onCloseApp();
     else window.electronAPI?.close();
   };
+
+  const activeStyleDef = THEME_STYLES.find(s => s.id === themeStyle) || THEME_STYLES[0];
 
   return (
     <header
@@ -162,6 +172,57 @@ export const Header: React.FC<HeaderProps> = (props) => {
           {isZenMode ? <Minimize2 className="w-3.5 h-3.5 shrink-0" /> : <Maximize className="w-3.5 h-3.5 shrink-0" />}
           <span className="hidden xl:inline">禅模式</span>
         </button>
+
+        <DropdownRoot modal={false}>
+          <DropdownTrigger asChild>
+            <button
+              type="button"
+              title={`切换显示风格（当前：${activeStyleDef.name} · ${theme === 'dark' ? '暗色' : '亮色'}）`}
+              className="px-2 py-1 rounded flex items-center gap-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] outline-none focus:outline-none"
+            >
+              <Palette className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" />
+              <span className="hidden xl:inline">{activeStyleDef.name}</span>
+            </button>
+          </DropdownTrigger>
+          <DropdownContent align="end" className="w-60">
+            <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              显示风格 (支持亮色 / 暗色)
+            </div>
+            {THEME_STYLES.map((styleDef) => {
+              const colors = styleDef.swatches[theme];
+              const isSelected = themeStyle === styleDef.id;
+              return (
+                <DropdownItem
+                  key={styleDef.id}
+                  icon={
+                    <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+                      <span className="w-2.5 h-2.5 rounded-full border border-black/20 dark:border-white/20" style={{ backgroundColor: colors[0] }} />
+                      <span className="w-2.5 h-2.5 rounded-full border border-black/20 dark:border-white/20" style={{ backgroundColor: colors[1] }} />
+                      <span className="w-2.5 h-2.5 rounded-full border border-black/20 dark:border-white/20" style={{ backgroundColor: colors[2] }} />
+                    </span>
+                  }
+                  label={
+                    <div className="flex flex-col">
+                      <span className="leading-tight">{styleDef.name}</span>
+                      <span className="text-[10px] text-[var(--text-muted)] leading-tight mt-0.5 truncate max-w-[140px]">
+                        {styleDef.description}
+                      </span>
+                    </div>
+                  }
+                  rightSlot={isSelected ? <Check className="w-3.5 h-3.5 text-[var(--accent)]" /> : null}
+                  onSelect={() => onSetThemeStyle?.(styleDef.id)}
+                />
+              );
+            })}
+            <DropdownSeparator />
+            <DropdownItem
+              icon={theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-[var(--accent)]" />}
+              label={theme === 'dark' ? '切换为亮色模式' : '切换为暗色模式'}
+              shortcut="Ctrl+Shift+L"
+              onSelect={onToggleTheme}
+            />
+          </DropdownContent>
+        </DropdownRoot>
 
         <div
           onClick={onToggleTheme}

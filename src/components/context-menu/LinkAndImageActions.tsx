@@ -34,20 +34,20 @@ export const LinkAndImageActions: React.FC<LinkAndImageActionsProps> = ({
               {targetLink.href.startsWith('#') || targetLink.isInternal ? '跳转至对应目录内容' : '打开链接'}
             </span>
           </span>
-          <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono tracking-wider ml-1.5 flex-shrink-0">
+          <span className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono tracking-wider ml-1.5 flex-shrink-0">
             Ctrl+点击
           </span>
         </button>
 
         <button
           onClick={() => onAction('copy-link', { href: targetLink.href })}
-          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-700 dark:text-zinc-300 text-xs flex items-center justify-between transition-colors cursor-pointer"
+          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-zinc-300 text-xs flex items-center justify-between transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2">
-            <Copy className="w-3.5 h-3.5 opacity-70 flex-shrink-0" />
+            <Copy className="w-3.5 h-3.5 opacity-75 flex-shrink-0" />
             <span>复制链接地址</span>
           </span>
-          <span className="text-[9px] text-zinc-400 dark:text-zinc-500 truncate max-w-[90px] font-mono">
+          <span className="text-[9px] text-slate-500 dark:text-zinc-500 truncate max-w-[90px] font-mono">
             {targetLink.href}
           </span>
         </button>
@@ -55,13 +55,13 @@ export const LinkAndImageActions: React.FC<LinkAndImageActionsProps> = ({
         {targetLink.text && targetLink.text !== targetLink.href && (
           <button
             onClick={() => onAction('copy-link-text', { text: targetLink.text })}
-            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-700 dark:text-zinc-300 text-xs flex items-center justify-between transition-colors cursor-pointer"
+            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-zinc-300 text-xs flex items-center justify-between transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2">
-              <Clipboard className="w-3.5 h-3.5 opacity-70 flex-shrink-0" />
+              <Clipboard className="w-3.5 h-3.5 opacity-75 flex-shrink-0" />
               <span>复制链接文本</span>
             </span>
-            <span className="text-[9px] text-zinc-400 dark:text-zinc-500 truncate max-w-[90px]">
+            <span className="text-[9px] text-slate-500 dark:text-zinc-500 truncate max-w-[90px]">
               {targetLink.text}
             </span>
           </button>
@@ -70,42 +70,42 @@ export const LinkAndImageActions: React.FC<LinkAndImageActionsProps> = ({
     )}
 
     {targetImage && (
-      <div className="mb-1.5 p-1.5 bg-purple-500/10 border border-purple-500/20 rounded-lg space-y-1">
-        <div className="text-[10px] text-purple-400 font-semibold flex items-center justify-between">
+      <div className="mb-1.5 p-1.5 bg-purple-500/10 border border-purple-500/25 rounded-lg space-y-1">
+        <div className="text-[10px] text-purple-700 dark:text-purple-400 font-semibold flex items-center justify-between">
           <span className="flex items-center gap-1">
             <ImageIcon className="w-3 h-3" />
             图片资源与排版
           </span>
-          <span className="text-[9px] text-purple-300/70 truncate max-w-[120px]">{targetImage.alt || '图像'}</span>
+          <span className="text-[9px] text-purple-600/80 dark:text-purple-300/70 truncate max-w-[120px]">{targetImage.alt || '图像'}</span>
         </div>
         <button
           onClick={() => onAction('preview-image', { src: targetImage.src })}
-          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"
+          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/15 dark:hover:bg-purple-500/20 text-purple-900 dark:text-purple-200 text-xs flex items-center justify-between transition-colors"
         >
           <span>大图灯箱预览</span>
-          <Maximize2 className="w-3 h-3 opacity-70" />
+          <Maximize2 className="w-3 h-3 opacity-75" />
         </button>
         <button
           onClick={() => onAction('reveal-image', { src: targetImage.src })}
-          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"
+          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/15 dark:hover:bg-purple-500/20 text-purple-900 dark:text-purple-200 text-xs flex items-center justify-between transition-colors"
         >
           <span>在资源管理器中定位</span>
-          <FolderOpen className="w-3 h-3 opacity-70" />
+          <FolderOpen className="w-3 h-3 opacity-75" />
         </button>
         <button
           onClick={() => onAction('copy-image-url', { src: targetImage.src })}
-          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"
+          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/15 dark:hover:bg-purple-500/20 text-purple-900 dark:text-purple-200 text-xs flex items-center justify-between transition-colors"
         >
           <span>复制图片路径 / 标签</span>
-          <Copy className="w-3 h-3 opacity-70" />
+          <Copy className="w-3 h-3 opacity-75" />
         </button>
         <div className="flex items-center gap-1 px-1 py-0.5">
-          <span className="text-[10px] text-zinc-400">缩放:</span>
+          <span className="text-[10px] text-slate-600 dark:text-zinc-400">缩放:</span>
           {['25%', '50%', '75%', '100%'].map(pct => (
             <button
               key={pct}
               onClick={() => onAction('zoom-image', { src: targetImage.src, alt: targetImage.alt, percent: pct })}
-              className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/20 hover:bg-purple-500/40 text-purple-200 transition-colors"
+              className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/15 dark:bg-purple-500/20 hover:bg-purple-500/30 dark:hover:bg-purple-500/40 text-purple-800 dark:text-purple-200 transition-colors"
             >
               {pct}
             </button>
@@ -113,10 +113,10 @@ export const LinkAndImageActions: React.FC<LinkAndImageActionsProps> = ({
         </div>
         <button
           onClick={() => onAction('convert-image-syntax', { src: targetImage.src, alt: targetImage.alt })}
-          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/20 text-purple-200 text-xs flex items-center justify-between"
+          className="w-full text-left px-2 py-1 rounded hover:bg-purple-500/15 dark:hover:bg-purple-500/20 text-purple-900 dark:text-purple-200 text-xs flex items-center justify-between transition-colors"
         >
           <span>切换 Markdown / HTML 标签</span>
-          <Code className="w-3 h-3 opacity-70" />
+          <Code className="w-3 h-3 opacity-75" />
         </button>
       </div>
     )}
