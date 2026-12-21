@@ -19,7 +19,7 @@ import {
   FileJson2,
 } from 'lucide-react';
 import { FileItem } from '../../types/electron';
-import { getDocumentBadgeLabel, isJsonFile, isPlainTextFile } from '../../utils/fileTypes';
+import { getDocumentBadgeLabel, isDocxFile, isJsonFile, isPlainTextFile } from '../../utils/fileTypes';
 
 const IMAGE_FILE_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 
@@ -85,6 +85,7 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
     const isMd = /\.(md|markdown)$/i.test(item.name);
     const isTxt = isPlainTextFile(item.name);
     const isJson = isJsonFile(item.name);
+    const isDocx = isDocxFile(item.name);
     const isImg = IMAGE_FILE_RE.test(item.name);
     const badgeLabel = getDocumentBadgeLabel(item.name);
 
@@ -168,7 +169,13 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
           ) : (
             <FileText
               className={`w-3.5 h-3.5 shrink-0 ${
-                isMd ? 'text-sky-400' : isTxt ? 'text-amber-400' : 'text-zinc-500'
+                isDocx
+                  ? 'text-blue-500 dark:text-blue-400'
+                  : isMd
+                    ? 'text-sky-400'
+                    : isTxt
+                      ? 'text-amber-400'
+                      : 'text-zinc-500'
               }`}
             />
           )}
@@ -176,9 +183,11 @@ export const FileTreePanel: React.FC<FileTreePanelProps> = ({
           {badgeLabel && (
             <span
               className={`shrink-0 px-1 py-px rounded text-[9px] font-mono leading-none border ${
-                isJson
-                  ? 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border-cyan-500/25'
-                  : 'bg-amber-500/15 text-amber-500 dark:text-amber-300 border-amber-500/25'
+                isDocx
+                  ? 'bg-blue-500/15 text-blue-600 dark:text-blue-300 border-blue-500/25'
+                  : isJson
+                    ? 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border-cyan-500/25'
+                    : 'bg-amber-500/15 text-amber-500 dark:text-amber-300 border-amber-500/25'
               }`}
             >
               {badgeLabel}

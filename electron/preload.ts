@@ -66,6 +66,44 @@ export interface GitStatusResult {
   error?: string;
 }
 
+export interface UpdateAssetInfo {
+  name: string;
+  downloadUrl: string;
+  size: number;
+  sha256?: string;
+  isCustomInstaller: boolean;
+}
+
+export interface UpdateCheckResult {
+  ok: boolean;
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion?: string;
+  releaseName?: string;
+  releaseNotes?: string;
+  publishedAt?: string;
+  releaseUrl: string;
+  asset?: UpdateAssetInfo | null;
+  checkedAt: string;
+  error?: string;
+  errorCode?: 'no-release' | 'rate-limit' | 'network' | 'timeout' | 'http' | 'no-asset' | 'unknown';
+}
+
+export interface UpdateDownloadProgress {
+  received: number;
+  total: number;
+  percent: number;
+  speedBps: number;
+}
+
+export interface UpdateDownloadResult {
+  ok: boolean;
+  cancelled?: boolean;
+  filePath?: string;
+  isCustomInstaller?: boolean;
+  error?: string;
+}
+
 export interface ElectronAPI {
   // 窗口控制
   minimize: () => void;
@@ -81,13 +119,14 @@ export interface ElectronAPI {
   onDevToolsChanged: (callback: (isOpen: boolean) => void) => () => void;
 
   // 对话框与文件操作
-  openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk' } | null>;
+  openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk'; isBinary?: boolean } | null>;
   openFolder: () => Promise<{ folderPath: string; tree: FileItem[] } | null>;
   readFile: (filePath: string) => Promise<string>;
   readFileWithEncoding: (
     filePath: string,
     preferredEncoding?: 'utf-8' | 'gbk'
   ) => Promise<{ content: string; encoding: 'utf-8' | 'gbk' }>;
+  readFileBinary: (filePath: string) => Promise<{ data: Uint8Array; size: number }>;
   writeFile: (filePath: string, content: string) => Promise<boolean>;
   saveFileAs: (defaultName: string, content: string) => Promise<{ path: string; name: string } | null>;
   createFile: (dirPath: string, fileName: string) => Promise<{ path: string; name: string } | null>;
@@ -136,6 +175,20 @@ export interface ElectronAPI {
   getInitialFileData: () => Promise<InitialFileData | null>;
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => () => void;
 
+  // 软件更新（GitHub Releases）
+  checkForUpdates: () => Promise<UpdateCheckResult>;
+  downloadUpdate: (payload: {
+    url: string;
+    fileName: string;
+    size?: number;
+    sha256?: string;
+    isCustomInstaller?: boolean;
+  }) => Promise<UpdateDownloadResult>;
+  cancelUpdateDownload: () => Promise<boolean>;
+  installUpdate: (filePath?: string) => Promise<{ ok: boolean; error?: string }>;
+  openReleasePage: (url?: string) => Promise<boolean>;
+  onUpdateDownloadProgress: (callback: (progress: UpdateDownloadProgress) => void) => () => void;
+
   // 安装向导
   installer?: {
     isInstallerMode: () => Promise<boolean>;
@@ -180,6 +233,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
   readFileWithEncoding: (filePath: string, preferredEncoding?: 'utf-8' | 'gbk') =>
     ipcRenderer.invoke('file:readWithEncoding', filePath, preferredEncoding),
+  readFileBinary: (filePath: string) => ipcRenderer.invoke('file:readBinary', filePath),
   writeFile: (filePath: string, content: string) => ipcRenderer.invoke('file:write', filePath, content),
   saveFileAs: (defaultName: string, content: string) => ipcRenderer.invoke('file:saveAs', defaultName, content),
   createFile: (dirPath: string, fileName: string) => ipcRenderer.invoke('file:create', dirPath, fileName),
@@ -234,6 +288,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('file:opened-from-system', listener);
     return () => {
       ipcRenderer.removeListener('file:opened-from-system', listener);
+    };
+  },
+
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: (payload: {
+    url: string;
+    fileName: string;
+    size?: number;
+    sha256?: string;
+    isCustomInstaller?: boolean;
+  }) => ipcRenderer.invoke('update:download', payload),
+  cancelUpdateDownload: () => ipcRenderer.invoke('update:cancelDownload'),
+  installUpdate: (filePath?: string) => ipcRenderer.invoke('update:install', filePath),
+  openReleasePage: (url?: string) => ipcRenderer.invoke('update:openReleasePage', url),
+  onUpdateDownloadProgress: (callback: (progress: UpdateDownloadProgress) => void) => {
+    const listener = (_event: any, progress: UpdateDownloadProgress) => callback(progress);
+    ipcRenderer.on('update:download-progress', listener);
+    return () => {
+      ipcRenderer.removeListener('update:download-progress', listener);
     };
   },
 

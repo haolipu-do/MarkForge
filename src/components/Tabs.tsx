@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { FileJson2, FileText, Plus, X } from 'lucide-react';
-import { getDocumentBadgeLabel, isJsonFile, isPlainTextFile } from '../utils/fileTypes';
+import { getDocumentBadgeLabel, isDocxFile, isJsonFile, isPlainTextFile } from '../utils/fileTypes';
 
 export interface TabItem {
   id: string;
@@ -51,6 +51,7 @@ export const Tabs: React.FC<TabsProps> = ({
         const targetName = tab.path || tab.name;
         const isJson = isJsonFile(targetName);
         const isTxt = isPlainTextFile(targetName);
+        const isDocx = isDocxFile(targetName);
         const badge = getDocumentBadgeLabel(targetName);
         return (
           <div
@@ -81,13 +82,17 @@ export const Tabs: React.FC<TabsProps> = ({
             ) : (
               <FileText
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isTxt
+                  isDocx
                     ? isActive
-                      ? 'text-amber-500 dark:text-amber-400'
-                      : 'text-amber-500/70'
-                    : isActive
-                      ? 'text-[var(--accent)]'
-                      : 'text-[var(--text-muted)]'
+                      ? 'text-blue-600 dark:text-blue-400'
+                      : 'text-blue-500/75'
+                    : isTxt
+                      ? isActive
+                        ? 'text-amber-500 dark:text-amber-400'
+                        : 'text-amber-500/70'
+                      : isActive
+                        ? 'text-[var(--accent)]'
+                        : 'text-[var(--text-muted)]'
                 }`}
               />
             )}
@@ -95,9 +100,11 @@ export const Tabs: React.FC<TabsProps> = ({
             {badge && (
               <span
                 className={`shrink-0 px-1 py-px rounded text-[9px] font-mono font-semibold leading-none border ${
-                  isJson
-                    ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/25'
-                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
+                  isDocx
+                    ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                    : isJson
+                      ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/25'
+                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/25'
                 }`}
               >
                 {badge}

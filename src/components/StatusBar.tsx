@@ -24,7 +24,7 @@ interface StatusBarProps {
   onToggleSourceMode?: () => void;
   isDevToolsOpen?: boolean;
   onToggleDevTools?: () => void;
-  fileKind?: 'markdown' | 'txt' | 'json';
+  fileKind?: 'markdown' | 'txt' | 'json' | 'docx';
   textEncoding?: 'utf-8' | 'gbk';
 }
 
@@ -54,13 +54,22 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   const isSourceActive = editorMode === 'source';
   const isTxt = fileKind === 'txt';
   const isJson = fileKind === 'json';
-  const isNonMarkdown = isTxt || isJson;
+  const isDocx = fileKind === 'docx';
+  const isNonMarkdown = isTxt || isJson || isDocx;
 
   return (
     <footer className="h-6 bg-[var(--status-bar-bg)] border-t border-[var(--border-subtle)] flex items-center justify-between px-3 text-[11px] text-[var(--text-muted)] select-none shrink-0">
       {/* 左侧：文档模式标识、源码快捷键及 DevTools 触发器 */}
       <div className="flex items-center gap-2">
-        {isJson ? (
+        {isDocx ? (
+          <div
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-medium"
+            title="当前为 Word (.docx) 只读查看器模式（不可编辑）"
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>Word 只读预览</span>
+          </div>
+        ) : isJson ? (
           <div
             className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 font-medium"
             title="当前为 JSON 自动格式化与语法高亮查看/编辑模式"
@@ -115,20 +124,24 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             </button>
           </>
         )}
-        <span>•</span>
-        <span>{(isTxt ? textEncoding : 'utf-8').toUpperCase()}</span>
-        <span>•</span>
-        <button
-          onClick={onToggleLineEnding}
-          className="hover:text-[var(--accent)] cursor-pointer font-mono font-medium transition-colors"
-          title="点击切换换行符格式 (CRLF / LF)"
-        >
-          {lineEnding}
-        </button>
+        {!isDocx && (
+          <>
+            <span>•</span>
+            <span>{(isTxt ? textEncoding : 'utf-8').toUpperCase()}</span>
+            <span>•</span>
+            <button
+              onClick={onToggleLineEnding}
+              className="hover:text-[var(--accent)] cursor-pointer font-mono font-medium transition-colors"
+              title="点击切换换行符格式 (CRLF / LF)"
+            >
+              {lineEnding}
+            </button>
+          </>
+        )}
         <span>•</span>
         <div className="flex items-center gap-1">
-          <CheckCircle className={`w-3 h-3 ${isSaved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
-          <span>{isSaved ? '已保存至本地' : '未保存变更'}</span>
+          <CheckCircle className={`w-3 h-3 ${isDocx ? 'text-blue-600 dark:text-blue-400' : isSaved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`} />
+          <span>{isDocx ? '只读模式（不写回原文件）' : isSaved ? '已保存至本地' : '未保存变更'}</span>
         </div>
 
         {/* 创作辅助模式徽章 */}

@@ -55,6 +55,7 @@ export interface InitialFileData {
   content?: string;
   encoding?: 'utf-8' | 'gbk';
   isImage?: boolean;
+  isBinary?: boolean;
 }
 
 export interface GitStatusResult {
@@ -63,6 +64,44 @@ export interface GitStatusResult {
   branch: string;
   hasRemote: boolean;
   files: { code: string; path: string }[];
+  error?: string;
+}
+
+export interface UpdateAssetInfo {
+  name: string;
+  downloadUrl: string;
+  size: number;
+  sha256?: string;
+  isCustomInstaller: boolean;
+}
+
+export interface UpdateCheckResult {
+  ok: boolean;
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion?: string;
+  releaseName?: string;
+  releaseNotes?: string;
+  publishedAt?: string;
+  releaseUrl: string;
+  asset?: UpdateAssetInfo | null;
+  checkedAt: string;
+  error?: string;
+  errorCode?: 'no-release' | 'rate-limit' | 'network' | 'timeout' | 'http' | 'no-asset' | 'unknown';
+}
+
+export interface UpdateDownloadProgress {
+  received: number;
+  total: number;
+  percent: number;
+  speedBps: number;
+}
+
+export interface UpdateDownloadResult {
+  ok: boolean;
+  cancelled?: boolean;
+  filePath?: string;
+  isCustomInstaller?: boolean;
   error?: string;
 }
 
@@ -79,13 +118,14 @@ export interface ElectronAPI {
   isDevToolsOpened?: () => Promise<boolean>;
   onDevToolsChanged?: (callback: (isOpen: boolean) => void) => () => void;
 
-  openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk' } | null>;
+  openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk'; isBinary?: boolean } | null>;
   openFolder: () => Promise<{ folderPath: string; tree: FileItem[] } | null>;
   readFile: (filePath: string) => Promise<string>;
   readFileWithEncoding?: (
     filePath: string,
     preferredEncoding?: 'utf-8' | 'gbk'
   ) => Promise<{ content: string; encoding: 'utf-8' | 'gbk' }>;
+  readFileBinary?: (filePath: string) => Promise<{ data: Uint8Array; size: number }>;
   writeFile: (filePath: string, content: string) => Promise<boolean>;
   saveFileAs: (defaultName: string, content: string) => Promise<{ path: string; name: string } | null>;
   createFile: (dirPath: string, fileName: string) => Promise<{ path: string; name: string } | null>;
@@ -132,6 +172,20 @@ export interface ElectronAPI {
   getInitialFile: () => Promise<string | null>;
   getInitialFileData?: () => Promise<InitialFileData | null>;
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => () => void;
+
+  // 软件更新（GitHub Releases）
+  checkForUpdates?: () => Promise<UpdateCheckResult>;
+  downloadUpdate?: (payload: {
+    url: string;
+    fileName: string;
+    size?: number;
+    sha256?: string;
+    isCustomInstaller?: boolean;
+  }) => Promise<UpdateDownloadResult>;
+  cancelUpdateDownload?: () => Promise<boolean>;
+  installUpdate?: (filePath?: string) => Promise<{ ok: boolean; error?: string }>;
+  openReleasePage?: (url?: string) => Promise<boolean>;
+  onUpdateDownloadProgress?: (callback: (progress: UpdateDownloadProgress) => void) => () => void;
 
   // 安装向导
   installer?: {

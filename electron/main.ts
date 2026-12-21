@@ -13,6 +13,7 @@ import { registerFileIpc } from './ipc/fileIpc';
 import { registerExportIpc } from './ipc/exportIpc';
 import { registerInstallerIpc } from './ipc/installerIpc';
 import { registerSyncIpc } from './ipc/syncIpc';
+import { registerUpdateIpc } from './ipc/updateIpc';
 import { resolveFilePathFromArgs } from './ipc/argvPath';
 import { decodeTextBuffer, type TextFileEncoding } from './ipc/textEncoding';
 
@@ -64,7 +65,8 @@ function extractFilePathFromArgv(argv: string[]): string | null {
 
 const PLAIN_TEXT_EXT_RE = /\.(txt|log)$/i;
 const JSON_EXT_RE = /\.json$/i;
-const OPENWITH_REG_SCHEMA = 2;
+const DOCX_EXT_RE = /\.docx?$/i;
+const OPENWITH_REG_SCHEMA = 3;
 
 export interface InitialFileData {
   path: string;
@@ -72,15 +74,17 @@ export interface InitialFileData {
   content?: string;
   encoding?: TextFileEncoding;
   isImage?: boolean;
+  isBinary?: boolean;
 }
 
 let fileToOpenOnStartup: string | null = extractFilePathFromArgv(process.argv);
 let initialFileDataPromise: Promise<InitialFileData | null> | null = null;
 let openWithScheduled = false;
 
-function getStartupKind(filePath: string | null): 'img' | 'txt' | 'json' | 'md' | null {
+function getStartupKind(filePath: string | null): 'img' | 'txt' | 'json' | 'docx' | 'md' | null {
   if (!filePath) return null;
   if (IMAGE_ASSET_EXT_RE.test(filePath)) return 'img';
+  if (DOCX_EXT_RE.test(filePath)) return 'docx';
   if (JSON_EXT_RE.test(filePath)) return 'json';
   if (PLAIN_TEXT_EXT_RE.test(filePath)) return 'txt';
   return 'md';
@@ -95,6 +99,9 @@ async function preloadInitialFileData(filePath: string | null): Promise<InitialF
     const name = path.basename(cleanPath);
     if (IMAGE_ASSET_EXT_RE.test(cleanPath)) {
       return { path: cleanPath, name, isImage: true };
+    }
+    if (DOCX_EXT_RE.test(cleanPath)) {
+      return { path: cleanPath, name, content: '', encoding: 'utf-8', isBinary: true };
     }
 
     setActiveAssetContext(cleanPath, null);
@@ -289,6 +296,19 @@ $owJson = 'HKCU:\\Software\\Classes\\.json\\OpenWithProgids';
 if (-not (Test-Path $owJson)) { New-Item -Path $owJson -Force | Out-Null };
 Set-ItemProperty -Path $owJson -Name 'MarkForge.JsonDocument' -Value '';
 
+$docxProgKey = 'HKCU:\\Software\\Classes\\MarkForge.WordDocument';
+if (-not (Test-Path $docxProgKey)) { New-Item -Path $docxProgKey -Force | Out-Null };
+Set-ItemProperty -Path $docxProgKey -Name '(Default)' -Value 'Word 文档 (只读预览)';
+$docxProgIcon = Join-Path $docxProgKey 'DefaultIcon';
+if (-not (Test-Path $docxProgIcon)) { New-Item -Path $docxProgIcon -Force | Out-Null };
+Set-ItemProperty -Path $docxProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+$docxProgCmd = Join-Path $docxProgKey 'shell\\open\\command';
+if (-not (Test-Path $docxProgCmd)) { New-Item -Path $docxProgCmd -Force | Out-Null };
+Set-ItemProperty -Path $docxProgCmd -Name '(Default)' -Value ('"' + '${currentExe.replace(/'/g, "''")}' + '" "%1"');
+$owDocx = 'HKCU:\\Software\\Classes\\.docx\\OpenWithProgids';
+if (-not (Test-Path $owDocx)) { New-Item -Path $owDocx -Force | Out-Null };
+Set-ItemProperty -Path $owDocx -Name 'MarkForge.WordDocument' -Value '';
+
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {
   Set-ItemProperty -Path $mui -Name ('${currentExe.replace(/'/g, "''")}' + '.FriendlyAppName') -Value 'MarkForge' -ErrorAction SilentlyContinue;
@@ -457,6 +477,7 @@ registerFileIpc(() => mainWindow, setActiveAssetContext);
 registerExportIpc(() => mainWindow);
 registerInstallerIpc(isInstallerMode, () => mainWindow, (val) => { isForceClosing = val; }, createWindow);
 registerSyncIpc();
+registerUpdateIpc(() => mainWindow, (val) => { isForceClosing = val; });
 
 function resolveDiskImageCandidate(requestUrl: string): string | null {
   try {

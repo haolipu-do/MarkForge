@@ -25,7 +25,7 @@ export interface WorkspaceSearchMatch {
 
 const IMAGE_ASSET_EXTS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
 const SEARCHABLE_EXTS = new Set(['.md', '.markdown', '.txt', '.log', '.json']);
-const TREE_ALLOWED_EXTS = new Set(['.md', '.markdown', '.txt', '.log', '.json', '.png', '.jpg', '.jpeg', '.svg', '.gif']);
+const TREE_ALLOWED_EXTS = new Set(['.md', '.markdown', '.txt', '.log', '.json', '.docx', '.png', '.jpg', '.jpeg', '.svg', '.gif']);
 const IGNORED_DIRS = new Set(['node_modules', '.git', '.vscode', 'dist', 'dist-electron', 'release']);
 
 /**
@@ -139,11 +139,12 @@ export function registerFileIpc(
     const win = getMainWindow();
     if (!win) return null;
     const result = await dialog.showOpenDialog(win, {
-      title: '打开文档或纯文本文件',
+      title: '打开文档、纯文本或 Word 文件',
       properties: ['openFile'],
       filters: [
-        { name: 'Markdown、纯文本与 JSON', extensions: ['md', 'markdown', 'txt', 'log', 'json'] },
+        { name: '支持的所有文档 (.md / .txt / .json / .docx)', extensions: ['md', 'markdown', 'txt', 'log', 'json', 'docx'] },
         { name: 'Markdown 文档', extensions: ['md', 'markdown'] },
+        { name: 'Word 文档 (只读预览)', extensions: ['docx'] },
         { name: '纯文本文件', extensions: ['txt', 'log'] },
         { name: 'JSON 文件', extensions: ['json'] },
         { name: '所有文件', extensions: ['*'] },
@@ -153,6 +154,9 @@ export function registerFileIpc(
 
     const filePath = result.filePaths[0];
     const name = path.basename(filePath);
+    if (/\.docx?$/i.test(filePath)) {
+      return { path: filePath, name, content: '', encoding: 'utf-8' as TextFileEncoding, isBinary: true };
+    }
     if (/\.(txt|log|json)$/i.test(filePath)) {
       const buf = await fs.promises.readFile(filePath);
       const decoded = decodeTextBuffer(buf);
@@ -185,6 +189,15 @@ export function registerFileIpc(
       return decodeTextBuffer(buf, preferredEncoding);
     }
   );
+
+  ipcMain.handle('file:readBinary', async (_event, filePath: string) => {
+    const stat = await fs.promises.stat(filePath);
+    const buf = await fs.promises.readFile(filePath);
+    return {
+      data: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+      size: stat.size,
+    };
+  });
 
   ipcMain.handle('file:write', async (_event, filePath: string, content: string) => {
     await fs.promises.writeFile(filePath, content, 'utf-8');

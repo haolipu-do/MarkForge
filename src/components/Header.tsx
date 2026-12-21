@@ -42,6 +42,8 @@ interface HeaderProps {
   onOpenOutline: () => void;
   onShowShortcuts: () => void;
   onShowReleaseNotes: () => void;
+  onCheckUpdates?: () => void;
+  availableUpdateVersion?: string | null;
   onShowAbout: () => void;
   onCloseApp?: () => void;
   editorMode?: EditorMode;

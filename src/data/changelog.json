@@ -1,17 +1,51 @@
 [
   {
+    "version": "v1.0.10",
+    "date": "2026-12-21",
+    "title": "新增应用内检查更新（GitHub Releases 自动检测与一键覆盖升级）",
+    "slogan": "在「帮助(H)」菜单内集成无打扰的版本检测、流式下载、校验与一键升级向导，告别手动分发安装包",
+    "isLatest": true,
+    "highlights": [
+      "在「帮助(H) → 检查更新...」新增应用内检查更新入口，接入 GitHub Releases (haolipu-do/MarkForge) 自动检测最新版本并安全渲染更新说明",
+      "支持主进程流式下载安装包（实时进度条与下载速度、后台下载、随时取消），基于 Electron net.fetch 自动兼容 Windows 系统代理",
+      "下载完成后自动校验文件大小与 SHA-256，点击「立即重启并安装」即可自动退出并拉起 MarkForge-Installer.exe 覆盖升级（保留所有笔记与配置）",
+      "应用启动 5 秒后延迟静默检查一次更新，发现新版本时仅在「帮助(H)」菜单旁展示提示圆点与版本徽章，不弹窗打扰"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "应用更新",
+        "title": "GitHub Releases 自动检查更新与安装包优选",
+        "desc": "新增主进程更新模块（electron/ipc/updateHelpers.ts、electron/ipc/updateIpc.ts），按语义化版本规范对比 releases/latest 标签与当前应用版本，优先筛选 MarkForge-Installer*.exe（兼容 NSIS Setup.exe），并校验 HTTPS GitHub 官方下载域名与文件名安全性。"
+      },
+      {
+        "type": "feature",
+        "category": "交互体验",
+        "title": "帮助菜单入口、静默提示徽章与更新弹窗",
+        "desc": "新增 UpdateModal.tsx 弹窗并在「帮助(H)」菜单与 Ctrl+P 命令面板挂载「检查更新...」入口；启动 5 秒后静默检查一次，有新版时仅显示绿色提示圆点与「新 vX.X.X」徽章。支持检查中、已是最新、发现新版本、下载进度、校验待安装及异常重试等完整状态流转，并在存在未保存标签页时给出提醒。"
+      },
+      {
+        "type": "perf",
+        "category": "下载与安全",
+        "title": "流式下载、系统代理适配与 SHA-256 完整性校验",
+        "desc": "基于 Electron net.fetch 流式写入临时 .part 文件并节流推送进度与实时速度，自动兼容 Windows 系统代理并支持随时取消下载；下载完成后校验文件大小与 GitHub Release digest (SHA-256)，再原子重命名并拉起升级向导（自动传入 --auto 参数覆盖升级）。"
+      }
+    ]
+  },
+  {
     "version": "v1.0.9",
     "date": "2026-12-15",
-    "title": "多显示风格双轴主题架构（GitHub / Newsprint / Nord）、独立字体系统及文件打开与渲染提速",
-    "slogan": "引入“显示风格 × 昼夜模式”双轴正交主题架构与 4 语义字体令牌体系，上线 GitHub、Newsprint 旧纸书卷与 Nord 极地护眼风格；并全面优化多标签冷启动优先渲染与代码块批量同步性能",
-    "isLatest": true,
+    "title": "多显示风格双轴主题架构（GitHub / Newsprint / Nord）、只读 Word (.docx) 查看器及打开渲染提速",
+    "slogan": "引入“显示风格 × 昼夜模式”双轴正交主题架构与 4 语义字体令牌体系，上线 GitHub、Newsprint 旧纸书卷与 Nord 极地护眼风格；新增独立封装的只读 Word (.docx) 查看器并全面优化多标签冷启动优先渲染",
+    "isLatest": false,
     "highlights": [
       "新增双轴主题架构（显示风格 × 昼夜模式）与 src/themes/ 独立模块化封装：保留原有 Ctrl+Shift+L 昼夜切换与全部功能逻辑，各风格独立维护样式、配色、代码高亮与导出调色板",
       "上线 3 套全新双模式风格（每套均支持亮/暗模式）与 4 语义字体令牌（--font-ui / --font-body / --font-heading / --font-mono）：GitHub（Primer 居中技术文档风）、Newsprint（泛黄旧纸张 #f4ecd8 + 衬线书卷长文风）、Nord（Snow Storm / Polar Night 极地护眼风）",
       "全面打通工作台强调色按钮（打开文件夹/快捷排版/标签指示条）、幻灯片、TXT/JSON 查看器及 HTML / PDF / PNG 离线导出全链路主题与字体感知",
       "文件打开与内容渲染速度深度优化：多标签会话恢复改为「优先秒开当前活动标签页 + 后台异步水合其余标签」，模块级提前预取编辑器与 Lute 资源，O(1) 探测换行符并消除目录树扫描高频数组分配",
       "消除代码块初始化布局读写交错（Layout Thrashing）重排开销，限制超大无语言标识代码块 highlightAuto 耗时并精简非必要 DOM 查询与悬停检测",
-      "修复 GitHub / Newsprint / Nord 等非默认显示风格下幻灯片视图正文被挤压为单字竖排的问题，并将页签栏「+」按钮调整为一键打开文件（双击标签栏空白仍可新建文档）"
+      "修复 GitHub / Newsprint / Nord 等非默认显示风格下幻灯片视图正文被挤压为单字竖排的问题，并将页签栏「+」按钮调整为一键打开文件（双击标签栏空白仍可新建文档）",
+      "新增只读 Word (.docx) 查看器（独立封装于 src/modules/docx-viewer/）：支持宽屏居中排版与原版页宽切换、内置多信号大纲、缩放、Ctrl+F 查找、暗色护眼、点击图片弹出高清缩放预览弹窗（滚轮/按钮缩放、1:1、拖拽与上下张切换）及提取 Markdown 副本，严守只读不改原文件"
     ],
     "features": [
       {
@@ -31,6 +65,12 @@
         "category": "打开与渲染速度",
         "title": "多标签冷启动优先渲染、O(1) 换行探测与代码块零重排同步优化",
         "desc": "重构 App 启动会话恢复流程，优先仅读取并立即可视化当前活动标签页、后台再并行加载其余非活动标签，并在模块解析阶段即提前预取编辑器/查看器资源；将 detectLineEnding 改为首行 O(1) 检测，Electron 目录树扫描改用 Set 消除高频数组分配；优化 useCodeBlockSync 先批量读取几何位置再统一写入高亮 DOM 以消除布局抖动，限定超大未标注代码块 highlightAuto 上限，并精简 Editor 首次挂载冗余测量与非链接区域 mousemove 检测。"
+      },
+      {
+        "type": "feature",
+        "category": "Word 查看器",
+        "title": "新增独立模块化只读 Word (.docx) 查看器（src/modules/docx-viewer/）",
+        "desc": "新增零宿主耦合的只读 Word (.docx) 查看器独立目录模块并接入按需懒加载分包：通过 Electron 二进制 IPC（file:readBinary）离线还原排版、表格、插图与页眉页脚，默认提供宽屏居中排版（1060px 舒适页边距，支持一键切换 A4 原版页宽）与左侧默认展开的独立 Word 大纲导航栏（联合解析 OOXML outlineLvl 与中文/多级数字章节编号）；新增点击文档内图片拉起独立高清缩放弹窗（支持 25%~400% 滚轮/按钮缩放、1:1 原始像素、适应屏幕、拖拽平移、旋转、多图上下张切换及复制/保存图片），同时内置 Ctrl+F 只读页内查找高亮、暗色白纸/护眼纸张切换、全文复制与「提取为 Markdown 副本」，并在新建弹窗保持不含 .docx 且严格禁止写回原文件；支持工作区目录树浏览、Ctrl+O 打开、旧版 .doc 友好升级提示及 Windows 右键「打开方式」候选集成。"
       },
       {
         "type": "fix",

@@ -1,0 +1,185 @@
+/**
+ * @file src/modules/docx-viewer/docx-viewer.css
+ * @description 独立 Word (.docx) 查看器样式：全部限定于 .mf-docx-viewer 作用域并提供完整变量兜底
+ * @module docx-viewer
+ */
+
+.mf-docx-viewer {
+  --docx-bg: var(--bg-canvas, #f1f5f9);
+  --docx-toolbar-bg: var(--bg-sidebar, #ffffff);
+  --docx-card-bg: var(--bg-card, #ffffff);
+  --docx-border: var(--border-subtle, #e2e8f0);
+  --docx-border-strong: var(--border-strong, #cbd5e1);
+  --docx-text: var(--text-primary, #1e293b);
+  --docx-heading: var(--text-heading, #0f172a);
+  --docx-muted: var(--text-muted, #64748b);
+  --docx-hover: var(--bg-hover, rgba(148, 163, 184, 0.14));
+  --docx-accent: var(--accent, #2563eb);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background-color: var(--docx-bg);
+  color: var(--docx-text);
+  overflow: hidden;
+}
+
+html.dark .mf-docx-viewer {
+  --docx-bg: var(--bg-canvas, #0f172a);
+  --docx-toolbar-bg: var(--bg-sidebar, #111827);
+  --docx-card-bg: var(--bg-card, #1e293b);
+  --docx-border: var(--border-subtle, #273244);
+  --docx-border-strong: var(--border-strong, #3b4960);
+  --docx-text: var(--text-primary, #e2e8f0);
+  --docx-heading: var(--text-heading, #f8fafc);
+  --docx-muted: var(--text-muted, #94a3b8);
+  --docx-hover: var(--bg-hover, rgba(148, 163, 184, 0.16));
+  --docx-accent: var(--accent, #38bdf8);
+}
+
+.mf-docx-stage {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 24px 32px 48px;
+  display: block;
+  background-color: rgba(15, 23, 42, 0.045);
+}
+
+html.dark .mf-docx-stage {
+  background-color: rgba(2, 6, 23, 0.58);
+}
+
+/* 缩放包裹层：在 stage 内通过 margin: 0 auto 保证任意窗口/侧栏宽度下绝对居中 */
+.mf-docx-zoom-frame {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1080px;
+}
+
+.mf-docx-viewer.mf-docx-layout-page .mf-docx-zoom-frame {
+  width: fit-content;
+  max-width: none;
+}
+
+/* 覆盖 docx-preview 默认包装背景并保留独立纸张层次感 */
+.mf-docx-host .docx-wrapper {
+  background: transparent !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+}
+
+.mf-docx-host .docx-wrapper > section.docx {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 12px 34px -8px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  border-radius: 6px;
+  margin: 0 auto !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  user-select: text;
+}
+
+/* 默认「宽屏阅读」模式：放宽内容展示宽度，保证舒适页边距，防止内容贴边或表格/图片被截断 */
+.mf-docx-viewer.mf-docx-layout-wide .mf-docx-host .docx-wrapper > section.docx {
+  width: 100% !important;
+  max-width: 1060px !important;
+  min-height: auto !important;
+  padding: clamp(34px, 4vw, 52px) clamp(38px, 4.8vw, 68px) !important;
+  box-sizing: border-box !important;
+}
+
+.mf-docx-viewer.mf-docx-layout-wide .mf-docx-host .docx-wrapper > section.docx > article {
+  width: 100% !important;
+}
+
+/* 保证嵌套表格、图片与长文本在纸张容器内整齐排布不溢出 */
+.mf-docx-host section.docx img,
+.mf-docx-host section.docx svg {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.mf-docx-host section.docx table {
+  max-width: 100% !important;
+}
+
+.mf-docx-host section.docx td,
+.mf-docx-host section.docx th {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mf-docx-viewer.mf-docx-layout-wide .mf-docx-host section.docx > article > p {
+  line-height: 1.65;
+  margin-bottom: 0.5em;
+}
+
+.mf-docx-viewer.mf-docx-layout-wide .mf-docx-host section.docx table {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-top: 0.6em;
+  margin-bottom: 0.9em;
+}
+
+html.dark .mf-docx-host .docx-wrapper > section.docx {
+  box-shadow: 0 18px 42px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* 暗色模式下可选「夜间护眼反色」纸张适配，保持内嵌图片/SVG 色彩不失真 */
+html.dark .mf-docx-viewer.mf-docx-eyecare .mf-docx-host .docx-wrapper > section.docx {
+  filter: invert(0.89) hue-rotate(180deg) contrast(0.95);
+}
+
+html.dark .mf-docx-viewer.mf-docx-eyecare .mf-docx-host .docx-wrapper > section.docx img,
+html.dark .mf-docx-viewer.mf-docx-eyecare .mf-docx-host .docx-wrapper > section.docx svg,
+html.dark .mf-docx-viewer.mf-docx-eyecare .mf-docx-host .docx-wrapper > section.docx canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* 只读页内搜索高亮 */
+.mf-docx-host mark.mf-docx-search-hit {
+  background-color: rgba(250, 204, 21, 0.55);
+  color: #111827;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+
+.mf-docx-host mark.mf-docx-search-hit.mf-docx-search-hit--active {
+  background-color: #f97316;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);
+}
+
+/* 可点击放大图片交互提示 */
+.mf-docx-host section.docx img,
+.mf-docx-host section.docx svg:has(image) {
+  cursor: zoom-in;
+  transition: outline-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mf-docx-host section.docx img:hover,
+.mf-docx-host section.docx svg:has(image):hover {
+  outline: 2px solid rgba(59, 130, 246, 0.55);
+  outline-offset: 2px;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.18);
+}
+
+/* 弹窗图片棋盘格亮底衬托，确保透明 PNG 与暗底线条清晰可读 */
+.mf-docx-lightbox-checker {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #f1f5f9 25%, transparent 25%),
+    linear-gradient(-45deg, #f1f5f9 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f1f5f9 75%),
+    linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}

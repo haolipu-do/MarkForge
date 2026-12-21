@@ -11,7 +11,7 @@ import {
   Scissors, Copy, Clipboard, Check, CheckSquare, Bold, Italic, Underline,
   Strikethrough, Code, Sigma, Highlighter, Quote, List, ListOrdered,
   Link as LinkIcon, Pin, PinOff, Eye, Keyboard, Search, Image as ImageIcon,
-  Columns, ListTree, FileCode, Sparkles, Info, Terminal, Network, Cloud, Share2, Palette,
+  Columns, ListTree, FileCode, Sparkles, Info, Terminal, Network, Cloud, Share2, Palette, RefreshCw,
 } from 'lucide-react';
 import { CURRENT_APP_VERSION } from '../../data/changelog';
 import { DEFAULT_THEME_STYLE, THEME_STYLES, type ThemeStyleId } from '../../constants/themes';
@@ -57,6 +57,8 @@ export interface HeaderMenuBarProps {
   onExportText: (ext: string) => void;
   onShowShortcuts: () => void;
   onShowReleaseNotes: () => void;
+  onCheckUpdates?: () => void;
+  availableUpdateVersion?: string | null;
   onShowAbout: () => void;
   onOpenPublish?: (tab: 'rich' | 'cards') => void;
   onOpenGraph?: () => void;
@@ -244,6 +246,16 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
       items: [
         { icon: <Keyboard className="w-3.5 h-3.5 text-sky-400" />, label: '快捷键速查手册', shortcut: 'F1', onSelect: props.onShowShortcuts },
         { icon: <Sparkles className="w-3.5 h-3.5 text-amber-400" />, label: '更新日志 (Release Notes)', rightSlot: <span className="text-[10px] text-emerald-500 dark:text-emerald-400 font-mono font-semibold">{CURRENT_APP_VERSION}</span>, onSelect: props.onShowReleaseNotes },
+        {
+          icon: <RefreshCw className="w-3.5 h-3.5 text-sky-400" />,
+          label: '检查更新...',
+          rightSlot: props.availableUpdateVersion ? (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30 font-mono font-semibold">
+              新 v{props.availableUpdateVersion}
+            </span>
+          ) : null,
+          onSelect: props.onCheckUpdates,
+        },
         { icon: <Terminal className="w-3.5 h-3.5 text-emerald-400" />, label: '开发者模式 (DevTools)', shortcut: 'F12', onSelect: props.onToggleDevTools },
         { type: 'separator' },
         { icon: <Info className="w-3.5 h-3.5 text-emerald-400" />, label: '关于 MarkForge (全免费)', className: 'font-medium', onSelect: props.onShowAbout },
@@ -325,7 +337,13 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
                   : 'hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {menu.label}
+              <span>{menu.label}</span>
+              {menu.key === 'help' && props.availableUpdateVersion && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
+                  title={`发现新版本 v${props.availableUpdateVersion}`}
+                />
+              )}
             </button>
           </DropdownTrigger>
           <DropdownContent

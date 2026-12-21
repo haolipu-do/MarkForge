@@ -290,6 +290,19 @@ $owJson = 'HKCU:\\Software\\Classes\\.json\\OpenWithProgids';
 if (-not (Test-Path $owJson)) { New-Item -Path $owJson -Force | Out-Null };
 Set-ItemProperty -Path $owJson -Name 'MarkForge.JsonDocument' -Value '';
 
+$docxProgKey = 'HKCU:\\Software\\Classes\\MarkForge.WordDocument';
+if (-not (Test-Path $docxProgKey)) { New-Item -Path $docxProgKey -Force | Out-Null };
+Set-ItemProperty -Path $docxProgKey -Name '(Default)' -Value 'Word 文档 (只读预览)';
+$docxProgIcon = Join-Path $docxProgKey 'DefaultIcon';
+if (-not (Test-Path $docxProgIcon)) { New-Item -Path $docxProgIcon -Force | Out-Null };
+Set-ItemProperty -Path $docxProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+$docxProgCmd = Join-Path $docxProgKey 'shell\\open\\command';
+if (-not (Test-Path $docxProgCmd)) { New-Item -Path $docxProgCmd -Force | Out-Null };
+Set-ItemProperty -Path $docxProgCmd -Name '(Default)' -Value ('"' + '${targetExe.replace(/'/g, "''")}' + '" "%1"');
+$owDocx = 'HKCU:\\Software\\Classes\\.docx\\OpenWithProgids';
+if (-not (Test-Path $owDocx)) { New-Item -Path $owDocx -Force | Out-Null };
+Set-ItemProperty -Path $owDocx -Name 'MarkForge.WordDocument' -Value '';
+
 $mui = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache';
 if (Test-Path $mui) {
   Set-ItemProperty -Path $mui -Name ('${targetExe.replace(/'/g, "''")}' + '.FriendlyAppName') -Value 'MarkForge' -ErrorAction SilentlyContinue;

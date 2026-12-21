@@ -6,7 +6,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { TabItem } from '../components/Tabs';
 import { DEFAULT_WELCOME_DOC } from '../constants/welcomeDoc';
-import { isJsonFile, isPlainTextFile, isTextViewerFile } from '../utils/fileTypes';
+import { isDocxFile, isJsonFile, isPlainTextFile, isTextViewerFile } from '../utils/fileTypes';
 import { parseAndFormatJson } from '../utils/jsonHighlight';
 import type { InitialFileData } from '../types/electron';
 
@@ -23,6 +23,9 @@ export function createWelcomeTab(): TabItem {
  * 读取指定标签页的最新正文（纯文本标签直接读取受控状态，避免误读已卸载的 Markdown 编辑器缓存）
  */
 function getLatestTabContent(tab: TabItem): string {
+  if (isDocxFile(tab.path || tab.name)) {
+    return '';
+  }
   if (isTextViewerFile(tab.path || tab.name)) {
     return tab.content;
   }
@@ -76,9 +79,9 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   const pendingTab = pendingClose ? tabs.find(t => t.id === pendingClose.tabId) : null;
   const activeTabScrollTop = scrollPositionsRef.current[activeTabId] || 0;
 
-  // 已打开本地文件的防抖自动保存
+  // 已打开本地文件的防抖自动保存（只读 Word 文档跳过写回）
   useEffect(() => {
-    if (!activeTab || !activeTab.path || !activeTab.isDirty) return;
+    if (!activeTab || !activeTab.path || !activeTab.isDirty || isDocxFile(activeTab.path || activeTab.name)) return;
     const timer = setTimeout(async () => {
       try {
         const latestContent = getLatestTabContent(activeTab);
@@ -167,7 +170,10 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   const handleOpenFile = useCallback(async () => {
     const res = await window.electronAPI?.openFile();
     if (!res) return;
-    onLineEndingDetected?.(detectLineEnding(res.content));
+    const isBinaryDocx = Boolean(res.isBinary || isDocxFile(res.path || res.name));
+    if (!isBinaryDocx) {
+      onLineEndingDetected?.(detectLineEnding(res.content));
+    }
     onFileOpenedRef.current?.(res.path);
 
     setTabs(prev => {
@@ -180,7 +186,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
         id: `tab-${Date.now()}`,
         name: res.name,
         path: res.path,
-        content: res.content,
+        content: isBinaryDocx ? '' : res.content,
         isDirty: false,
         encoding: res.encoding || 'utf-8',
       };
@@ -190,7 +196,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   }, []);
 
   const handleSaveFileAs = useCallback(async () => {
-    if (!activeTab) return;
+    if (!activeTab || isDocxFile(activeTab.path || activeTab.name)) return;
     const latestContent = getLatestTabContent(activeTab);
     const formatted = applyLineEnding(latestContent, lineEnding);
     const res = await window.electronAPI?.saveFileAs(activeTab.name, formatted);
@@ -208,7 +214,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   }, [activeTab, lineEnding]);
 
   const handleSaveFile = useCallback(async () => {
-    if (!activeTab) return;
+    if (!activeTab || isDocxFile(activeTab.path || activeTab.name)) return;
     const latestContent = getLatestTabContent(activeTab);
 
     if (activeTab.path) {
@@ -234,9 +240,12 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
         return;
       }
 
-      const content = data.content ?? '';
+      const isBinaryDocx = Boolean(data.isBinary || isDocxFile(cleanPath));
+      const content = isBinaryDocx ? '' : data.content ?? '';
       const encoding = data.encoding || 'utf-8';
-      onLineEndingDetected?.(detectLineEnding(content));
+      if (!isBinaryDocx) {
+        onLineEndingDetected?.(detectLineEnding(content));
+      }
       onFileOpenedRef.current?.(cleanPath);
 
       const fileName = data.name || cleanPath.split(/[/\\]/).pop() || '未命名.md';
@@ -284,9 +293,12 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
         return;
       }
 
+      const isBinaryDocx = isDocxFile(cleanPath);
       let content: string | undefined;
       let encoding: 'utf-8' | 'gbk' = 'utf-8';
-      if (isTextViewerFile(cleanPath) && window.electronAPI?.readFileWithEncoding) {
+      if (isBinaryDocx) {
+        content = '';
+      } else if (isTextViewerFile(cleanPath) && window.electronAPI?.readFileWithEncoding) {
         const decoded = await window.electronAPI.readFileWithEncoding(cleanPath);
         content = decoded?.content;
         encoding = decoded?.encoding || 'utf-8';
@@ -294,7 +306,9 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
         content = await window.electronAPI?.readFile(cleanPath);
       }
       if (content === undefined) return;
-      onLineEndingDetected?.(detectLineEnding(content));
+      if (!isBinaryDocx) {
+        onLineEndingDetected?.(detectLineEnding(content));
+      }
       onFileOpenedRef.current?.(cleanPath);
 
       const fileName = cleanPath.split(/[/\\]/).pop() || '未命名.md';
@@ -482,6 +496,22 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     [tabs]
   );
 
+  /**
+   * 创建一份来自只读文档（如 Word .docx）提取内容的未保存 Markdown 新标签页
+   */
+  const handleCreateMarkdownCopy = useCallback((markdown: string, suggestedTitle: string) => {
+    const cleanTitle = (suggestedTitle || '未命名文档').replace(/\.docx?$/i, '') || '未命名文档';
+    const mdTab: TabItem = {
+      id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `${cleanTitle}.md`,
+      content: markdown,
+      isDirty: true,
+      encoding: 'utf-8',
+    };
+    setTabs(prev => [...prev, mdTab]);
+    setActiveTabId(mdTab.id);
+  }, []);
+
   return {
     tabs,
     setTabs,
@@ -504,6 +534,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     restoreWelcomeTab,
     handleReloadTabEncoding,
     handleConvertTxtToMarkdown,
+    handleCreateMarkdownCopy,
     handleTryCloseApp,
     handleModalCancel,
     handleModalDiscard,

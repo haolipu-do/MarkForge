@@ -9,7 +9,7 @@ import { Header } from './components/Header';
 import { Tabs } from './components/Tabs';
 import { Sidebar, type SidebarTabType } from './components/Sidebar';
 import type { EditorMode } from './components/Editor';
-import { getDocumentKind, isPlainTextFile, isTextViewerFile } from './utils/fileTypes';
+import { getDocumentKind, isDocxFile, isPlainTextFile, isTextViewerFile } from './utils/fileTypes';
 import { StatusBar } from './components/StatusBar';
 import type { PaletteCommand } from './components/QuickOpenModal';
 import { applyLineEnding, detectLineEnding, useTabs } from './hooks/useTabs';
@@ -22,6 +22,8 @@ import {
   type RecentFileEntry,
 } from './utils/sessionStorage';
 import type { TabItem } from './components/Tabs';
+import type { UpdateStatus } from './components/UpdateModal';
+import type { UpdateCheckResult, UpdateDownloadProgress } from './types/electron';
 import {
   THEME_STYLES,
   THEME_STYLE_STORAGE_KEY,
@@ -32,12 +34,14 @@ import {
 
 const Editor = React.lazy(() => import('./components/Editor').then(m => ({ default: m.Editor })));
 const TxtViewer = React.lazy(() => import('./components/TxtViewer').then(m => ({ default: m.TxtViewer })));
+const DocxViewer = React.lazy(() => import('./modules/docx-viewer').then(m => ({ default: m.DocxViewer })));
 const SlideViewer = React.lazy(() => import('./components/SlideViewer').then(m => ({ default: m.SlideViewer })));
 const Installer = React.lazy(() => import('./components/Installer').then(m => ({ default: m.Installer })));
 const SaveConfirmModal = React.lazy(() => import('./components/SaveConfirmModal').then(m => ({ default: m.SaveConfirmModal })));
 const QuickOpenModal = React.lazy(() => import('./components/QuickOpenModal').then(m => ({ default: m.QuickOpenModal })));
 const ShortcutsModal = React.lazy(() => import('./components/ShortcutsModal').then(m => ({ default: m.ShortcutsModal })));
 const ReleaseNotesModal = React.lazy(() => import('./components/ReleaseNotesModal').then(m => ({ default: m.ReleaseNotesModal })));
+const UpdateModal = React.lazy(() => import('./components/UpdateModal').then(m => ({ default: m.UpdateModal })));
 const AboutModal = React.lazy(() => import('./components/AboutModal').then(m => ({ default: m.AboutModal })));
 const FileActionModal = React.lazy(() => import('./components/FileActionModal').then(m => ({ default: m.FileActionModal })));
 const ImagePreviewModal = React.lazy(() => import('./components/ImagePreviewModal').then(m => ({ default: m.ImagePreviewModal })));
@@ -119,6 +123,14 @@ export const App: React.FC = () => {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle');
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [downloadedUpdatePath, setDownloadedUpdatePath] = useState<string | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const availableUpdateVersion =
+    updateResult?.ok && updateResult.hasUpdate ? updateResult.latestVersion || null : null;
   const [publishModal, setPublishModal] = useState<{ isOpen: boolean; initialTab: 'rich' | 'cards' }>({
     isOpen: false,
     initialTab: 'rich',
@@ -164,6 +176,7 @@ export const App: React.FC = () => {
     restoreWelcomeTab,
     handleReloadTabEncoding,
     handleConvertTxtToMarkdown,
+    handleCreateMarkdownCopy,
     handleTryCloseApp,
     handleModalCancel,
     handleModalDiscard,
@@ -274,6 +287,9 @@ export const App: React.FC = () => {
         }): Promise<TabItem | null> => {
           if (t.path && !t.isDirty) {
             try {
+              if (isDocxFile(t.path)) {
+                return { id: t.id, name: t.name, path: t.path, content: '', isDirty: false };
+              }
               if (isTextViewerFile(t.path) && window.electronAPI?.readFileWithEncoding) {
                 const decoded = await window.electronAPI.readFileWithEncoding(t.path);
                 if (decoded && typeof decoded.content === 'string') {
@@ -498,6 +514,132 @@ export const App: React.FC = () => {
     if (typeof res === 'boolean') setIsDevToolsOpen(res);
   }, []);
 
+  const performUpdateCheck = useCallback(async (opts?: { silent?: boolean }) => {
+    const checkFn = window.electronAPI?.checkForUpdates;
+    if (!checkFn) {
+      if (!opts?.silent) {
+        setUpdateStatus('error');
+        setUpdateError('当前运行环境不支持应用内检查更新，请在桌面客户端中使用。');
+        setIsUpdateModalOpen(true);
+      }
+      return;
+    }
+
+    if (!opts?.silent) {
+      setUpdateError(null);
+      setUpdateStatus('checking');
+    }
+
+    try {
+      const res = await checkFn();
+      setUpdateResult(res);
+      if (!res.ok) {
+        if (!opts?.silent) {
+          setUpdateError(res.error || '检查更新失败，请稍后重试。');
+          setUpdateStatus('error');
+        }
+        return;
+      }
+      if (res.hasUpdate) {
+        setUpdateError(null);
+        setUpdateStatus(prev => (prev === 'downloading' || prev === 'ready' ? prev : 'available'));
+      } else if (!opts?.silent) {
+        setUpdateError(null);
+        setUpdateStatus('up-to-date');
+      }
+    } catch (err: any) {
+      if (!opts?.silent) {
+        setUpdateError(err?.message || '检查更新时发生异常，请稍后重试。');
+        setUpdateStatus('error');
+      }
+    }
+  }, []);
+
+  const handleOpenCheckUpdates = useCallback(() => {
+    setIsUpdateModalOpen(true);
+    if (updateStatus === 'downloading' || updateStatus === 'ready' || updateStatus === 'checking') {
+      return;
+    }
+    if (updateStatus === 'available' && updateResult?.hasUpdate) {
+      return;
+    }
+    void performUpdateCheck();
+  }, [performUpdateCheck, updateResult?.hasUpdate, updateStatus]);
+
+  const handleStartUpdateDownload = useCallback(async () => {
+    const asset = updateResult?.asset;
+    const downloadFn = window.electronAPI?.downloadUpdate;
+    if (!asset || !downloadFn) return;
+
+    setUpdateError(null);
+    setUpdateProgress({ received: 0, total: asset.size, percent: 0, speedBps: 0 });
+    setUpdateStatus('downloading');
+
+    try {
+      const res = await downloadFn({
+        url: asset.downloadUrl,
+        fileName: asset.name,
+        size: asset.size,
+        sha256: asset.sha256,
+        isCustomInstaller: asset.isCustomInstaller,
+      });
+      if (res.cancelled) {
+        setUpdateProgress(null);
+        setUpdateStatus('available');
+        return;
+      }
+      if (!res.ok || !res.filePath) {
+        setUpdateError(res.error || '下载安装包失败，请重试。');
+        setUpdateStatus('error');
+        return;
+      }
+      setDownloadedUpdatePath(res.filePath);
+      setUpdateStatus('ready');
+    } catch (err: any) {
+      setUpdateError(err?.message || '下载安装包时发生错误，请重试。');
+      setUpdateStatus('error');
+    }
+  }, [updateResult?.asset]);
+
+  const handleCancelUpdateDownload = useCallback(() => {
+    void window.electronAPI?.cancelUpdateDownload?.();
+  }, []);
+
+  const handleInstallUpdateNow = useCallback(async () => {
+    const res = await window.electronAPI?.installUpdate?.(downloadedUpdatePath || undefined);
+    if (res && !res.ok) {
+      setUpdateError(res.error || '无法启动安装程序，请打开文件夹手动运行。');
+      setUpdateStatus('error');
+    }
+  }, [downloadedUpdatePath]);
+
+  const handleOpenUpdateFolder = useCallback(() => {
+    if (downloadedUpdatePath) {
+      window.electronAPI?.showItemInFolder(downloadedUpdatePath);
+    }
+  }, [downloadedUpdatePath]);
+
+  const handleOpenReleasePage = useCallback(() => {
+    void window.electronAPI?.openReleasePage?.(updateResult?.releaseUrl);
+  }, [updateResult?.releaseUrl]);
+
+  // 监听主进程推送的下载进度
+  useEffect(() => {
+    const cleanup = window.electronAPI?.onUpdateDownloadProgress?.((prog) => {
+      setUpdateProgress(prog);
+    });
+    return () => cleanup?.();
+  }, []);
+
+  // 启动后延迟静默检查一次更新（有新版本仅在帮助菜单显示提示徽章，不弹窗打扰）
+  useEffect(() => {
+    if (isInstaller || !window.electronAPI?.checkForUpdates) return;
+    const timer = setTimeout(() => {
+      void performUpdateCheck({ silent: true });
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [isInstaller, performUpdateCheck]);
+
   const handleToggleTheme = useCallback(() => {
     setTheme(prev => {
       const next = prev === 'dark' ? 'light' : 'dark';
@@ -529,7 +671,12 @@ export const App: React.FC = () => {
     else if (folderPath) window.electronAPI?.showItemInFolder(folderPath);
   }, [activeTab?.path, folderPath]);
 
-  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown|txt|log|json)$/i, '') || '未命名';
+  const loadDocxBinary = useCallback(async (targetPath: string) => {
+    if (!window.electronAPI?.readFileBinary) return null;
+    return window.electronAPI.readFileBinary(targetPath);
+  }, []);
+
+  const baseDocTitle = activeTab?.name.replace(/\.(md|markdown|txt|log|json|docx?)$/i, '') || '未命名';
 
   useEffect(() => {
     if (!activeTab) {
@@ -576,11 +723,12 @@ export const App: React.FC = () => {
     activeTab && window.electronAPI?.exportText(baseDocTitle, applyLineEnding(activeTab.content, lineEnding), ext);
 
   const handleToggleLineEnding = useCallback(() => {
+    if (isDocxFile(activeTab?.path || activeTab?.name)) return;
     setLineEnding(prev => (prev === 'CRLF' ? 'LF' : 'CRLF'));
     if (activeTab?.path) {
       setTabs(prev => prev.map(t => (t.id === activeTab.id ? { ...t, isDirty: true } : t)));
     }
-  }, [activeTab?.id, activeTab?.path, setTabs]);
+  }, [activeTab?.id, activeTab?.name, activeTab?.path, setTabs]);
 
   const paletteCommands: PaletteCommand[] = React.useMemo(
     () => [
@@ -638,6 +786,7 @@ export const App: React.FC = () => {
       { id: 'cmd-sync', category: '工具', label: '打开 Git / WebDAV 同步中心', onExecute: () => setIsSyncOpen(true) },
       { id: 'cmd-shortcuts', category: '帮助', label: '查看快捷键速查手册', shortcut: 'F1', onExecute: () => setIsShortcutsOpen(true) },
       { id: 'cmd-release', category: '帮助', label: '查看版本更新日志', onExecute: () => setIsReleaseNotesOpen(true) },
+      { id: 'cmd-update', category: '帮助', label: '检查软件更新 (GitHub Releases)', onExecute: handleOpenCheckUpdates },
       { id: 'cmd-devtools', category: '帮助', label: '切换开发者模式 (DevTools)', shortcut: 'F12', onExecute: handleToggleDevTools },
     ],
     [
@@ -654,6 +803,7 @@ export const App: React.FC = () => {
       handleSetThemeStyle,
       handleToggleAlwaysOnTop,
       handleOpenOutline,
+      handleOpenCheckUpdates,
       handleToggleDevTools,
       activeTab,
       theme,
@@ -728,6 +878,8 @@ export const App: React.FC = () => {
           onOpenOutline={handleOpenOutline}
           onShowShortcuts={() => setIsShortcutsOpen(true)}
           onShowReleaseNotes={() => setIsReleaseNotesOpen(true)}
+          onCheckUpdates={handleOpenCheckUpdates}
+          availableUpdateVersion={availableUpdateVersion}
           onShowAbout={() => setIsAboutOpen(true)}
           onCloseApp={handleTryCloseApp}
           editorMode={editorMode}
@@ -855,6 +1007,20 @@ export const App: React.FC = () => {
                   </div>
                 )}
               </div>
+            ) : isDocxFile(activeTab.path || activeTab.name) ? (
+              <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
+                <DocxViewer
+                  key={activeTabId}
+                  fileName={activeTab.name}
+                  filePath={activeTab.path}
+                  theme={theme}
+                  initialScrollTop={activeTabScrollTop}
+                  loadBinary={loadDocxBinary}
+                  onScrollChange={handleScrollChange}
+                  onStatsChange={setStats}
+                  onExtractMarkdown={handleCreateMarkdownCopy}
+                />
+              </Suspense>
             ) : isTextViewerFile(activeTab.path || activeTab.name) ? (
               <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
                 <TxtViewer
@@ -955,6 +1121,26 @@ export const App: React.FC = () => {
       {isReleaseNotesOpen && (
         <Suspense fallback={null}>
           <ReleaseNotesModal isOpen={isReleaseNotesOpen} onClose={() => setIsReleaseNotesOpen(false)} />
+        </Suspense>
+      )}
+      {isUpdateModalOpen && (
+        <Suspense fallback={null}>
+          <UpdateModal
+            isOpen={isUpdateModalOpen}
+            onClose={() => setIsUpdateModalOpen(false)}
+            status={updateStatus}
+            result={updateResult}
+            progress={updateProgress}
+            downloadedFilePath={downloadedUpdatePath}
+            errorMessage={updateError}
+            hasDirtyTabs={tabs.some(t => t.isDirty)}
+            onCheckAgain={() => void performUpdateCheck()}
+            onStartDownload={() => void handleStartUpdateDownload()}
+            onCancelDownload={handleCancelUpdateDownload}
+            onInstallNow={() => void handleInstallUpdateNow()}
+            onOpenFolder={handleOpenUpdateFolder}
+            onOpenReleasePage={handleOpenReleasePage}
+          />
         </Suspense>
       )}
       {isAboutOpen && (
