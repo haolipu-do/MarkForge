@@ -117,6 +117,11 @@ export interface ElectronAPI {
   toggleDevTools?: () => Promise<boolean>;
   isDevToolsOpened?: () => Promise<boolean>;
   onDevToolsChanged?: (callback: (isOpen: boolean) => void) => () => void;
+  setGlassMode?: (payload: { enabled: boolean; theme?: 'light' | 'dark' }) => Promise<{
+    supported: boolean;
+    active: boolean;
+    material: 'acrylic' | 'none';
+  }>;
 
   openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk'; isBinary?: boolean } | null>;
   openFolder: () => Promise<{ folderPath: string; tree: FileItem[] } | null>;

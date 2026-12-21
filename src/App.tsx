@@ -31,6 +31,7 @@ import {
   normalizeThemeStyle,
   type ThemeStyleId,
 } from './constants/themes';
+import { LiquidGlassLayer } from './themes/liquid-glass';
 
 const Editor = React.lazy(() => import('./components/Editor').then(m => ({ default: m.Editor })));
 const TxtViewer = React.lazy(() => import('./components/TxtViewer').then(m => ({ default: m.TxtViewer })));
@@ -845,7 +846,9 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg-canvas)]">
+    <>
+      <LiquidGlassLayer themeStyle={themeStyle} theme={theme} />
+      <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg-canvas)]">
       {!isZenMode && (
         <Header
           currentFileName={activeTab?.name || 'MarkForge'}
@@ -1219,6 +1222,7 @@ export const App: React.FC = () => {
           />
         </Suspense>
       )}
-    </div>
+      </div>
+    </>
   );
 };

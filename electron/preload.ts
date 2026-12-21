@@ -117,6 +117,11 @@ export interface ElectronAPI {
   toggleDevTools: () => Promise<boolean>;
   isDevToolsOpened: () => Promise<boolean>;
   onDevToolsChanged: (callback: (isOpen: boolean) => void) => () => void;
+  setGlassMode: (payload: { enabled: boolean; theme?: 'light' | 'dark' }) => Promise<{
+    supported: boolean;
+    active: boolean;
+    material: 'acrylic' | 'none';
+  }>;
 
   // 对话框与文件操作
   openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk'; isBinary?: boolean } | null>;
@@ -227,6 +232,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.removeListener('window:devtools-changed', listener);
     };
   },
+  setGlassMode: (payload: { enabled: boolean; theme?: 'light' | 'dark' }) =>
+    ipcRenderer.invoke('window:setGlassMode', payload),
 
   openFile: () => ipcRenderer.invoke('file:open'),
   openFolder: () => ipcRenderer.invoke('folder:open'),

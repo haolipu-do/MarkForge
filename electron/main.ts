@@ -411,7 +411,11 @@ function createWindow() {
     minWidth: 960,
     minHeight: 600,
     frame: false,
-    backgroundColor: '#18181B',
+    // 必须开启透明与零不透明度底色，Win11 DWM Acrylic 才可穿透渲染进程画布显示真实桌面
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: true,
+    resizable: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,

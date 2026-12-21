@@ -9,6 +9,7 @@ import type { EditorMode } from './Editor';
 import { HeaderMenuBar, MenuKey } from './header/HeaderMenuBar';
 import { WindowControls } from './header/WindowControls';
 import { DEFAULT_THEME_STYLE, THEME_STYLES, type ThemeStyleId } from '../constants/themes';
+import { LiquidGlassControls } from '../themes/liquid-glass';
 import { DropdownRoot, DropdownTrigger, DropdownContent, DropdownItem, DropdownSeparator } from './ui/DropdownMenu';
 
 interface HeaderProps {
@@ -216,6 +217,12 @@ export const Header: React.FC<HeaderProps> = (props) => {
                 />
               );
             })}
+            {themeStyle === 'liquid-glass' && (
+              <>
+                <DropdownSeparator />
+                <LiquidGlassControls />
+              </>
+            )}
             <DropdownSeparator />
             <DropdownItem
               icon={theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-[var(--accent)]" />}

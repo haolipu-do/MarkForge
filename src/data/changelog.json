@@ -1,10 +1,51 @@
 [
   {
+    "version": "v1.0.11",
+    "date": "2026-12-21",
+    "title": "新增液态玻璃（Liquid Glass）风格：Win11 桌面透视、软最大化防爆闪与透光度滑杆",
+    "slogan": "Windows 11 原生 Acrylic 透出桌面与下层窗口，软最大化彻底消除全屏爆闪，支持 0% 薄雾透视到 100% 完全透明无级调节",
+    "isLatest": true,
+    "highlights": [
+      "新增独立「液态玻璃（Liquid Glass）」显示风格（亮色珍珠冰蓝 / 暗色深海靛蓝双模式），可在顶栏调色盘、「视图(V) → 显示风格」与 Ctrl+P 命令面板中一键切换",
+      "启用 Win11 原生 Acrylic 透明通道（transparent + #00000000）并隐藏假光团：小窗口与全屏都能真实高斯模糊透出桌面与后方任意软件；切回其他风格立即恢复不透明实体窗口",
+      "修复 Win11 原生最大化爆闪与背景图异常：液态玻璃下点击最大化/双击标题栏改用工作区软最大化（留 1px 安全边距规避 DWM MPO 接管），同时移除全屏嵌套 CSS blur 降低 GPU 负担",
+      "重标定「玻璃透光度」滑杆：0% 为极轻薄雾透视，100% 全层底色/面纱/噪点/光晕全部归零呈现纯原生完全透明效果；保留悬停菲涅尔棱镜边、聚光斑与点击双层焦散波纹",
+      "修复下拉菜单与浮窗卡片高斯模糊失效问题：在保持现有透明度不变的前提下，将 blur(26px) 正确挂载至 Radix Popper 外层容器及各类浮窗，彻底消除菜单内文字穿透干扰",
+      "完成 5 项零视觉损失流畅度优化：隔离指针 CSS 变量杜绝整页 RecalcStyle、追光层改用 GPU transform、缓存控件几何 Rect 并在正文区早退、移除按钮悬停逐帧 blur 过渡与 SVG 位移回读"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "桌面透视",
+        "title": "Win11 原生 Acrylic 透明通道与安全隔离 IPC",
+        "desc": "主窗口开启透明通道并在 Electron IPC 新增 window:setGlassMode：Windows 11 22H2+ 启用液态玻璃时开启 DWM Acrylic 实时模糊透出桌面与后方窗口，隐去内部假极光光团；切回默认/GitHub/Newsprint/Nord 风格时立即关闭材质并恢复不透明底色，Win10 自动回退至内建极光底景。"
+      },
+      {
+        "type": "fix",
+        "category": "全屏与浮窗",
+        "title": "修复液态玻璃全屏最大化爆闪、静态背景图异常与下拉菜单模糊失效",
+        "desc": "针对 Electron 33 + Windows 11 无边框透明 Acrylic 窗口原生 win.maximize() 触发 DWM MPO 爆闪及背景回退问题，在 windowIpc.ts 实现工作区软最大化（按 display.workArea 留 1px 安全边距铺满并保持状态同步），并在原生 Acrylic 下关闭大面积嵌套 CSS backdrop-filter；同时将 blur(26px) saturate(180%) 直接挂载到 Radix Popper 外层容器 [data-radix-popper-content-wrapper]:has(> [role=\"menu\"]) 与各类浮窗卡片上（保持原有透明度不变），悬停菜单项时不再降模糊或冲淡，确保文字清晰易读。"
+      },
+      {
+        "type": "feature",
+        "category": "视觉与调控",
+        "title": "重标定「玻璃透光度」滑杆（0% 薄雾透视 ↔ 100% 完全透明）",
+        "desc": "将原最高透明度参数下移为新滑杆 0% 起点（保留淡淡珍珠冰蓝 / 深海靛蓝底色与默认铺满正文宽度），向右拉满至 100% 时面纱、着色层、壳层、编辑区、行内代码、表格与噪点透明度全部归零，呈现纯粹 Win11 原生 Acrylic 完全透明质感；悬停与点击继续保留聚光斑、1.5px 旋转菲涅尔棱镜边与双层焦散波纹。"
+      },
+      {
+        "type": "perf",
+        "category": "流畅度优化",
+        "title": "5 项无损 GPU 与渲染管线优化消除卡顿掉帧",
+        "desc": "在 src/themes/liquid-glass/ 内完成全面性能调优：不再往 <html> 根节点写入鼠标帧变量（隔离至 .lg-backdrop 并直写 GPU transform: translate3d 驱动追光层）；缓存悬停元素 Rect 并剔除无用 --lg-mx/--lg-my 写入，光标进入正文编辑区立即早退；移除按钮/标签悬停的 backdrop-filter 逐帧过渡及原生 Acrylic 下的 SVG feDisplacementMap 离屏回读（保留聚光斑、1.5px 旋转菲涅尔边、双层点击焦散波纹及浮窗 blur(26px) 高斯模糊）；为底景层增加 contain: strict 隔离边界。"
+      }
+    ]
+  },
+  {
     "version": "v1.0.10",
     "date": "2026-12-21",
     "title": "新增应用内检查更新（GitHub Releases 自动检测与一键覆盖升级）",
     "slogan": "在「帮助(H)」菜单内集成无打扰的版本检测、流式下载、校验与一键升级向导，告别手动分发安装包",
-    "isLatest": true,
+    "isLatest": false,
     "highlights": [
       "在「帮助(H) → 检查更新...」新增应用内检查更新入口，接入 GitHub Releases (haolipu-do/MarkForge) 自动检测最新版本并安全渲染更新说明",
       "支持主进程流式下载安装包（实时进度条与下载速度、后台下载、随时取消），基于 Electron net.fetch 自动兼容 Windows 系统代理",

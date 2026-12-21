@@ -1,0 +1,981 @@
+/*
+ * @file src/themes/liquid-glass/liquid-glass.css
+ * @description 液态玻璃（Liquid Glass）显示风格专属样式：Win11 原生 Acrylic 桌面透视 + 淡淡珍珠冰蓝/深海靛蓝着色玻璃 + 实时透光度滑杆 + 悬停通透光影与双层焦散波纹
+ * @module 液态玻璃显示风格模块
+ */
+
+/* ==========================================================================
+   1. 工作台光学令牌与动态透光度公式（--lg-clarity: 0=浓雾护眼, 1=极致清透）
+   ========================================================================== */
+html[data-mf-style="liquid-glass"] {
+  --lg-clarity: 0.2;
+  /* 默认（非原生 Acrylic 回退模式）梯度 */
+  --lg-veil-a: calc(0.56 - var(--lg-clarity) * 0.54);
+  --lg-chrome-a: calc(0.52 - var(--lg-clarity) * 0.47);
+  --lg-sheet-a: calc(0.62 - var(--lg-clarity) * 0.56);
+  --lg-block-a: calc(0.72 - var(--lg-clarity) * 0.54);
+  --lg-pop-a: calc(0.84 - var(--lg-clarity) * 0.42);
+  --lg-tint-wash-o: calc(0.52 - var(--lg-clarity) * 0.48);
+  --lg-aura-o: calc(0.45 * (1 - var(--lg-clarity)));
+  --lg-grain-o: calc(0.28 * (1 - var(--lg-clarity)));
+}
+
+/* Win11 原生 Acrylic 新透明度曲线：0%=上一版 100% 极轻薄雾，100%=全层 alpha 归零完全透明 */
+html[data-mf-style="liquid-glass"][data-lg-native="true"] {
+  --lg-veil-a: calc(0.06 * (1 - var(--lg-clarity)));
+  --lg-chrome-a: calc(0.08 * (1 - var(--lg-clarity)));
+  --lg-sheet-a: calc(0.10 * (1 - var(--lg-clarity)));
+  --lg-block-a: calc(0.20 * (1 - var(--lg-clarity)));
+  --lg-pop-a: calc(0.42 * (1 - var(--lg-clarity)));
+  --lg-tint-wash-o: calc(0.22 * (1 - var(--lg-clarity)));
+  --lg-aura-o: calc(0.20 * (1 - var(--lg-clarity)));
+  --lg-grain-o: calc(0.14 * (1 - var(--lg-clarity)));
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) {
+  --bg-canvas: transparent;
+  --bg-sidebar: rgba(236, 246, 255, var(--lg-chrome-a));
+  --bg-header: rgba(242, 249, 255, calc(var(--lg-chrome-a) + 0.04));
+  --bg-hover: rgba(255, 255, 255, 0.44);
+  --bg-card: rgba(246, 251, 255, var(--lg-block-a));
+  --text-primary: #09111f;
+  --text-heading: #020817;
+  --text-muted: #2d3b52;
+  --border-subtle: rgba(255, 255, 255, 0.54);
+  --border-strong: rgba(255, 255, 255, 0.8);
+  --accent: #006be6;
+  --accent-light: rgba(0, 122, 255, 0.16);
+  --accent-hover: #0051b8;
+  --accent-btn: #007aff;
+  --accent-btn-hover: #0062cc;
+  --status-bar-bg: rgba(238, 247, 255, var(--lg-chrome-a));
+
+  --font-ui: "SF Pro Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "SF Pro Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-heading: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  --font-family: var(--font-body);
+  --doc-font-size: 16px;
+  --doc-line-height: 1.76;
+  --heading-font-weight: 600;
+  --radius-block: 12px;
+
+  /* 淡淡珍珠冰蓝玻璃底色（灵感取自亮色液态玻璃参考图） */
+  --lg-base-bg: #dceafe;
+  --lg-mesh-bg:
+    radial-gradient(ellipse 68% 60% at 18% 24%, rgba(125, 211, 252, 0.72) 0%, rgba(125, 211, 252, 0) 68%),
+    radial-gradient(ellipse 62% 58% at 84% 22%, rgba(196, 181, 253, 0.66) 0%, rgba(196, 181, 253, 0) 66%),
+    radial-gradient(ellipse 58% 64% at 54% 58%, rgba(165, 243, 252, 0.56) 0%, rgba(165, 243, 252, 0) 70%),
+    radial-gradient(ellipse 60% 52% at 22% 84%, rgba(167, 243, 208, 0.5) 0%, rgba(167, 243, 208, 0) 68%),
+    radial-gradient(ellipse 56% 52% at 80% 82%, rgba(251, 207, 232, 0.56) 0%, rgba(251, 207, 232, 0) 68%),
+    linear-gradient(135deg, #e7f2ff 0%, #eef2ff 45%, #e6faf8 100%);
+  /* 原生 Acrylic 启用时的极淡着色面纱（保留柔和冰蓝/浅紫/薄荷底色，不遮死桌面） */
+  --lg-native-tint:
+    radial-gradient(ellipse 65% 58% at 16% 22%, rgba(147, 215, 255, 0.28) 0%, rgba(147, 215, 255, 0) 66%),
+    radial-gradient(ellipse 58% 54% at 84% 18%, rgba(196, 181, 253, 0.22) 0%, rgba(196, 181, 253, 0) 64%),
+    radial-gradient(ellipse 56% 50% at 22% 84%, rgba(167, 243, 208, 0.18) 0%, rgba(167, 243, 208, 0) 64%),
+    radial-gradient(ellipse 56% 50% at 82% 82%, rgba(244, 184, 224, 0.18) 0%, rgba(244, 184, 224, 0) 64%);
+  --lg-orb-1: radial-gradient(circle, rgba(56, 189, 248, 0.62) 0%, rgba(56, 189, 248, 0) 68%);
+  --lg-orb-2: radial-gradient(circle, rgba(167, 139, 250, 0.58) 0%, rgba(167, 139, 250, 0) 68%);
+  --lg-orb-3: radial-gradient(circle, rgba(244, 114, 182, 0.4) 0%, rgba(244, 114, 182, 0) 68%);
+  --lg-orb-4: radial-gradient(circle, rgba(45, 212, 191, 0.46) 0%, rgba(45, 212, 191, 0) 68%);
+  --lg-orb-5: radial-gradient(circle, rgba(129, 140, 248, 0.44) 0%, rgba(129, 140, 248, 0) 66%);
+  --lg-cursor-aura-bg: radial-gradient(circle, rgba(255, 255, 255, 0.58) 0%, rgba(186, 230, 253, 0.24) 42%, transparent 72%);
+  --lg-veil-bg: rgba(232, 244, 255, var(--lg-veil-a));
+
+  --lg-divider: rgba(255, 255, 255, 0.56);
+  --lg-divider-shadow: rgba(15, 23, 42, 0.08);
+  --lg-chrome-blur: blur(26px) saturate(165%);
+  --lg-sheet-bg: rgba(246, 251, 255, var(--lg-sheet-a));
+  --lg-sheet-blur: blur(24px) saturate(155%);
+  --lg-sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), inset 1px 0 0 rgba(255, 255, 255, 0.4);
+  --lg-text-shadow: 0 0.5px 1px rgba(255, 255, 255, 0.52);
+  --lg-block-bg: rgba(250, 253, 255, var(--lg-block-a));
+  --lg-block-border: rgba(255, 255, 255, 0.78);
+  --lg-block-shadow: 0 8px 26px -14px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+  --lg-popover-bg: rgba(248, 252, 255, var(--lg-pop-a));
+  --lg-popover-border: rgba(255, 255, 255, 0.88);
+  --lg-popover-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.2), inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+
+  /* 三态液态交互高光变量 */
+  --lg-liquid-fill: rgba(255, 255, 255, 0.34);
+  --lg-specular-core: rgba(255, 255, 255, 0.92);
+  --lg-specular-mid: rgba(186, 230, 253, 0.34);
+  --lg-specular-edge: rgba(255, 255, 255, 1);
+  --lg-bounce-edge: rgba(56, 189, 248, 0.65);
+  --lg-prism-warm: rgba(244, 114, 182, 0.52);
+  --lg-prism-cool: rgba(56, 189, 248, 0.62);
+  --lg-lift-shadow: 0 10px 26px -10px rgba(14, 116, 144, 0.26), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  --lg-ripple-color: rgba(255, 255, 255, 0.92);
+  --lg-ring-color: rgba(255, 255, 255, 0.96);
+  --lg-chrome-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+  color-scheme: light;
+}
+
+html[data-mf-style="liquid-glass"].dark {
+  --bg-canvas: transparent;
+  --bg-sidebar: rgba(8, 18, 38, var(--lg-chrome-a));
+  --bg-header: rgba(8, 18, 38, calc(var(--lg-chrome-a) + 0.04));
+  --bg-hover: rgba(255, 255, 255, 0.14);
+  --bg-card: rgba(12, 24, 48, var(--lg-block-a));
+  --text-primary: #f8fafc;
+  --text-heading: #ffffff;
+  --text-muted: #d5e1f0;
+  --border-subtle: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.3);
+  --accent: #70d7ff;
+  --accent-light: rgba(112, 215, 255, 0.22);
+  --accent-hover: #a5e8ff;
+  --accent-btn: #0a84ff;
+  --accent-btn-hover: #409cff;
+  --status-bar-bg: rgba(8, 18, 38, var(--lg-chrome-a));
+
+  --font-ui: "SF Pro Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "SF Pro Text", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-heading: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  --font-family: var(--font-body);
+  --doc-font-size: 16px;
+  --doc-line-height: 1.76;
+  --heading-font-weight: 600;
+  --radius-block: 12px;
+
+  /* 淡淡深海靛蓝玻璃底色（灵感取自暗色液态玻璃参考图） */
+  --lg-base-bg: #070d1f;
+  --lg-mesh-bg:
+    radial-gradient(ellipse 68% 60% at 16% 24%, rgba(14, 165, 233, 0.46) 0%, rgba(14, 165, 233, 0) 68%),
+    radial-gradient(ellipse 62% 56% at 84% 20%, rgba(99, 102, 241, 0.44) 0%, rgba(99, 102, 241, 0) 66%),
+    radial-gradient(ellipse 60% 62% at 52% 58%, rgba(34, 211, 238, 0.28) 0%, rgba(34, 211, 238, 0) 70%),
+    radial-gradient(ellipse 56% 52% at 24% 86%, rgba(20, 184, 166, 0.34) 0%, rgba(20, 184, 166, 0) 68%),
+    radial-gradient(ellipse 54% 52% at 82% 84%, rgba(192, 132, 252, 0.34) 0%, rgba(192, 132, 252, 0) 68%),
+    linear-gradient(135deg, #060b1c 0%, #0e1736 48%, #071929 100%);
+  /* 原生 Acrylic 启用时的极淡深海着色面纱（保留参考图氛围，透出真实桌面） */
+  --lg-native-tint:
+    radial-gradient(ellipse 65% 58% at 16% 22%, rgba(14, 165, 233, 0.26) 0%, rgba(14, 165, 233, 0) 66%),
+    radial-gradient(ellipse 58% 54% at 84% 18%, rgba(99, 102, 241, 0.24) 0%, rgba(99, 102, 241, 0) 64%),
+    radial-gradient(ellipse 56% 50% at 22% 84%, rgba(20, 184, 166, 0.18) 0%, rgba(20, 184, 166, 0) 64%),
+    radial-gradient(ellipse 56% 50% at 82% 82%, rgba(192, 132, 252, 0.18) 0%, rgba(192, 132, 252, 0) 64%);
+  --lg-orb-1: radial-gradient(circle, rgba(56, 189, 248, 0.52) 0%, rgba(56, 189, 248, 0) 68%);
+  --lg-orb-2: radial-gradient(circle, rgba(129, 140, 248, 0.48) 0%, rgba(129, 140, 248, 0) 68%);
+  --lg-orb-3: radial-gradient(circle, rgba(217, 70, 239, 0.32) 0%, rgba(217, 70, 239, 0) 68%);
+  --lg-orb-4: radial-gradient(circle, rgba(45, 212, 191, 0.38) 0%, rgba(45, 212, 191, 0) 68%);
+  --lg-orb-5: radial-gradient(circle, rgba(59, 130, 246, 0.4) 0%, rgba(59, 130, 246, 0) 66%);
+  --lg-cursor-aura-bg: radial-gradient(circle, rgba(112, 215, 255, 0.22) 0%, rgba(129, 140, 248, 0.09) 44%, transparent 72%);
+  --lg-veil-bg: rgba(8, 18, 38, var(--lg-veil-a));
+
+  --lg-divider: rgba(255, 255, 255, 0.16);
+  --lg-divider-shadow: rgba(0, 0, 0, 0.28);
+  --lg-chrome-blur: blur(26px) saturate(170%);
+  --lg-sheet-bg: rgba(10, 19, 40, var(--lg-sheet-a));
+  --lg-sheet-blur: blur(24px) saturate(160%);
+  --lg-sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 1px 0 0 rgba(255, 255, 255, 0.08);
+  --lg-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.48);
+  --lg-block-bg: rgba(8, 16, 36, var(--lg-block-a));
+  --lg-block-border: rgba(255, 255, 255, 0.2);
+  --lg-block-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+
+  --lg-popover-bg: rgba(12, 22, 46, var(--lg-pop-a));
+  --lg-popover-border: rgba(255, 255, 255, 0.28);
+  --lg-popover-shadow: 0 26px 58px -10px rgba(0, 0, 0, 0.7), inset 0 1.5px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+
+  /* 三态液态交互高光变量 */
+  --lg-liquid-fill: rgba(255, 255, 255, 0.14);
+  --lg-specular-core: rgba(255, 255, 255, 0.44);
+  --lg-specular-mid: rgba(112, 215, 255, 0.2);
+  --lg-specular-edge: rgba(255, 255, 255, 0.92);
+  --lg-bounce-edge: rgba(112, 215, 255, 0.58);
+  --lg-prism-warm: rgba(232, 121, 249, 0.44);
+  --lg-prism-cool: rgba(56, 189, 248, 0.56);
+  --lg-lift-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.55), 0 0 18px -6px rgba(112, 215, 255, 0.28);
+  --lg-ripple-color: rgba(190, 242, 255, 0.62);
+  --lg-ring-color: rgba(255, 255, 255, 0.85);
+  --lg-chrome-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   2. L0 底景层：Win11 原生桌面透视模式 vs 回退极光模式
+   ========================================================================== */
+html[data-mf-style="liquid-glass"] body {
+  background-color: var(--lg-base-bg) !important;
+}
+
+html[data-mf-style="liquid-glass"] .lg-svg-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+}
+
+html[data-mf-style="liquid-glass"] .lg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  background: var(--lg-base-bg);
+}
+
+/* Win11 原生 Acrylic 启用时：根背景与底景容器完全透明，彻底隐去假极光光团，直透真实桌面 + 淡淡着色面纱 */
+html[data-mf-style="liquid-glass"][data-lg-native="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] body,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] #root,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .lg-backdrop {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .lg-mesh {
+  background: var(--lg-native-tint) !important;
+  filter: none !important;
+  opacity: var(--lg-tint-wash-o);
+}
+
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .lg-orb {
+  display: none !important;
+}
+
+/* 原生 Acrylic 模式下移除全屏高开销 CSS blur，避免全屏/软最大化重绘爆闪 */
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .lg-cursor-aura {
+  filter: none !important;
+  opacity: var(--lg-aura-o);
+}
+
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .lg-grain {
+  opacity: var(--lg-grain-o);
+}
+
+/* 回退模式下完整保留全幅流体极光底景 */
+html[data-mf-style="liquid-glass"] .lg-mesh {
+  position: absolute;
+  inset: -6%;
+  background: var(--lg-mesh-bg);
+  filter: blur(28px);
+}
+
+html[data-mf-style="liquid-glass"] .lg-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(68px);
+  will-change: transform;
+  transform: translate3d(var(--lg-view-x, 0px), var(--lg-view-y, 0px), 0);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+
+html[data-mf-style="liquid-glass"] .lg-orb-1 {
+  width: 56vw;
+  height: 56vw;
+  left: -12vw;
+  top: -16vw;
+  background: var(--lg-orb-1);
+  animation: lg-float-1 22s ease-in-out infinite alternate;
+}
+
+html[data-mf-style="liquid-glass"] .lg-orb-2 {
+  width: 52vw;
+  height: 52vw;
+  right: -10vw;
+  top: -10vw;
+  background: var(--lg-orb-2);
+  animation: lg-float-2 26s ease-in-out infinite alternate;
+}
+
+html[data-mf-style="liquid-glass"] .lg-orb-3 {
+  width: 48vw;
+  height: 48vw;
+  right: 4vw;
+  bottom: -18vw;
+  background: var(--lg-orb-3);
+  animation: lg-float-3 24s ease-in-out infinite alternate;
+}
+
+html[data-mf-style="liquid-glass"] .lg-orb-4 {
+  width: 52vw;
+  height: 52vw;
+  left: 6vw;
+  bottom: -18vw;
+  background: var(--lg-orb-4);
+  animation: lg-float-1 28s ease-in-out infinite alternate-reverse;
+}
+
+html[data-mf-style="liquid-glass"] .lg-orb-5 {
+  width: 46vw;
+  height: 46vw;
+  left: 28vw;
+  top: 14vh;
+  background: var(--lg-orb-5);
+  animation: lg-float-2 25s ease-in-out infinite alternate-reverse;
+}
+
+html[data-mf-style="liquid-glass"] .lg-cursor-aura {
+  position: absolute;
+  width: 44vw;
+  height: 44vw;
+  left: 0;
+  top: 0;
+  transform: translate3d(50vw, 45vh, 0) translate(-50%, -50%);
+  border-radius: 9999px;
+  background: var(--lg-cursor-aura-bg);
+  filter: blur(44px);
+  will-change: transform;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+/* 全屏统一淡淡着色面纱（随 --lg-clarity 实时平滑调节） */
+html[data-mf-style="liquid-glass"] .lg-glass-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--lg-veil-bg);
+  pointer-events: none;
+}
+
+html[data-mf-style="liquid-glass"] .lg-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.32;
+  background-repeat: repeat;
+  mix-blend-mode: overlay;
+  contain: layout style paint;
+  pointer-events: none;
+}
+
+@keyframes lg-float-1 {
+  0% { transform: translate3d(calc(var(--lg-view-x, 0px) * 0.6), calc(var(--lg-view-y, 0px) * 0.6), 0) scale(1); }
+  100% { transform: translate3d(calc(var(--lg-view-x, 0px) * 0.6 + 6vw), calc(var(--lg-view-y, 0px) * 0.6 + 4vh), 0) scale(1.09); }
+}
+
+@keyframes lg-float-2 {
+  0% { transform: translate3d(calc(var(--lg-view-x, 0px) * -0.5), calc(var(--lg-view-y, 0px) * 0.5), 0) scale(1.05); }
+  100% { transform: translate3d(calc(var(--lg-view-x, 0px) * -0.5 - 6vw), calc(var(--lg-view-y, 0px) * 0.5 + 7vh), 0) scale(0.95); }
+}
+
+@keyframes lg-float-3 {
+  0% { transform: translate3d(calc(var(--lg-view-x, 0px) * 0.4), calc(var(--lg-view-y, 0px) * -0.5), 0) scale(0.97); }
+  100% { transform: translate3d(calc(var(--lg-view-x, 0px) * 0.4 - 7vw), calc(var(--lg-view-y, 0px) * -0.5 - 6vh), 0) scale(1.1); }
+}
+
+/* 应用主壳透明悬浮于 L0 之上 */
+html[data-mf-style="liquid-glass"] #root > div:not(.lg-backdrop):not(.lg-svg-defs) {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+
+html[data-mf-style="liquid-glass"] main,
+html[data-mf-style="liquid-glass"] main > div.flex-1,
+html[data-mf-style="liquid-glass"] main > div.flex-1 > div {
+  background: transparent !important;
+}
+
+/* ==========================================================================
+   3. L1 全统一透明磨砂壳层（顶栏 / 侧栏 / 标签栏 / 状态栏）
+   ========================================================================== */
+html[data-mf-style="liquid-glass"] header {
+  background-color: var(--bg-header) !important;
+  backdrop-filter: var(--lg-chrome-blur);
+  -webkit-backdrop-filter: var(--lg-chrome-blur);
+  border-bottom: 1px solid var(--lg-divider) !important;
+  box-shadow: var(--lg-chrome-shadow), 0 1px 0 var(--lg-divider-shadow);
+}
+
+html[data-mf-style="liquid-glass"] aside {
+  background-color: var(--bg-sidebar) !important;
+  backdrop-filter: var(--lg-chrome-blur);
+  -webkit-backdrop-filter: var(--lg-chrome-blur);
+  border-right: 1px solid var(--lg-divider) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.2), 1px 0 0 var(--lg-divider-shadow);
+}
+
+html[data-mf-style="liquid-glass"] .flex-1.flex.overflow-hidden > div:first-child:not(aside):not(main) {
+  background-color: var(--bg-sidebar) !important;
+  backdrop-filter: var(--lg-chrome-blur);
+  -webkit-backdrop-filter: var(--lg-chrome-blur);
+  border-right: 1px solid var(--lg-divider) !important;
+}
+
+/* 标签栏底轨（排除禅模式下首个子元素即为编辑区的容器） */
+html[data-mf-style="liquid-glass"] main > div:first-child:not(.flex-1) {
+  background-color: var(--bg-sidebar) !important;
+  backdrop-filter: var(--lg-chrome-blur);
+  -webkit-backdrop-filter: var(--lg-chrome-blur);
+  border-bottom: 1px solid var(--lg-divider) !important;
+}
+
+html[data-mf-style="liquid-glass"] footer {
+  background-color: var(--status-bar-bg) !important;
+  backdrop-filter: var(--lg-chrome-blur);
+  -webkit-backdrop-filter: var(--lg-chrome-blur);
+  border-top: 1px solid var(--lg-divider) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 -1px 0 var(--lg-divider-shadow);
+}
+
+html[data-mf-style="liquid-glass"] .mf-tab-active {
+  background-color: var(--lg-block-bg) !important;
+  border-color: var(--lg-block-border) !important;
+  border-bottom-color: transparent !important;
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  box-shadow: 0 -2px 14px -4px rgba(0, 0, 0, 0.14), inset 0 1.5px 0 var(--lg-specular-edge) !important;
+}
+
+html[data-mf-style="liquid-glass"] .theme-switch {
+  background-color: var(--lg-liquid-fill);
+  border-color: var(--border-strong);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.4);
+}
+
+html[data-mf-style="liquid-glass"].dark .theme-switch.dark {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+html[data-mf-style="liquid-glass"].dark .theme-switch.dark .theme-switch-thumb {
+  background: rgba(12, 20, 42, 0.85);
+  color: #70d7ff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* 原生 Acrylic 下直接由 Win11 DWM 提供高斯模糊，关闭大面积嵌套内模糊以杜绝闪烁并降低 GPU 开销 */
+html[data-mf-style="liquid-glass"][data-lg-native="true"] header,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] aside,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .flex-1.flex.overflow-hidden > div:first-child:not(aside):not(main),
+html[data-mf-style="liquid-glass"][data-lg-native="true"] main > div:first-child:not(.flex-1),
+html[data-mf-style="liquid-glass"][data-lg-native="true"] footer,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .vditor-toolbar,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .mf-tab-active,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .mf-txt-lines,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .mf-txt-textarea,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .vditor-ir .vditor-reset,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .vditor-wysiwyg .vditor-reset,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .vditor-preview .vditor-reset,
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .vditor-sv {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ==========================================================================
+   4. L2 主编辑区：透明着色玻璃画布（保留默认铺满宽度与清晰文字）
+   ========================================================================== */
+html[data-mf-style="liquid-glass"] .vditor,
+html[data-mf-style="liquid-glass"] .vditor--dark {
+  --border-color: var(--border-subtle);
+  --panel-background-color: var(--lg-popover-bg);
+  --toolbar-background-color: rgba(242, 249, 255, calc(var(--lg-chrome-a) * 0.72));
+  --toolbar-icon-color: #2d3b52;
+  --toolbar-icon-hover-color: #006be6;
+  --textarea-background-color: transparent;
+  --textarea-text-color: var(--text-primary);
+  --heading-border-color: var(--border-subtle);
+  --blockquote-color: var(--text-primary);
+  --ir-heading-color: var(--accent);
+  --ir-bi-color: #7c3aed;
+  --ir-link-color: var(--accent);
+  border: none !important;
+  background: transparent !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor,
+html[data-mf-style="liquid-glass"].dark .vditor--dark {
+  --toolbar-background-color: rgba(8, 18, 38, calc(var(--lg-chrome-a) * 0.72));
+  --toolbar-icon-color: #d5e1f0;
+  --toolbar-icon-hover-color: #70d7ff;
+  --ir-bi-color: #93c5fd;
+}
+
+html[data-mf-style="liquid-glass"] .vditor-toolbar {
+  background-color: var(--toolbar-background-color) !important;
+  border-bottom: 1px solid var(--lg-divider) !important;
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-toolbar__item button.vditor-menu--current {
+  color: #006be6 !important;
+  background-color: rgba(255, 255, 255, 0.54) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 10px -4px rgba(0, 107, 230, 0.22);
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-toolbar__item button.vditor-menu--current {
+  color: #70d7ff !important;
+  background-color: rgba(112, 215, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 12px -4px rgba(0, 0, 0, 0.35);
+}
+
+html[data-mf-style="liquid-glass"] .vditor-content,
+html[data-mf-style="liquid-glass"] .vditor-ir,
+html[data-mf-style="liquid-glass"] .vditor-wysiwyg,
+html[data-mf-style="liquid-glass"] .vditor-preview,
+html[data-mf-style="liquid-glass"] .vditor-sv {
+  background-color: transparent !important;
+}
+
+html[data-mf-style="liquid-glass"] .vditor-ir .vditor-reset,
+html[data-mf-style="liquid-glass"] .vditor-wysiwyg .vditor-reset,
+html[data-mf-style="liquid-glass"] .vditor-preview .vditor-reset,
+html[data-mf-style="liquid-glass"] .vditor-sv {
+  background-color: var(--lg-sheet-bg) !important;
+  backdrop-filter: var(--lg-sheet-blur);
+  -webkit-backdrop-filter: var(--lg-sheet-blur);
+  box-shadow: var(--lg-sheet-shadow);
+  color: var(--text-primary) !important;
+  text-shadow: var(--lg-text-shadow);
+  min-height: 100%;
+}
+
+html[data-mf-style="liquid-glass"] .mf-txt-lines,
+html[data-mf-style="liquid-glass"] .mf-txt-textarea {
+  background-color: var(--lg-sheet-bg) !important;
+  backdrop-filter: var(--lg-sheet-blur);
+  -webkit-backdrop-filter: var(--lg-sheet-blur);
+  text-shadow: var(--lg-text-shadow);
+}
+
+html[data-mf-style="liquid-glass"] .mf-docx-viewer,
+html[data-mf-style="liquid-glass"] .mf-docx-stage {
+  background: transparent !important;
+}
+
+html[data-mf-style="liquid-glass"] .vditor-reset {
+  font-family: var(--font-body) !important;
+  font-size: var(--doc-font-size) !important;
+  line-height: var(--doc-line-height) !important;
+}
+
+html[data-mf-style="liquid-glass"] .vditor-reset h1,
+html[data-mf-style="liquid-glass"] .vditor-reset h2,
+html[data-mf-style="liquid-glass"] .vditor-reset h3,
+html[data-mf-style="liquid-glass"] .vditor-reset h4,
+html[data-mf-style="liquid-glass"] .vditor-reset h5,
+html[data-mf-style="liquid-glass"] .vditor-reset h6 {
+  font-family: var(--font-heading) !important;
+  color: var(--text-heading) !important;
+}
+
+/* 分层磨砂玻璃块：引用 / 行内代码 / 代码块 / 表格 */
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset blockquote:not(.callout) {
+  border: 1px solid var(--lg-block-border) !important;
+  border-left: 3.5px solid #007aff !important;
+  background-color: var(--lg-block-bg) !important;
+  color: #0f172a !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lg-block-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset blockquote:not(.callout) {
+  border: 1px solid var(--lg-block-border) !important;
+  border-left: 3.5px solid #70d7ff !important;
+  background-color: var(--lg-block-bg) !important;
+  color: #f1f5f9 !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lg-block-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: rgba(255, 255, 255, var(--lg-block-a)) !important;
+  color: #0051b8 !important;
+  border: 1px solid rgba(255, 255, 255, calc(0.85 * (1 - var(--lg-clarity) * 0.5))) !important;
+  border-radius: 6px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.9 * (1 - var(--lg-clarity) * 0.7))), 0 1px 3px rgba(15, 23, 42, calc(0.06 * (1 - var(--lg-clarity))));
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset code:not(pre code):not(.vditor-ir__preview code):not(.vditor-wysiwyg__preview code) {
+  background-color: rgba(112, 215, 255, var(--lg-block-a)) !important;
+  color: #b8eeff !important;
+  border: 1px solid rgba(112, 215, 255, calc(0.34 * (1 - var(--lg-clarity) * 0.4))) !important;
+  border-radius: 6px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.14 * (1 - var(--lg-clarity))));
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-ir__node[data-type="code-block"],
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-ir__node--expand[data-type="code-block"],
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-wysiwyg__block[data-type="code-block"],
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-preview .vditor-reset pre,
+html[data-mf-style="liquid-glass"]:not(.dark) .mf-slide-canvas .vditor-reset pre {
+  background-color: var(--lg-block-bg) !important;
+  border: 1px solid var(--lg-block-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lg-block-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-ir__node[data-type="code-block"],
+html[data-mf-style="liquid-glass"].dark .vditor-ir__node--expand[data-type="code-block"],
+html[data-mf-style="liquid-glass"].dark .vditor-wysiwyg__block[data-type="code-block"],
+html[data-mf-style="liquid-glass"].dark .vditor-preview .vditor-reset pre,
+html[data-mf-style="liquid-glass"].dark .mf-slide-canvas .vditor-reset pre {
+  background-color: var(--lg-block-bg) !important;
+  border: 1px solid var(--lg-block-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lg-block-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset table {
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  background-color: rgba(255, 255, 255, calc(var(--lg-sheet-a) * 0.85)) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lg-block-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset th {
+  background-color: rgba(255, 255, 255, var(--lg-block-a)) !important;
+  border-color: rgba(255, 255, 255, 0.65) !important;
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset td {
+  border-color: rgba(255, 255, 255, 0.45) !important;
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: rgba(255, 255, 255, calc(var(--lg-sheet-a) * 0.55)) !important;
+}
+
+html[data-mf-style="liquid-glass"]:not(.dark) .vditor-reset tbody tr:nth-child(even) td {
+  background-color: rgba(255, 255, 255, calc(var(--lg-sheet-a) * 0.85)) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset table {
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  background-color: rgba(8, 16, 36, calc(var(--lg-sheet-a) * 0.8)) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lg-block-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset th {
+  background-color: rgba(255, 255, 255, calc(var(--lg-block-a) * 0.7)) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset td {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset tbody tr:nth-child(odd) td {
+  background-color: rgba(255, 255, 255, calc(0.03 * (1 - var(--lg-clarity)))) !important;
+}
+
+html[data-mf-style="liquid-glass"].dark .vditor-reset tbody tr:nth-child(even) td {
+  background-color: rgba(255, 255, 255, calc(0.08 * (1 - var(--lg-clarity)))) !important;
+}
+
+/* ==========================================================================
+   5. L3 浮窗、菜单、气泡、弹窗与透光度滑杆样式
+   ========================================================================== */
+/* Radix 下拉菜单/子菜单外层 Popper 容器直接承载高斯模糊，避免 inline transform 形成 Backdrop Root 导致菜单内文字穿透清晰可读 */
+html[data-mf-style="liquid-glass"] [data-radix-popper-content-wrapper]:has(> [role="menu"]) {
+  border-radius: 12px !important;
+  backdrop-filter: blur(26px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+}
+
+html[data-mf-style="liquid-glass"] [data-radix-popper-content-wrapper] [role="menu"],
+html[data-mf-style="liquid-glass"] .vditor-toolbar__item .vditor-panel--arrow,
+html[data-mf-style="liquid-glass"] .table-toolbar-popover,
+html[data-mf-style="liquid-glass"] .context-menu-popover,
+html[data-mf-style="liquid-glass"] .context-menu-submenu,
+html[data-mf-style="liquid-glass"] .vditor-hint,
+html[data-mf-style="liquid-glass"] .vditor-wysiwyg .vditor-panel.vditor-panel--none,
+html[data-mf-style="liquid-glass"] .table-quick-pill,
+html[data-mf-style="liquid-glass"] [role="dialog"] {
+  background-color: var(--lg-popover-bg) !important;
+  border: 1px solid var(--lg-popover-border) !important;
+  backdrop-filter: blur(26px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+  box-shadow: var(--lg-popover-shadow) !important;
+  color: var(--text-primary) !important;
+  transition:
+    background-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 避免父子双重模糊发糊：由外层 Popper 容器负责高斯模糊，内部 [role="menu"] 保持原透明度与高光边框 */
+html[data-mf-style="liquid-glass"] [data-radix-popper-content-wrapper]:has(> [role="menu"]) > [role="menu"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-mf-style="liquid-glass"] .backdrop-blur-md {
+  background-color: var(--lg-popover-bg) !important;
+  border-color: var(--lg-popover-border) !important;
+  backdrop-filter: blur(26px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+  box-shadow: var(--lg-popover-shadow) !important;
+}
+
+html[data-mf-style="liquid-glass"] [role="dialog"] > div,
+html[data-mf-style="liquid-glass"] [role="dialog"] [cmdk-root] > div:first-child {
+  background-color: transparent !important;
+}
+
+html[data-mf-style="liquid-glass"] .vditor-toolbar__item .vditor-panel--arrow button,
+html[data-mf-style="liquid-glass"] .vditor-hint button {
+  color: var(--text-primary) !important;
+  border-radius: 7px !important;
+}
+
+html[data-mf-style="liquid-glass"] .vditor-toolbar__item .vditor-panel--arrow button:hover,
+html[data-mf-style="liquid-glass"] .vditor-hint button:hover {
+  background-color: var(--lg-liquid-fill) !important;
+  color: var(--accent) !important;
+}
+
+/* 透光度滑杆专属样式 */
+.lg-clarity-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--accent-light), var(--accent));
+  outline: none;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.lg-clarity-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 1);
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lg-clarity-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+}
+
+/* ==========================================================================
+   6. 三态液态交互光学引擎（悬停液态通透+立体光感+菲涅尔棱镜边 / 点击回弹+双层焦散波纹）
+   ========================================================================== */
+html[data-mf-style="liquid-glass"] [data-lg-pos="rel"] {
+  position: relative;
+}
+
+html[data-mf-style="liquid-glass"] [data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] [data-lg-press="true"] {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+html[data-mf-style="liquid-glass"] [data-radix-popper-content-wrapper] [role="menu"][data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .vditor-toolbar__item .vditor-panel--arrow[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .context-menu-popover[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .context-menu-submenu[data-lg-hover="true"] {
+  overflow: visible;
+  isolation: auto;
+}
+
+html[data-mf-style="liquid-glass"] button[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] [role="button"][data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] [role="menuitem"][data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] main > div:first-child:not(.flex-1) > div[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .theme-switch[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .table-quick-pill[data-lg-hover="true"] {
+  background-image:
+    radial-gradient(
+      115px circle at var(--lg-px, 50%) var(--lg-py, 50%),
+      var(--lg-specular-core) 0%,
+      var(--lg-specular-mid) 36%,
+      transparent 72%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.04) 46%,
+      rgba(255, 255, 255, 0.14) 100%
+    ) !important;
+  backdrop-filter: blur(8px) saturate(215%) brightness(1.08);
+  -webkit-backdrop-filter: blur(8px) saturate(215%) brightness(1.08);
+  box-shadow:
+    var(--lg-lift-shadow),
+    inset 0 1.5px 1px var(--lg-specular-edge),
+    inset 0 -1.5px 2px var(--lg-bounce-edge),
+    inset 0 0 14px rgba(255, 255, 255, 0.22) !important;
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s ease,
+    background-color 0.2s ease !important;
+}
+
+/* 原生 Acrylic 模式下按钮/标签走纯 GPU 光影（保留光标聚光斑、弯月面高光、旋转菲涅尔边与双层点击波纹），杜绝逐帧模糊内核分配卡顿 */
+html[data-mf-style="liquid-glass"][data-lg-native="true"] button[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] [role="button"][data-lg-hover="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] main > div:first-child:not(.flex-1) > div[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .theme-switch[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .table-quick-pill[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] button[data-lg-press="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] [role="button"][data-lg-press="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] main > div:first-child:not(.flex-1) > div[data-lg-press="true"],
+html[data-mf-style="liquid-glass"][data-lg-native="true"] .table-quick-pill[data-lg-press="true"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-mf-style="liquid-glass"] button[class*="accent-btn"][data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] button[class*="bg-sky-"][data-lg-hover="true"] {
+  box-shadow:
+    0 12px 28px -8px rgba(0, 122, 255, 0.52),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 6px rgba(125, 211, 252, 0.55) !important;
+}
+
+/* 悬停菜单卡片保持稳定的高斯模糊可读性（不再降模糊导致底层文字干扰） */
+html[data-mf-style="liquid-glass"] [role="dialog"][data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .context-menu-popover[data-lg-hover="true"],
+html[data-mf-style="liquid-glass"] .table-toolbar-popover[data-lg-hover="true"] {
+  backdrop-filter: blur(26px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+}
+
+/* 菜单项悬停时不覆盖外层卡片模糊，仅叠加液态高光与菲涅尔边 */
+html[data-mf-style="liquid-glass"] [role="menuitem"][data-lg-hover="true"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-mf-style="liquid-glass"] [data-lg-lens="pill"] {
+  backdrop-filter: url(#lg-refract-pill) blur(6px) saturate(220%) brightness(1.08);
+  -webkit-backdrop-filter: blur(6px) saturate(220%) brightness(1.08);
+}
+
+html[data-mf-style="liquid-glass"] [data-lg-lens="btn"] {
+  backdrop-filter: url(#lg-refract-btn) blur(6px) saturate(215%) brightness(1.08);
+  -webkit-backdrop-filter: blur(6px) saturate(215%) brightness(1.08);
+}
+
+html[data-mf-style="liquid-glass"] [data-lg-lens="tab"] {
+  backdrop-filter: url(#lg-refract-tab) blur(7px) saturate(215%) brightness(1.07);
+  -webkit-backdrop-filter: blur(7px) saturate(215%) brightness(1.07);
+}
+
+html[data-mf-style="liquid-glass"] [data-lg-lens="panel"] {
+  backdrop-filter: url(#lg-refract-panel) blur(10px) saturate(215%) brightness(1.06);
+  -webkit-backdrop-filter: blur(10px) saturate(215%) brightness(1.06);
+}
+
+html[data-mf-style="liquid-glass"] [data-lg-hover="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  background: conic-gradient(
+    from var(--lg-angle, 135deg),
+    var(--lg-specular-edge) 0deg,
+    var(--lg-prism-cool) 34deg,
+    transparent 82deg,
+    transparent 148deg,
+    var(--lg-bounce-edge) 182deg,
+    var(--lg-prism-warm) 218deg,
+    transparent 268deg,
+    var(--lg-specular-edge) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: var(--lg-glow-o, 0.92);
+  transition: opacity 0.18s ease;
+}
+
+html[data-mf-style="liquid-glass"] button[data-lg-press="true"],
+html[data-mf-style="liquid-glass"] [role="button"][data-lg-press="true"],
+html[data-mf-style="liquid-glass"] [role="menuitem"][data-lg-press="true"],
+html[data-mf-style="liquid-glass"] main > div:first-child:not(.flex-1) > div[data-lg-press="true"],
+html[data-mf-style="liquid-glass"] .table-quick-pill[data-lg-press="true"] {
+  transform: scale(0.955) translateY(0.5px);
+  filter: brightness(1.08);
+  backdrop-filter: blur(4px) saturate(235%) brightness(1.12);
+  -webkit-backdrop-filter: blur(4px) saturate(235%) brightness(1.12);
+  box-shadow:
+    inset 0 2px 2px var(--lg-specular-edge),
+    inset 0 0 24px var(--lg-prism-cool),
+    0 2px 12px -3px rgba(0, 122, 255, 0.28) !important;
+}
+
+html[data-mf-style="liquid-glass"] .lg-caustic-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(
+    circle,
+    var(--lg-ripple-color) 0%,
+    var(--lg-prism-cool) 34%,
+    var(--lg-prism-warm) 56%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+  animation: lg-caustic-ripple 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html[data-mf-style="liquid-glass"] .lg-caustic-ring {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+  transform: translate(-50%, -50%) scale(0.06);
+  border: 2px solid var(--lg-ring-color);
+  box-shadow: 0 0 12px var(--lg-prism-cool), inset 0 0 8px var(--lg-specular-edge);
+  opacity: 0.95;
+  animation: lg-caustic-ring 0.6s cubic-bezier(0.12, 0.85, 0.24, 1) forwards;
+}
+
+@keyframes lg-caustic-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.08);
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes lg-caustic-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.06);
+    opacity: 0.95;
+    border-width: 2.5px;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.02);
+    opacity: 0;
+    border-width: 0.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-mf-style="liquid-glass"] .lg-orb,
+  html[data-mf-style="liquid-glass"] .lg-cursor-aura {
+    animation: none !important;
+    transform: none !important;
+  }
+  html[data-mf-style="liquid-glass"] .lg-caustic-ripple,
+  html[data-mf-style="liquid-glass"] .lg-caustic-ring {
+    display: none !important;
+  }
+  html[data-mf-style="liquid-glass"] [data-lg-lens] {
+    backdrop-filter: blur(14px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(180%) !important;
+  }
+}

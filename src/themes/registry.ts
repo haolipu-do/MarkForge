@@ -7,6 +7,7 @@ import { defaultThemeModule } from './default';
 import { githubThemeModule } from './github';
 import { newsprintThemeModule } from './newsprint';
 import { nordThemeModule } from './nord';
+import { liquidGlassThemeModule } from './liquid-glass';
 import type { ExportThemePalette, ThemeMode, ThemeStyleId, ThemeStyleModule } from './types';
 
 export const THEME_STORAGE_KEY = 'markforge-theme';
@@ -21,6 +22,7 @@ export const THEME_STYLES: ThemeStyleModule[] = [
   githubThemeModule,
   newsprintThemeModule,
   nordThemeModule,
+  liquidGlassThemeModule,
 ];
 
 const THEME_STYLE_MAP = new Map<string, ThemeStyleModule>(

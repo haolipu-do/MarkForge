@@ -6,7 +6,7 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-export type BuiltinThemeStyleId = 'default' | 'github' | 'newsprint' | 'nord';
+export type BuiltinThemeStyleId = 'default' | 'github' | 'newsprint' | 'nord' | 'liquid-glass';
 
 /** 支持内建风格与后续扩展的任意风格 ID */
 export type ThemeStyleId = BuiltinThemeStyleId | (string & {});

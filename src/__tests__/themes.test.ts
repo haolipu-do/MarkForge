@@ -14,9 +14,9 @@ import {
 } from '../themes/registry';
 
 describe('modular theme styles registry', () => {
-  it('registers default, github, newsprint, and nord style modules with distinct fonts and palettes', () => {
+  it('registers default, github, newsprint, nord, and liquid-glass style modules with distinct fonts and palettes', () => {
     const ids = THEME_STYLES.map(s => s.id);
-    expect(ids).toEqual(['default', 'github', 'newsprint', 'nord']);
+    expect(ids).toEqual(['default', 'github', 'newsprint', 'nord', 'liquid-glass']);
 
     THEME_STYLES.forEach((style) => {
       expect(style.swatches.light).toHaveLength(3);
@@ -39,6 +39,7 @@ describe('modular theme styles registry', () => {
     expect(normalizeThemeStyle('github')).toBe('github');
     expect(normalizeThemeStyle('newsprint')).toBe('newsprint');
     expect(normalizeThemeStyle('nord')).toBe('nord');
+    expect(normalizeThemeStyle('liquid-glass')).toBe('liquid-glass');
     expect(normalizeThemeStyle('default')).toBe('default');
     expect(normalizeThemeStyle('unknown-theme')).toBe(DEFAULT_THEME_STYLE);
     expect(normalizeThemeStyle(null)).toBe(DEFAULT_THEME_STYLE);
@@ -54,11 +55,15 @@ describe('modular theme styles registry', () => {
     expect(getHljsStyleForTheme('dark', 'newsprint')).toBe('atom-one-dark');
     expect(getHljsStyleForTheme('light', 'nord')).toBe('atom-one-light');
     expect(getHljsStyleForTheme('dark', 'nord')).toBe('nord');
+    expect(getHljsStyleForTheme('light', 'liquid-glass')).toBe('atom-one-light');
+    expect(getHljsStyleForTheme('dark', 'liquid-glass')).toBe('atom-one-dark');
 
     expect(getThemeStyleModule('newsprint').id).toBe('newsprint');
+    expect(getThemeStyleModule('liquid-glass').id).toBe('liquid-glass');
     expect(getThemeStyleModule('non-existent').id).toBe('default');
     expect(getExportPaletteForTheme('dark', 'github').bgColor).toBe('#0d1117');
     expect(getExportPaletteForTheme('light', 'newsprint').bgColor).toBe('#f4ecd8');
     expect(getExportPaletteForTheme('dark', 'nord').bgColor).toBe('#2e3440');
+    expect(getExportPaletteForTheme('dark', 'liquid-glass').bgColor).toBe('#0b1220');
   });
 });
