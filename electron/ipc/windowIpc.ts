@@ -23,16 +23,44 @@ function getSoftMaxState(win: BrowserWindow): SoftMaxState {
   return state;
 }
 
+function isNearWorkArea(bounds: Electron.Rectangle, wa: Electron.Rectangle): boolean {
+  return bounds.width >= wa.width - 16 && bounds.height >= wa.height - 16;
+}
+
+function getSafeCenteredBounds(wa: Electron.Rectangle): Electron.Rectangle {
+  const width = Math.min(1280, Math.max(960, Math.round(wa.width * 0.8)));
+  const height = Math.min(800, Math.max(600, Math.round(wa.height * 0.8)));
+  return {
+    x: wa.x + Math.round((wa.width - width) / 2),
+    y: wa.y + Math.round((wa.height - height) / 2),
+    width,
+    height,
+  };
+}
+
 /**
  * 在 Win11 透明 Acrylic 窗口下使用「工作区软最大化」替代原生 win.maximize()：
  * 留出 1px 安全边距避免触发 DWM 全屏 MPO 接管导致爆闪或回退静态背景图
  */
-function applySoftMaximize(win: BrowserWindow, state: SoftMaxState) {
-  if (!state.isSoftMaximized) {
-    state.normalBounds = win.getBounds();
+function applySoftMaximize(
+  win: BrowserWindow,
+  state: SoftMaxState,
+  preferredNormalBounds?: Electron.Rectangle | null
+) {
+  const current = win.getBounds();
+  const wa = screen.getDisplayMatching(preferredNormalBounds || current).workArea;
+
+  if (preferredNormalBounds && !isNearWorkArea(preferredNormalBounds, wa)) {
+    state.normalBounds = preferredNormalBounds;
+  } else if (!state.isSoftMaximized) {
+    if (!isNearWorkArea(current, wa)) {
+      state.normalBounds = current;
+    } else {
+      const nativeNormal = typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : null;
+      state.normalBounds = nativeNormal && !isNearWorkArea(nativeNormal, wa) ? nativeNormal : null;
+    }
   }
-  const refBounds = state.normalBounds || win.getBounds();
-  const wa = screen.getDisplayMatching(refBounds).workArea;
+
   win.setBounds({
     x: wa.x + 1,
     y: wa.y + 1,
@@ -43,11 +71,16 @@ function applySoftMaximize(win: BrowserWindow, state: SoftMaxState) {
 }
 
 function restoreFromSoftMaximize(win: BrowserWindow, state: SoftMaxState) {
-  if (state.normalBounds) {
-    win.setBounds(state.normalBounds);
-  }
+  const wa = screen.getDisplayMatching(win.getBounds()).workArea;
+  const nativeNormal = typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : null;
+  const target =
+    (state.normalBounds && !isNearWorkArea(state.normalBounds, wa) ? state.normalBounds : null) ||
+    (nativeNormal && !isNearWorkArea(nativeNormal, wa) ? nativeNormal : null) ||
+    getSafeCenteredBounds(wa);
+
   state.isSoftMaximized = false;
   state.normalBounds = null;
+  win.setBounds(target);
 }
 
 /**
@@ -79,8 +112,9 @@ export function registerWindowIpc(
     // 液态玻璃原生透明模式下走工作区软最大化，彻底规避 Win11 DWM 原生最大化爆闪与静态背景图 bug
     if (state.glassActive) {
       if (win.isMaximized()) {
+        // 原生最大化状态下点击还原按钮，直接缩小还原，绝不再误调 applySoftMaximize 拉回全屏
         win.unmaximize();
-        applySoftMaximize(win, state);
+        restoreFromSoftMaximize(win, state);
       } else if (state.isSoftMaximized) {
         restoreFromSoftMaximize(win, state);
       } else {
@@ -177,15 +211,17 @@ export function registerWindowIpc(
       }
 
       try {
-        // 若进入液态玻璃时窗口处于原生最大化，立即平滑切至软最大化以防 DWM 爆闪
+        // 若进入液态玻璃时窗口处于原生最大化，先捕获真实还原尺寸再平滑切至软最大化以防 DWM 爆闪
         const wasMaximized = win.isMaximized();
+        const savedNativeNormal =
+          wasMaximized && typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : null;
         nativeTheme.themeSource = theme;
         win.setBackgroundColor('#00000000');
         win.setBackgroundMaterial('acrylic');
         state.glassActive = true;
         if (wasMaximized) {
           win.unmaximize();
-          applySoftMaximize(win, state);
+          applySoftMaximize(win, state, savedNativeNormal);
         }
         if (typeof win.invalidateShadow === 'function') {
           win.invalidateShadow();
