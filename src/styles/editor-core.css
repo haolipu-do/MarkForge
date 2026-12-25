@@ -158,11 +158,40 @@ html:not(.dark) .vditor-reset th:focus {
   box-sizing: border-box !important;
 }
 
-/* 超大文档（30万+字符）中跳过屏外块的布局与绘制 */
+/* 超大文档（30万+字符）中跳过屏外块的布局与绘制，并隔离主编辑容器的布局/绘制边界 */
+.vditor-wysiwyg .vditor-reset,
+.vditor-ir .vditor-reset {
+  contain: layout style paint;
+}
+
 .vditor-wysiwyg .vditor-reset > *,
 .vditor-ir .vditor-reset > * {
   content-visibility: auto;
   contain-intrinsic-size: auto 44px;
+}
+
+.vditor-wysiwyg .vditor-reset > table,
+.vditor-ir .vditor-reset > table {
+  contain-intrinsic-size: auto 320px;
+}
+
+.vditor-wysiwyg .vditor-reset > [data-type="code-block"],
+.vditor-ir .vditor-reset > [data-type="code-block"],
+.vditor-wysiwyg .vditor-reset > pre,
+.vditor-ir .vditor-reset > pre {
+  contain-intrinsic-size: auto 180px;
+}
+
+.vditor-wysiwyg .vditor-reset > ul,
+.vditor-wysiwyg .vditor-reset > ol,
+.vditor-ir .vditor-reset > ul,
+.vditor-ir .vditor-reset > ol {
+  contain-intrinsic-size: auto 120px;
+}
+
+.vditor-wysiwyg .vditor-reset > blockquote,
+.vditor-ir .vditor-reset > blockquote {
+  contain-intrinsic-size: auto 96px;
 }
 
 .vditor-reset.mf-reveal-cv > * {

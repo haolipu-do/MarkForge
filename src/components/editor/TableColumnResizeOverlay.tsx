@@ -144,10 +144,22 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
       }
 
       const prevHovered = hoveredRef.current;
-      const tables = container.querySelectorAll<HTMLTableElement>('.vditor-reset table');
+      const candidateTables: HTMLTableElement[] = [];
+      const hitEl = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+      let directTable = hitEl?.closest?.('.vditor-reset table') as HTMLTableElement | null;
+      if (!directTable) {
+        const leftProbeEl = document.elementFromPoint(clientX - HOVER_HIT_RADIUS_PX, clientY) as HTMLElement | null;
+        directTable = leftProbeEl?.closest?.('.vditor-reset table') as HTMLTableElement | null;
+      }
+      if (directTable && container.contains(directTable)) {
+        candidateTables.push(directTable);
+      }
+      if (prevHovered?.table && prevHovered.table.isConnected && prevHovered.table !== directTable) {
+        candidateTables.push(prevHovered.table);
+      }
 
-      for (let t = 0; t < tables.length; t++) {
-        const table = tables[t];
+      for (let t = 0; t < candidateTables.length; t++) {
+        const table = candidateTables[t];
         const tRect = table.getBoundingClientRect();
         if (tRect.width === 0 || tRect.height === 0) continue;
         if (clientY < tRect.top - 4 || clientY > tRect.bottom + 4) continue;
@@ -240,10 +252,20 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
       setHovered(next);
     };
 
+    let hoverRafId: number | null = null;
+    let pendingHoverX = 0;
+    let pendingHoverY = 0;
     const handleMouseMove = (e: MouseEvent) => {
       if (dragSessionRef.current) return;
-      const next = computeDividerAtPoint(e.clientX, e.clientY);
-      updateHoverVisual(next);
+      pendingHoverX = e.clientX;
+      pendingHoverY = e.clientY;
+      if (hoverRafId !== null) return;
+      hoverRafId = requestAnimationFrame(() => {
+        hoverRafId = null;
+        if (dragSessionRef.current) return;
+        const next = computeDividerAtPoint(pendingHoverX, pendingHoverY);
+        updateHoverVisual(next);
+      });
     };
 
     const handleMouseLeave = () => {
@@ -560,6 +582,10 @@ export const TableColumnResizeOverlay: React.FC<TableColumnResizeOverlayProps> =
     container.addEventListener('scroll', handleScroll, true);
 
     return () => {
+      if (hoverRafId !== null) {
+        cancelAnimationFrame(hoverRafId);
+        hoverRafId = null;
+      }
       if (suppressClickTimerRef.current !== null) {
         clearTimeout(suppressClickTimerRef.current);
         suppressClickTimerRef.current = null;

@@ -65,7 +65,7 @@ export const Tabs: React.FC<TabsProps> = ({
                 onCloseTab(tab.id, e);
               }
             }}
-            className={`group relative flex items-center gap-2 px-3 py-1.5 text-xs rounded-t-md cursor-pointer transition-all border-t border-x ${
+            className={`group relative flex items-center gap-2 px-3 py-1.5 text-xs rounded-t-md cursor-pointer transition-colors duration-75 border-t border-x ${
               isActive
                 ? 'mf-tab-active bg-[var(--bg-canvas)] text-[var(--text-heading)] font-medium border-[var(--border-subtle)] border-b-transparent shadow-sm'
                 : 'bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border-transparent'

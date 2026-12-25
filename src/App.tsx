@@ -23,7 +23,8 @@ import {
 } from './utils/sessionStorage';
 import type { TabItem } from './components/Tabs';
 import type { UpdateStatus } from './components/UpdateModal';
-import type { UpdateCheckResult, UpdateDownloadProgress } from './types/electron';
+import type { FileItem, UpdateCheckResult, UpdateDownloadProgress } from './types/electron';
+import type { MarkdownHeading } from './utils/markdownStats';
 import {
   THEME_STYLES,
   THEME_STYLE_STORAGE_KEY,
@@ -87,6 +88,88 @@ if (typeof window !== 'undefined' && !window.location.hash.includes('installer')
   }
 }
 
+const MAX_KEEP_ALIVE_EDITORS = 6;
+const MAX_KEEP_ALIVE_CHARS = 2_000_000;
+
+interface KeepAliveEditorSlotProps {
+  tabId: string;
+  isActive: boolean;
+  value: string;
+  theme: 'light' | 'dark';
+  themeStyle: ThemeStyleId;
+  initialScrollTop?: number;
+  isTypewriterMode: boolean;
+  isFocusMode: boolean;
+  editorMode: EditorMode;
+  documentPath?: string;
+  workspacePath: string | null;
+  fileTree: FileItem[];
+  onTabChange: (tabId: string, content: string) => void;
+  onTabScrollChange: (tabId: string, scrollTop: number) => void;
+  onStatsChange: (stats: { words: number; chars: number; readTime: number }) => void;
+  onHeadingsChange: (headings: MarkdownHeading[]) => void;
+  onEditorModeChange: (mode: EditorMode) => void;
+  onPreviewImage: (imagePath: string | null) => void;
+  onOpenWikiNote: (filePath: string) => void;
+}
+
+const KeepAliveEditorSlot: React.FC<KeepAliveEditorSlotProps> = React.memo(({
+  tabId,
+  isActive,
+  onTabChange,
+  onTabScrollChange,
+  ...editorProps
+}) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const frozenSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const prevActiveRef = useRef(isActive);
+
+  // 切走时冻结隐藏页签的宽高，避免窗口最大化/还原时浏览器同步重排所有隐藏大文档
+  if (prevActiveRef.current && !isActive && wrapperRef.current) {
+    const rect = wrapperRef.current.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      frozenSizeRef.current = { width: Math.round(rect.width), height: Math.round(rect.height) };
+    }
+  } else if (!prevActiveRef.current && isActive) {
+    frozenSizeRef.current = null;
+  }
+  prevActiveRef.current = isActive;
+
+  const handleChange = useCallback((content: string) => {
+    onTabChange(tabId, content);
+  }, [tabId, onTabChange]);
+
+  const handleScroll = useCallback((scrollTop: number) => {
+    onTabScrollChange(tabId, scrollTop);
+  }, [tabId, onTabScrollChange]);
+
+  const frozenStyle =
+    !isActive && frozenSizeRef.current
+      ? { width: `${frozenSizeRef.current.width}px`, height: `${frozenSizeRef.current.height}px` }
+      : undefined;
+
+  return (
+    <div
+      ref={wrapperRef}
+      data-mf-active-editor={isActive ? 'true' : 'false'}
+      className={
+        isActive
+          ? 'relative z-10 flex-1 w-full h-full min-h-0 flex flex-col opacity-100 visible pointer-events-auto'
+          : 'absolute top-0 left-0 z-0 flex flex-col opacity-0 invisible pointer-events-none'
+      }
+      style={frozenStyle}
+      aria-hidden={!isActive}
+    >
+      <Editor
+        {...editorProps}
+        isActive={isActive}
+        onChange={handleChange}
+        onScrollChange={handleScroll}
+      />
+    </div>
+  );
+});
+
 export const App: React.FC = () => {
   const [isInstaller, setIsInstaller] = useState(() => window.location.hash.includes('installer'));
   const initialSessionRef = useRef(isInstaller ? null : loadSessionSnapshot());
@@ -147,7 +230,9 @@ export const App: React.FC = () => {
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => initialSessionRef.current?.recentFiles ?? []);
   const [isDevToolsOpen, setIsDevToolsOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, chars: 0, readTime: 1 });
-  const [, setHeadings] = useState<{ level: number; text: string; id: string }[]>([]);
+  const [headings, setHeadings] = useState<MarkdownHeading[]>([]);
+  const [cachedMdTabIds, setCachedMdTabIds] = useState<string[]>([]);
+  const mdLruOrderRef = useRef<string[]>([]);
 
   const handleRecordRecentFile = useCallback((filePath: string) => {
     setRecentFiles(prev => addRecentFile(prev, filePath));
@@ -166,6 +251,8 @@ export const App: React.FC = () => {
     pendingTab,
     handleScrollChange,
     handleContentChange,
+    handleTabScrollChange,
+    handleTabContentChange,
     handleSelectTab,
     handleCloseTab,
     handleNewTab,
@@ -190,6 +277,44 @@ export const App: React.FC = () => {
     onPreviewImage: setPreviewImagePath,
     onFileOpened: handleRecordRecentFile,
   });
+
+  // 维护 Markdown 编辑区 LRU 保活池（最多保留 6 个已打开页签且控制总字符预算约 200 万，始终至少保留最近 2 个便于秒切对比）：
+  // 渲染数组必须保持原有挂载顺序不变，仅在末尾追加新页签或剔除已关闭/淘汰页签，
+  // 避免 React 通过 insertBefore/appendChild 移动 DOM 节点导致 Chromium 重置 scrollTop 并触发整树重排！
+  useEffect(() => {
+    const openMdTabs = tabs.filter(
+      t => !isDocxFile(t.path || t.name) && !isTextViewerFile(t.path || t.name)
+    );
+    const openMdSet = new Set(openMdTabs.map(t => t.id));
+    const tabLenMap = new Map(openMdTabs.map(t => [t.id, t.content?.length || 0]));
+
+    const lru = mdLruOrderRef.current.filter(id => openMdSet.has(id));
+    if (activeTabId && openMdSet.has(activeTabId)) {
+      const idx = lru.indexOf(activeTabId);
+      if (idx >= 0) lru.splice(idx, 1);
+      lru.push(activeTabId);
+    }
+    const getTotalChars = (ids: string[]) => ids.reduce((sum, id) => sum + (tabLenMap.get(id) || 0), 0);
+    while (
+      lru.length > MAX_KEEP_ALIVE_EDITORS ||
+      (lru.length > 2 && getTotalChars(lru) > MAX_KEEP_ALIVE_CHARS)
+    ) {
+      lru.shift();
+    }
+    mdLruOrderRef.current = lru;
+
+    const keepSet = new Set(lru);
+    setCachedMdTabIds((prev) => {
+      const next = prev.filter(id => keepSet.has(id));
+      for (const id of lru) {
+        if (!next.includes(id)) next.push(id);
+      }
+      if (next.length === prev.length && next.every((id, i) => id === prev[i])) {
+        return prev;
+      }
+      return next;
+    });
+  }, [activeTabId, tabs]);
 
   const {
     folderPath,
@@ -433,9 +558,11 @@ export const App: React.FC = () => {
       await openFileByPath(filePath);
       const { scrollAndHighlightInEditor } = await import('./components/sidebar/SearchPanel');
       setTimeout(() => {
+        const activeScope =
+          document.querySelector<HTMLElement>('[data-mf-active-editor="true"]') || document;
         const el =
-          Array.from(document.querySelectorAll<HTMLElement>('.vditor-reset')).find(node => node.clientHeight > 0) ||
-          document.querySelector<HTMLElement>('.vditor-sv') ||
+          Array.from(activeScope.querySelectorAll<HTMLElement>('.vditor-reset')).find(node => node.clientHeight > 0) ||
+          Array.from(activeScope.querySelectorAll<HTMLElement>('.vditor-sv')).find(node => node.clientHeight > 0) ||
           document.querySelector<HTMLElement>('.mf-txt-lines');
         scrollAndHighlightInEditor(el, lineText, query);
       }, 180);
@@ -925,6 +1052,11 @@ export const App: React.FC = () => {
             onLoadFolderChildren={handleLoadFolderChildren}
             onOpenWorkspaceMatch={handleOpenWorkspaceMatch}
             markdownContent={activeTab?.content || ''}
+            parsedHeadings={
+              activeTab && !isDocxFile(activeTab.path || activeTab.name) && !isTextViewerFile(activeTab.path || activeTab.name)
+                ? headings
+                : undefined
+            }
             activeFilePath={activeTab?.path}
             onOpenWikiNote={openFileByPath}
             onCreateWikiNote={handleCreateWikiNote}
@@ -1011,62 +1143,91 @@ export const App: React.FC = () => {
                 )}
               </div>
             ) : isDocxFile(activeTab.path || activeTab.name) ? (
-              <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
-                <DocxViewer
-                  key={activeTabId}
-                  fileName={activeTab.name}
-                  filePath={activeTab.path}
-                  theme={theme}
-                  initialScrollTop={activeTabScrollTop}
-                  loadBinary={loadDocxBinary}
-                  onScrollChange={handleScrollChange}
-                  onStatsChange={setStats}
-                  onExtractMarkdown={handleCreateMarkdownCopy}
-                />
-              </Suspense>
+              <div className="relative z-10 w-full h-full bg-[var(--bg-canvas)]">
+                <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
+                  <DocxViewer
+                    key={activeTabId}
+                    fileName={activeTab.name}
+                    filePath={activeTab.path}
+                    theme={theme}
+                    initialScrollTop={activeTabScrollTop}
+                    loadBinary={loadDocxBinary}
+                    onScrollChange={handleScrollChange}
+                    onStatsChange={setStats}
+                    onExtractMarkdown={handleCreateMarkdownCopy}
+                  />
+                </Suspense>
+              </div>
             ) : isTextViewerFile(activeTab.path || activeTab.name) ? (
-              <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
-                <TxtViewer
-                  key={activeTabId}
-                  tabId={activeTab.id}
-                  value={activeTab.content || ''}
-                  fileName={activeTab.name}
-                  filePath={activeTab.path}
-                  isDirty={activeTab.isDirty}
-                  encoding={activeTab.encoding || 'utf-8'}
-                  theme={theme}
-                  initialScrollTop={activeTabScrollTop}
-                  onScrollChange={handleScrollChange}
-                  onStatsChange={setStats}
-                  onChange={handleContentChange}
-                  onReloadEncoding={enc => handleReloadTabEncoding(activeTab.id, enc)}
-                  onConvertToMarkdown={() => handleConvertTxtToMarkdown(activeTab.id)}
-                />
-              </Suspense>
-            ) : (
-              <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
-                <Editor
-                  key={activeTabId}
-                  value={activeTab.content || ''}
-                  onChange={handleContentChange}
-                  theme={theme}
-                  themeStyle={themeStyle}
-                  initialScrollTop={activeTabScrollTop}
-                  onScrollChange={handleScrollChange}
-                  onStatsChange={setStats}
-                  onHeadingsChange={setHeadings}
-                  isTypewriterMode={isTypewriterMode}
-                  isFocusMode={isFocusMode}
-                  editorMode={editorMode}
-                  onEditorModeChange={setEditorMode}
-                  documentPath={activeTab.path}
-                  workspacePath={folderPath}
-                  onPreviewImage={setPreviewImagePath}
-                  fileTree={fileTree}
-                  onOpenWikiNote={openFileByPath}
-                />
-              </Suspense>
-            )}
+              <div className="relative z-10 w-full h-full bg-[var(--bg-canvas)]">
+                <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
+                  <TxtViewer
+                    key={activeTabId}
+                    tabId={activeTab.id}
+                    value={activeTab.content || ''}
+                    fileName={activeTab.name}
+                    filePath={activeTab.path}
+                    isDirty={activeTab.isDirty}
+                    encoding={activeTab.encoding || 'utf-8'}
+                    theme={theme}
+                    initialScrollTop={activeTabScrollTop}
+                    onScrollChange={handleScrollChange}
+                    onStatsChange={setStats}
+                    onChange={handleContentChange}
+                    onReloadEncoding={enc => handleReloadTabEncoding(activeTab.id, enc)}
+                    onConvertToMarkdown={() => handleConvertTxtToMarkdown(activeTab.id)}
+                  />
+                </Suspense>
+              </div>
+            ) : null}
+
+            {/* Markdown 页签保活容器：切换页签时仅显隐切换，彻底消除 50万+ 字符文档重复解析与重建开销 */}
+            {(() => {
+              const activeIsMd =
+                !!activeTab &&
+                !isDocxFile(activeTab.path || activeTab.name) &&
+                !isTextViewerFile(activeTab.path || activeTab.name);
+              const renderedIds =
+                activeIsMd && activeTab && !cachedMdTabIds.includes(activeTab.id)
+                  ? [...cachedMdTabIds, activeTab.id]
+                  : cachedMdTabIds;
+              if (renderedIds.length === 0) return null;
+              return (
+                <Suspense fallback={<div className="w-full h-full bg-[var(--bg-canvas)]" />}>
+                  {renderedIds.map((tabId) => {
+                    const tab = tabs.find(t => t.id === tabId);
+                    if (!tab || isDocxFile(tab.path || tab.name) || isTextViewerFile(tab.path || tab.name)) {
+                      return null;
+                    }
+                    const isTabActive = activeIsMd && tab.id === activeTabId;
+                    return (
+                      <KeepAliveEditorSlot
+                        key={tab.id}
+                        tabId={tab.id}
+                        isActive={isTabActive}
+                        value={tab.content || ''}
+                        theme={theme}
+                        themeStyle={themeStyle}
+                        initialScrollTop={isTabActive ? activeTabScrollTop : 0}
+                        isTypewriterMode={isTypewriterMode}
+                        isFocusMode={isFocusMode}
+                        editorMode={editorMode}
+                        documentPath={tab.path}
+                        workspacePath={folderPath}
+                        fileTree={fileTree}
+                        onTabChange={handleTabContentChange}
+                        onTabScrollChange={handleTabScrollChange}
+                        onStatsChange={setStats}
+                        onHeadingsChange={setHeadings}
+                        onEditorModeChange={setEditorMode}
+                        onPreviewImage={setPreviewImagePath}
+                        onOpenWikiNote={openFileByPath}
+                      />
+                    );
+                  })}
+                </Suspense>
+              );
+            })()}
           </div>
         </main>
       </div>

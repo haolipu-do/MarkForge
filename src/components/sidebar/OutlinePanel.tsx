@@ -10,8 +10,11 @@ import {
   stripMarkdownInlineSyntax,
 } from '../../utils/linkUtils';
 
+import type { MarkdownHeading } from '../../utils/markdownStats';
+
 interface OutlinePanelProps {
   markdownContent: string;
+  parsedHeadings?: MarkdownHeading[];
   isActive: boolean;
   getActiveEditorElement: () => HTMLElement | null;
 }
@@ -30,6 +33,7 @@ const VIRTUALIZE_THRESHOLD = 120;
 
 export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   markdownContent,
+  parsedHeadings,
   isActive,
   getActiveEditorElement,
 }) => {
@@ -43,8 +47,18 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
   const domHeadingsRef = useRef<HTMLElement[]>([]);
   const listContainerRef = useRef<HTMLDivElement>(null);
 
-  // 单遍零分割标题解析器（无需分配行数组即可极速解析 30 万+ 字符大文档）
+  // 优先复用 Editor 单遍扫描产生的 parsedHeadings，避免 50万~100万字符文档双份全量扫描
   const headings = useMemo(() => {
+    if (parsedHeadings) {
+      return parsedHeadings.map((h, idx) => {
+        let line = h.line ?? 1;
+        if (h.line === undefined && h.id) {
+          const m = /^heading-(\d+)-/.exec(h.id);
+          if (m) line = parseInt(m[1], 10) + 1;
+        }
+        return { level: h.level, text: h.text, line, index: idx };
+      });
+    }
     if (!markdownContent) return [];
     const list: { level: number; text: string; line: number; index: number }[] = [];
     const len = markdownContent.length;
@@ -88,7 +102,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
     }
 
     return list;
-  }, [markdownContent]);
+  }, [markdownContent, parsedHeadings]);
 
   const filteredHeadings = useMemo(() => {
     if (!outlineFilter.trim()) return headings;
@@ -107,7 +121,12 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, [isVirtualized]);
 
-  // 通过 IntersectionObserver 追踪当前活动标题（避免 30 万+ 字符文档上 offsetTop 引发强制重排）
+  const headingSignature = useMemo(() => {
+    if (headings.length === 0) return '0';
+    return `${headings.length}:${headings[0].text}:${headings[headings.length - 1].text}`;
+  }, [headings]);
+
+  // 通过 IntersectionObserver 追踪当前活动标题（避免 50万+ 字符文档上频繁重建观察器与强制重排）
   useEffect(() => {
     if (!isActive) return;
 
@@ -170,10 +189,9 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
     };
 
     if (activeReset) {
-      setupObserver();
       activeReset.addEventListener('scroll', onScrollBottomCheck, { passive: true });
     }
-    initTimer = setTimeout(setupObserver, 200);
+    initTimer = setTimeout(setupObserver, 250);
 
     return () => {
       if (initTimer) clearTimeout(initTimer);
@@ -182,7 +200,7 @@ export const OutlinePanel: React.FC<OutlinePanelProps> = ({
       io?.disconnect();
       activeReset?.removeEventListener('scroll', onScrollBottomCheck);
     };
-  }, [isActive, getActiveEditorElement, markdownContent]);
+  }, [isActive, getActiveEditorElement, headingSignature]);
 
   const handleHeadingClick = (headingText: string, originalIndex: number) => {
     try {

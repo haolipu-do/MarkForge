@@ -8,7 +8,11 @@ import path from 'path';
 import fs from 'fs';
 import { execFile } from 'child_process';
 import { pathToFileURL } from 'url';
-import { registerWindowIpc } from './ipc/windowIpc';
+import {
+  readWindowModePreference,
+  registerWindowIpc,
+  setWindowTransparencyMode,
+} from './ipc/windowIpc';
 import { registerFileIpc } from './ipc/fileIpc';
 import { registerExportIpc } from './ipc/exportIpc';
 import { registerInstallerIpc } from './ipc/installerIpc';
@@ -405,15 +409,17 @@ function createInstallerWindow() {
 }
 
 function createWindow() {
+  const winMode = readWindowModePreference();
+  const useTransparent = winMode.transparent;
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 960,
     minHeight: 600,
     frame: false,
-    // 必须开启透明与零不透明度底色，Win11 DWM Acrylic 才可穿透渲染进程画布显示真实桌面
-    transparent: true,
-    backgroundColor: '#00000000',
+    // 常规主题使用原生不透明窗口以获得零闪屏缩放与最大化动画；液态玻璃模式按需重启启用透明窗口
+    transparent: useTransparent,
+    backgroundColor: useTransparent ? '#00000000' : (winMode.theme === 'light' ? '#ffffff' : '#18181b'),
     hasShadow: true,
     resizable: true,
     webPreferences: {
@@ -423,6 +429,7 @@ function createWindow() {
       spellcheck: false,
     },
   });
+  setWindowTransparencyMode(mainWindow, useTransparent, winMode.theme);
 
   const startupKind = getStartupKind(fileToOpenOnStartup);
   const query = startupKind ? { startup: startupKind } : undefined;

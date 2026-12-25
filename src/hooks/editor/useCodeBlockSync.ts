@@ -3,7 +3,7 @@
  * @description 在 IR 与 WYSIWYG 模式下使用可视区懒渲染与局部脏块同步机制实时着色代码块与行号
  * @module 编辑器核心 Hook
  */
-import { useEffect, RefObject } from 'react';
+import { useEffect, useRef, RefObject } from 'react';
 import { enhanceCodeHighlightHtml } from '../../utils/codeHighlightEnhance';
 import { getHljsStyleForTheme, DEFAULT_THEME_STYLE, type ThemeMode, type ThemeStyleId } from '../../constants/themes';
 
@@ -173,8 +173,11 @@ export function useCodeBlockSync(
   editorRef: RefObject<HTMLDivElement>,
   isReady: boolean,
   theme: ThemeMode,
-  themeStyle: ThemeStyleId = DEFAULT_THEME_STYLE
+  themeStyle: ThemeStyleId = DEFAULT_THEME_STYLE,
+  isActive = true
 ) {
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
   useEffect(() => {
     const container = editorRef.current;
     if (!isReady || !container) return;
@@ -300,6 +303,7 @@ export function useCodeBlockSync(
     // 仅当代码块进入或接近可视区域时才执行高亮同步
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
+        if (!isActiveRef.current) return;
         for (const entry of entries) {
           if (entry.isIntersecting) {
             syncSingleCodeBlock(entry.target as HTMLElement);
@@ -361,7 +365,7 @@ export function useCodeBlockSync(
     container.addEventListener('scroll', handleCodeScroll, true);
 
     const observer = new MutationObserver((mutations) => {
-      if (isSyncing) return;
+      if (isSyncing || !isActiveRef.current) return;
       for (const m of mutations) {
         const node = m.target as HTMLElement | null;
         if (!node) continue;
@@ -413,20 +417,10 @@ export function useCodeBlockSync(
     void ensureHljsAssets(theme, themeStyle).then((loadedHljs) => {
       if (disposed || !loadedHljs) return;
       intersectionObserver.disconnect();
-      // 先批量读取全部几何位置再统一写入 DOM，避免读写交错触发强制重排
-      const blocks = Array.from(container.querySelectorAll<HTMLElement>('[data-type="code-block"]'));
-      const viewportBottom = window.innerHeight + 800;
-      const visibleBlocks: HTMLElement[] = [];
-      for (const blockEl of blocks) {
+      // 交由 IntersectionObserver 原生触发可视区代码块高亮，避免 50万+ 字符文档上全量 getBoundingClientRect 强制重排
+      container.querySelectorAll<HTMLElement>('[data-type="code-block"]').forEach((blockEl) => {
         intersectionObserver.observe(blockEl);
-        const rect = blockEl.getBoundingClientRect();
-        if (rect.bottom >= -800 && rect.top <= viewportBottom) {
-          visibleBlocks.push(blockEl);
-        }
-      }
-      for (const blockEl of visibleBlocks) {
-        syncSingleCodeBlock(blockEl);
-      }
+      });
     });
 
     return () => {

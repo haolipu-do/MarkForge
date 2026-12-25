@@ -84,18 +84,127 @@ body.installer-mode {
 
 /* 全局滚动条样式 */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 14px;
+  height: 12px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.3);
-  border-radius: 3px;
+  background-color: rgba(161, 161, 170, 0.35);
+  border: 3px solid transparent;
+  border-radius: 7px;
+  background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.6);
+  background-color: rgba(161, 161, 170, 0.65);
+  background-clip: content-box;
+}
+
+/* 编辑器主垂直滚动条交由 EditorVerticalScrollOverlay 渲染（支持更宽触发热区与小手光标） */
+.vditor-reset::-webkit-scrollbar:vertical,
+.vditor-sv::-webkit-scrollbar:vertical {
+  width: 0 !important;
+  display: none !important;
+}
+
+.mf-vscroll-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 17;
+}
+
+.mf-vscroll-track {
+  position: absolute;
+  width: 24px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: no-drag;
+  background: transparent;
+}
+
+.mf-vscroll-track::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 4px;
+  width: 6px;
+  border-radius: 999px;
+  background-color: transparent;
+  transition: width 0.12s ease, background-color 0.15s ease;
+  pointer-events: none;
+}
+
+.mf-vscroll-track:hover::before {
+  width: 9px;
+  background-color: rgba(161, 161, 170, 0.14);
+}
+
+.mf-vscroll-track.mf-dragging::before {
+  width: 10px;
+  background-color: rgba(161, 161, 170, 0.18);
+}
+
+html:not(.dark) .mf-vscroll-track:hover::before {
+  background-color: rgba(100, 116, 139, 0.12);
+}
+
+html:not(.dark) .mf-vscroll-track.mf-dragging::before {
+  background-color: rgba(100, 116, 139, 0.16);
+}
+
+.mf-vscroll-thumb {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  border-radius: 999px;
+  background-color: rgba(161, 161, 170, 0.4);
+  cursor: pointer;
+  transition: width 0.12s ease, background-color 0.15s ease;
+  box-sizing: border-box;
+  will-change: transform;
+}
+
+.mf-vscroll-track:hover .mf-vscroll-thumb {
+  width: 9px;
+  background-color: rgba(212, 212, 216, 0.72);
+}
+
+.mf-vscroll-track.mf-dragging .mf-vscroll-thumb {
+  width: 10px;
+  background-color: rgba(228, 228, 231, 0.9);
+  cursor: grabbing;
+}
+
+html:not(.dark) .mf-vscroll-thumb {
+  background-color: rgba(100, 116, 139, 0.4);
+}
+
+html:not(.dark) .mf-vscroll-track:hover .mf-vscroll-thumb {
+  background-color: rgba(71, 85, 105, 0.7);
+}
+
+html:not(.dark) .mf-vscroll-track.mf-dragging .mf-vscroll-thumb {
+  background-color: rgba(51, 65, 85, 0.88);
+}
+
+html.mf-vscroll-dragging,
+html.mf-vscroll-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+@media print {
+  .mf-vscroll-layer {
+    display: none !important;
+  }
 }
 
 /* Electron 窗口可拖拽区域 */

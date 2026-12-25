@@ -1,10 +1,50 @@
 [
   {
+    "version": "v1.0.12",
+    "date": "2026-12-25",
+    "title": "自定义宽热区编辑区滚动条、百万字符大文档性能与页签保活秒切、原生无闪屏窗口缩放",
+    "slogan": "24px 宽热区小手光标滚动条一拖即动，百万字大文档页签保活秒切且保留阅读位置，常规主题恢复 Windows 原生零闪屏全屏与还原",
+    "isLatest": true,
+    "highlights": [
+      "新增编辑器自定义悬浮垂直滚动条（EditorVerticalScrollOverlay）：24px 宽隐形触发热区、悬停小手 / 拖动抓手光标、滑块同宽背景、即时拖拽与滚轮透传，彻底解决无边框窗口滚动条点不到的问题",
+      "上线 Markdown 页签 LRU 保活池（最多 6 个、总字符预算 200 万且至少保留最近 2 个）：固定 DOM 挂载顺序并冻结隐藏页签尺寸，切页签保留精确阅读位置且窗口缩放不重排后台大文档",
+      "点击大文档（>80K 字符）即刻高亮切换页签并展示骨架屏，下一帧异步初始化 Vditor；大文档交互操作延后全量序列化，>200K 字符自动关闭 autoSpace / toc 等非核心解析",
+      "表格横向滚动条改为 IntersectionObserver 视口增量追踪，表格列宽悬停检测改为 elementFromPoint O(1) + rAF 节流；合并 Editor 与 OutlinePanel 重复解析并按块类型细化 contain-intrinsic-size",
+      "常规主题启动为 Windows 原生不透明窗口并恢复原生 win.maximize()/unmaximize()（零闪屏与原生缩放动画）；仅「液态玻璃」按需启用透明窗口与软最大化，进出时提示重启并新增 window:relaunch IPC"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "滚动交互",
+        "title": "编辑器自定义悬浮垂直滚动条（24px 热区 + 小手光标）",
+        "desc": "新增 src/components/editor/EditorVerticalScrollOverlay.tsx 并挂载于编辑区容器内，提供 24px 宽隐形触发热区（避开无边框窗口右边缘缩放区）、pointer 小手与 grabbing 抓手光标、与滑块同宽的悬停/拖动轨道背景、1:1 即时拖拽、点击轨道跳转与滚轮透传，并在窗口缩放时与编辑区保持同一合成层不脱离跳位；同步加宽其余面板原生滚动条并修复 GitHub 主题下 background 简写重置 background-clip 的问题。"
+      },
+      {
+        "type": "perf",
+        "category": "大文档与页签",
+        "title": "LRU 页签保活池、即时跳转骨架屏与阅读位置保持",
+        "desc": "在 App.tsx 中维护最多 6 个 Markdown 页签、总字符预算 200 万（至少保留最近 2 个）的保活池，保持 DOM 渲染顺序只增不移以消除 React insertBefore/appendChild 引发的 scrollTop 归零与整树重排，切走时冻结隐藏页签像素尺寸避免缩放重排；持久化 lastMountedValueRef 防止切回未编辑页签时误触发全量 getValue()/setValue()；新增页签级独立内容/滚动回调及 >80K 字符文档延迟挂载骨架屏。"
+      },
+      {
+        "type": "perf",
+        "category": "渲染管线",
+        "title": "表格/大纲/代码块热路径与 Lute 解析选项优化",
+        "desc": "TableHorizontalScrollOverlay 改为 IntersectionObserver 视口增量追踪，TableColumnResizeOverlay 改为 elementFromPoint O(1) 命中 + rAF 节流；合并 Editor 与 OutlinePanel 的重复全文扫描（直接复用 parsedHeadings 并完善 markdownStats.ts 的行号与内联语法剥离）；大文档（>50K）交互操作延后全量序列化，>200K 自动关闭 autoSpace/toc，细化 table/code-block/list/blockquote 的 contain-intrinsic-size 并为 .vditor-reset 启用 contain: layout style paint。"
+      },
+      {
+        "type": "fix",
+        "category": "窗口与全屏",
+        "title": "原生不透明窗口零闪屏最大化/还原与液态玻璃模式隔离",
+        "desc": "在 electron/ipc/windowIpc.ts 中新增 userData/window-mode.json 持久化窗口透明偏好：常规主题启动为 transparent: false 实色窗口并恢复原生 win.maximize()/unmaximize()/isMaximized()，彻底解决无边框透明窗口最大化卡死无法还原与全屏闪屏撕裂问题；液态玻璃模式继续使用透明窗口与软最大化，修复切出液态玻璃时丢失最大化状态的问题，并新增 window:relaunch IPC 仅在切换进出液态玻璃时提示重启。"
+      }
+    ]
+  },
+  {
     "version": "v1.0.11",
     "date": "2026-12-21",
     "title": "新增液态玻璃（Liquid Glass）风格：Win11 桌面透视、软最大化防爆闪与透光度滑杆",
     "slogan": "Windows 11 原生 Acrylic 透出桌面与下层窗口，软最大化彻底消除全屏爆闪，支持 0% 薄雾透视到 100% 完全透明无级调节",
-    "isLatest": true,
+    "isLatest": false,
     "highlights": [
       "新增独立「液态玻璃（Liquid Glass）」显示风格（亮色珍珠冰蓝 / 暗色深海靛蓝双模式），可在顶栏调色盘、「视图(V) → 显示风格」与 Ctrl+P 命令面板中一键切换",
       "启用 Win11 原生 Acrylic 透明通道（transparent + #00000000）并隐藏假光团：小窗口与全屏都能真实高斯模糊透出桌面与后方任意软件；切回其他风格立即恢复不透明实体窗口",

@@ -121,7 +121,9 @@ export interface ElectronAPI {
     supported: boolean;
     active: boolean;
     material: 'acrylic' | 'none';
+    needsRestart?: boolean;
   }>;
+  relaunchApp?: () => Promise<void>;
 
   openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk'; isBinary?: boolean } | null>;
   openFolder: () => Promise<{ folderPath: string; tree: FileItem[] } | null>;

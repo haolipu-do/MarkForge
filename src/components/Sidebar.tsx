@@ -7,6 +7,7 @@ import React, { useState, useCallback, Suspense } from 'react';
 import { FolderTree, Search, ListTree, PanelLeftClose, PanelLeft, Link2 } from 'lucide-react';
 import { FileItem } from '../types/electron';
 import { FileTreePanel } from './sidebar/FileTreePanel';
+import type { MarkdownHeading } from '../utils/markdownStats';
 
 const OutlinePanel = React.lazy(() =>
   import('./sidebar/OutlinePanel').then(m => ({ default: m.OutlinePanel }))
@@ -35,6 +36,7 @@ interface SidebarProps {
   onLoadFolderChildren?: (dirPath: string) => Promise<void> | void;
   onOpenWorkspaceMatch?: (filePath: string, lineText: string, query: string) => Promise<void> | void;
   markdownContent: string;
+  parsedHeadings?: MarkdownHeading[];
   activeFilePath?: string;
   onOpenWikiNote?: (filePath: string) => void;
   onCreateWikiNote?: (targetName: string) => Promise<void> | void;
@@ -59,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLoadFolderChildren,
   onOpenWorkspaceMatch,
   markdownContent,
+  parsedHeadings,
   activeFilePath,
   onOpenWikiNote,
   onCreateWikiNote,
@@ -76,12 +79,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const getActiveEditorElement = useCallback((): HTMLElement | null => {
-    const irReset = document.querySelector<HTMLElement>('.vditor-ir .vditor-reset');
-    if (irReset && irReset.clientHeight > 0) return irReset;
-    const visible = Array.from(document.querySelectorAll<HTMLElement>('.vditor-reset')).find(
+    const scope = document.querySelector<HTMLElement>('[data-mf-active-editor="true"]') || document;
+    const visibleIr = Array.from(scope.querySelectorAll<HTMLElement>('.vditor-ir .vditor-reset')).find(
       el => el.clientHeight > 0
     );
-    return visible || irReset || document.querySelector<HTMLElement>('.vditor-reset');
+    if (visibleIr) return visibleIr;
+    const visible = Array.from(scope.querySelectorAll<HTMLElement>('.vditor-reset')).find(
+      el => el.clientHeight > 0
+    );
+    return visible || scope.querySelector<HTMLElement>('.vditor-reset');
   }, []);
 
   if (!isOpen) {
@@ -184,6 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <Suspense fallback={null}>
             <OutlinePanel
               markdownContent={markdownContent}
+              parsedHeadings={parsedHeadings}
               isActive={currentTab === 'outline' && isOpen}
               getActiveEditorElement={getActiveEditorElement}
             />

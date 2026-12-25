@@ -33,6 +33,7 @@ interface ThumbDragSession {
 interface TableHorizontalScrollOverlayProps {
   editorRef: React.RefObject<HTMLDivElement>;
   isReady: boolean;
+  isActive?: boolean;
   editorMode: string;
 }
 
@@ -67,10 +68,13 @@ function applyTableHorizontalTransform(table: HTMLTableElement, scrollX: number,
 export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlayProps> = ({
   editorRef,
   isReady,
+  isActive = true,
   editorMode,
 }) => {
   const [bars, setBars] = useState<TableScrollBarItem[]>([]);
   const [draggingBarId, setDraggingBarId] = useState<number | null>(null);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
 
   const scrollMapRef = useRef<WeakMap<HTMLTableElement, number>>(new WeakMap());
   const tableIdMapRef = useRef<WeakMap<HTMLTableElement, number>>(new WeakMap());
@@ -78,6 +82,7 @@ export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlay
   const dragSessionRef = useRef<ThumbDragSession | null>(null);
   const thumbRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const syncTimerRef = useRef<number | null>(null);
+  const visibleTablesRef = useRef<Set<HTMLTableElement>>(new Set());
 
   const getTableId = (table: HTMLTableElement) => {
     let id = tableIdMapRef.current.get(table);
@@ -90,78 +95,89 @@ export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlay
 
   const syncBars = useCallback(() => {
     const container = editorRef.current;
-    if (!container || !isReady || editorMode === 'source') {
+    if (!container || !isReady || !isActiveRef.current || editorMode === 'source') {
       setBars((prev) => (prev.length > 0 ? [] : prev));
       return;
     }
 
     const editorRect = container.getBoundingClientRect();
-    const resetContainers = Array.from(
-      container.querySelectorAll<HTMLElement>('.vditor-wysiwyg .vditor-reset, .vditor-ir .vditor-reset, .vditor-preview .vditor-reset')
-    ).filter((el) => el.clientHeight > 0 && el.clientWidth > 0);
+    const visibleTables = visibleTablesRef.current;
+    if (visibleTables.size === 0) {
+      setBars((prev) => (prev.length > 0 ? [] : prev));
+      return;
+    }
 
+    const resetBoxCache = new Map<HTMLElement, ReturnType<typeof getResetContentBox>>();
     const nextBars: TableScrollBarItem[] = [];
 
-    for (const resetEl of resetContainers) {
-      const { rect: viewRect, contentLeft, contentWidth } = getResetContentBox(resetEl);
+    for (const table of visibleTables) {
+      if (!table.isConnected) {
+        visibleTables.delete(table);
+        continue;
+      }
+      const resetEl = table.closest('.vditor-reset') as HTMLElement | null;
+      if (!resetEl || resetEl.clientHeight <= 0 || resetEl.clientWidth <= 0) continue;
+
+      let box = resetBoxCache.get(resetEl);
+      if (!box) {
+        box = getResetContentBox(resetEl);
+        resetBoxCache.set(resetEl, box);
+      }
+      const { rect: viewRect, contentLeft, contentWidth } = box;
       if (contentWidth <= 40) continue;
 
-      const tables = resetEl.querySelectorAll<HTMLTableElement>('table');
-      for (const table of Array.from(tables)) {
-        const tRect = table.getBoundingClientRect();
-        // 先做视口粗略裁剪，跳过屏外表格以避免读取 offsetWidth 强制触发 content-visibility 全量布局
-        if (tRect.bottom <= viewRect.top - 120 || tRect.top >= viewRect.bottom + 120) {
-          continue;
-        }
-
-        const tableWidth = table.offsetWidth;
-        const storedScrollX = scrollMapRef.current.get(table) || 0;
-        const baseMetrics = computeTableHorizontalScrollMetrics(tableWidth, contentWidth, storedScrollX);
-
-        if (baseMetrics.maxScrollX <= 2) {
-          scrollMapRef.current.delete(table);
-          applyTableHorizontalTransform(table, 0, 0);
-          continue;
-        }
-
-        scrollMapRef.current.set(table, baseMetrics.scrollX);
-        applyTableHorizontalTransform(table, baseMetrics.scrollX, baseMetrics.maxScrollX);
-
-        if (tRect.bottom <= viewRect.top + 36 || tRect.top >= viewRect.bottom - 20) {
-          continue;
-        }
-
-        const isSticky = tRect.bottom > viewRect.bottom - 18;
-        const top = isSticky
-          ? Math.max(tRect.top + 20, viewRect.bottom - 16)
-          : tRect.bottom + 3;
-
-        // 吸底且位于右下角“快捷排版”按钮同高度时，给右侧按钮留出避让间距
-        const overlapsSlashPill =
-          isSticky &&
-          top > editorRect.bottom - 52 &&
-          contentLeft + contentWidth > editorRect.right - 135;
-        const trackWidth = Math.max(120, overlapsSlashPill ? contentWidth - 116 : contentWidth);
-        const thumbWidthPx = Math.max(
-          36,
-          Math.min(trackWidth, (contentWidth / tableWidth) * trackWidth)
-        );
-        const availableTrack = Math.max(1, trackWidth - thumbWidthPx);
-        const thumbLeftPx = (baseMetrics.scrollX / baseMetrics.maxScrollX) * availableTrack;
-
-        nextBars.push({
-          id: getTableId(table),
-          table,
-          left: contentLeft,
-          top,
-          trackWidth,
-          maxScrollX: baseMetrics.maxScrollX,
-          scrollX: baseMetrics.scrollX,
-          thumbWidthPx,
-          thumbLeftPx,
-          isSticky,
-        });
+      const tRect = table.getBoundingClientRect();
+      if (tRect.bottom <= viewRect.top - 120 || tRect.top >= viewRect.bottom + 120) {
+        continue;
       }
+
+      const tableWidth = table.offsetWidth;
+      const storedScrollX = scrollMapRef.current.get(table) || 0;
+      const baseMetrics = computeTableHorizontalScrollMetrics(tableWidth, contentWidth, storedScrollX);
+
+      if (baseMetrics.maxScrollX <= 2) {
+        scrollMapRef.current.delete(table);
+        applyTableHorizontalTransform(table, 0, 0);
+        continue;
+      }
+
+      scrollMapRef.current.set(table, baseMetrics.scrollX);
+      applyTableHorizontalTransform(table, baseMetrics.scrollX, baseMetrics.maxScrollX);
+
+      if (tRect.bottom <= viewRect.top + 36 || tRect.top >= viewRect.bottom - 20) {
+        continue;
+      }
+
+      const isSticky = tRect.bottom > viewRect.bottom - 18;
+      const top = isSticky
+        ? Math.max(tRect.top + 20, viewRect.bottom - 16)
+        : tRect.bottom + 3;
+
+      // 吸底且位于右下角“快捷排版”按钮同高度时，给右侧按钮留出避让间距
+      const overlapsSlashPill =
+        isSticky &&
+        top > editorRect.bottom - 52 &&
+        contentLeft + contentWidth > editorRect.right - 135;
+      const trackWidth = Math.max(120, overlapsSlashPill ? contentWidth - 116 : contentWidth);
+      const thumbWidthPx = Math.max(
+        36,
+        Math.min(trackWidth, (contentWidth / tableWidth) * trackWidth)
+      );
+      const availableTrack = Math.max(1, trackWidth - thumbWidthPx);
+      const thumbLeftPx = (baseMetrics.scrollX / baseMetrics.maxScrollX) * availableTrack;
+
+      nextBars.push({
+        id: getTableId(table),
+        table,
+        left: contentLeft,
+        top,
+        trackWidth,
+        maxScrollX: baseMetrics.maxScrollX,
+        scrollX: baseMetrics.scrollX,
+        thumbWidthPx,
+        thumbLeftPx,
+        isSticky,
+      });
     }
 
     setBars((prev) => {
@@ -264,10 +280,38 @@ export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlay
       }
     };
 
+    const observedTables = new WeakSet<HTMLTableElement>();
+    const io = new IntersectionObserver(
+      (ioEntries) => {
+        for (const entry of ioEntries) {
+          const tbl = entry.target as HTMLTableElement;
+          if (entry.isIntersecting) {
+            visibleTablesRef.current.add(tbl);
+          } else {
+            visibleTablesRef.current.delete(tbl);
+          }
+        }
+        scheduleSync();
+      },
+      { root: container, rootMargin: '200px 0px' }
+    );
+
+    const registerTables = (root: ParentNode) => {
+      root.querySelectorAll<HTMLTableElement>('.vditor-reset table').forEach((tbl) => {
+        if (!observedTables.has(tbl)) {
+          observedTables.add(tbl);
+          io.observe(tbl);
+        }
+      });
+    };
+
+    registerTables(container);
+
     const ro = new ResizeObserver(() => scheduleSync());
     ro.observe(container);
 
     const mo = new MutationObserver((mutations) => {
+      let needsSync = false;
       for (const m of mutations) {
         if (
           m.target instanceof HTMLElement &&
@@ -277,9 +321,29 @@ export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlay
         ) {
           continue;
         }
-        scheduleSync();
-        break;
+        if (m.addedNodes.length > 0) {
+          m.addedNodes.forEach((node) => {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            const el = node as HTMLElement;
+            if (el.tagName === 'TABLE' && el.closest('.vditor-reset')) {
+              const tbl = el as HTMLTableElement;
+              if (!observedTables.has(tbl)) {
+                observedTables.add(tbl);
+                io.observe(tbl);
+              }
+              needsSync = true;
+            } else if (el.classList?.contains('vditor-reset') || el.querySelector?.('table')) {
+              registerTables(el);
+              needsSync = true;
+            }
+          });
+        } else if (m.type === 'attributes') {
+          needsSync = true;
+        } else if (m.target instanceof HTMLElement && m.target.closest('table')) {
+          needsSync = true;
+        }
       }
+      if (needsSync) scheduleSync();
     });
     mo.observe(container, {
       childList: true,
@@ -304,6 +368,8 @@ export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlay
         clearTimeout(syncTimerRef.current);
         syncTimerRef.current = null;
       }
+      io.disconnect();
+      visibleTablesRef.current.clear();
       ro.disconnect();
       mo.disconnect();
       container.removeEventListener('scroll', handleScroll, true);
@@ -350,7 +416,15 @@ export const TableHorizontalScrollOverlay: React.FC<TableHorizontalScrollOverlay
     };
   }, [scheduleSync]);
 
-  if (bars.length === 0) return null;
+  useEffect(() => {
+    if (!isActive) {
+      setBars((prev) => (prev.length > 0 ? [] : prev));
+    } else if (isReady) {
+      scheduleSync();
+    }
+  }, [isActive, isReady, scheduleSync]);
+
+  if (bars.length === 0 || !isActive) return null;
 
   return (
     <>

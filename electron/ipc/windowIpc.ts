@@ -3,13 +3,49 @@
  * @description 注册窗口控制相关 IPC 处理器（最小化、最大化、关闭拦截、置顶状态与开发者工具开关）
  * @module Electron IPC 通信层
  */
-import { BrowserWindow, ipcMain, nativeTheme, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, screen } from 'electron';
+import fs from 'fs';
 import os from 'os';
+import path from 'path';
+
+export interface WindowModePreference {
+  transparent: boolean;
+  theme: 'light' | 'dark';
+}
+
+function getWindowModeFilePath(): string {
+  return path.join(app.getPath('userData'), 'window-mode.json');
+}
+
+export function readWindowModePreference(): WindowModePreference {
+  try {
+    const file = getWindowModeFilePath();
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return {
+        transparent: Boolean(parsed?.transparent),
+        theme: parsed?.theme === 'light' ? 'light' : 'dark',
+      };
+    }
+  } catch {}
+  return { transparent: false, theme: 'dark' };
+}
+
+function writeWindowModePreference(pref: WindowModePreference): void {
+  try {
+    const file = getWindowModeFilePath();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(pref), 'utf8');
+  } catch {}
+}
 
 interface SoftMaxState {
+  windowIsTransparent: boolean;
   glassActive: boolean;
   isSoftMaximized: boolean;
   normalBounds: Electron.Rectangle | null;
+  solidBgColor: string;
+  appliedBgColor: string | null;
 }
 
 const softMaxStates = new WeakMap<BrowserWindow, SoftMaxState>();
@@ -17,10 +53,37 @@ const softMaxStates = new WeakMap<BrowserWindow, SoftMaxState>();
 function getSoftMaxState(win: BrowserWindow): SoftMaxState {
   let state = softMaxStates.get(win);
   if (!state) {
-    state = { glassActive: false, isSoftMaximized: false, normalBounds: null };
+    state = {
+      windowIsTransparent: false,
+      glassActive: false,
+      isSoftMaximized: false,
+      normalBounds: null,
+      solidBgColor: '#18181b',
+      appliedBgColor: null,
+    };
     softMaxStates.set(win, state);
   }
   return state;
+}
+
+export function setWindowTransparencyMode(
+  win: BrowserWindow,
+  isTransparent: boolean,
+  theme: 'light' | 'dark'
+) {
+  const state = getSoftMaxState(win);
+  state.windowIsTransparent = isTransparent;
+  state.solidBgColor = theme === 'light' ? '#ffffff' : '#18181b';
+  state.appliedBgColor = isTransparent ? '#00000000' : state.solidBgColor;
+}
+
+function syncSolidBgIfNeeded(win: BrowserWindow, state: SoftMaxState) {
+  if (state.glassActive) return;
+  if (state.appliedBgColor === state.solidBgColor) return;
+  try {
+    win.setBackgroundColor(state.solidBgColor);
+    state.appliedBgColor = state.solidBgColor;
+  } catch {}
 }
 
 function isNearWorkArea(bounds: Electron.Rectangle, wa: Electron.Rectangle): boolean {
@@ -38,9 +101,27 @@ function getSafeCenteredBounds(wa: Electron.Rectangle): Electron.Rectangle {
   };
 }
 
+function getSoftMaxBounds(wa: Electron.Rectangle, glassActive: boolean): Electron.Rectangle {
+  if (glassActive) {
+    return {
+      x: wa.x + 1,
+      y: wa.y + 1,
+      width: Math.max(640, wa.width - 2),
+      height: Math.max(480, wa.height - 2),
+    };
+  }
+  return {
+    x: wa.x,
+    y: wa.y,
+    width: Math.max(640, wa.width),
+    height: Math.max(480, wa.height),
+  };
+}
+
 /**
- * 在 Win11 透明 Acrylic 窗口下使用「工作区软最大化」替代原生 win.maximize()：
- * 留出 1px 安全边距避免触发 DWM 全屏 MPO 接管导致爆闪或回退静态背景图
+ * 在无边框透明窗口下统一使用「工作区软最大化」替代原生 win.maximize()：
+ * - 常规主题精确贴齐 display.workArea 四边（0px 缝隙）
+ * - 液态玻璃原生 Acrylic 四边各内缩 1px，避免 Win11 DWM 全屏 MPO 接管导致爆闪
  */
 function applySoftMaximize(
   win: BrowserWindow,
@@ -61,12 +142,8 @@ function applySoftMaximize(
     }
   }
 
-  win.setBounds({
-    x: wa.x + 1,
-    y: wa.y + 1,
-    width: Math.max(640, wa.width - 2),
-    height: Math.max(480, wa.height - 2),
-  });
+  syncSolidBgIfNeeded(win, state);
+  win.setBounds(getSoftMaxBounds(wa, state.glassActive));
   state.isSoftMaximized = true;
 }
 
@@ -80,6 +157,11 @@ function restoreFromSoftMaximize(win: BrowserWindow, state: SoftMaxState) {
 
   state.isSoftMaximized = false;
   state.normalBounds = null;
+  try {
+    if (win.isMaximized()) {
+      win.unmaximize();
+    }
+  } catch {}
   win.setBounds(target);
 }
 
@@ -109,25 +191,29 @@ export function registerWindowIpc(
     if (!win || win.isDestroyed()) return;
     const state = getSoftMaxState(win);
 
-    // 液态玻璃原生透明模式下走工作区软最大化，彻底规避 Win11 DWM 原生最大化爆闪与静态背景图 bug
-    if (state.glassActive) {
+    // 常规不透明窗口走 Windows 原生 win.maximize()/unmaximize()，零闪屏且保留原生缩放动画
+    if (!state.windowIsTransparent) {
       if (win.isMaximized()) {
-        // 原生最大化状态下点击还原按钮，直接缩小还原，绝不再误调 applySoftMaximize 拉回全屏
         win.unmaximize();
-        restoreFromSoftMaximize(win, state);
-      } else if (state.isSoftMaximized) {
-        restoreFromSoftMaximize(win, state);
       } else {
-        applySoftMaximize(win, state);
+        win.maximize();
       }
       return;
     }
 
-    if (win.isMaximized()) {
-      win.unmaximize();
+    // 液态玻璃透明窗口统一走工作区软最大化/还原，并结合 isNearWorkArea 兜底判定
+    const bounds = win.getBounds();
+    const wa = screen.getDisplayMatching(bounds).workArea;
+    if (win.isMaximized() || state.isSoftMaximized || isNearWorkArea(bounds, wa)) {
+      restoreFromSoftMaximize(win, state);
     } else {
-      win.maximize();
+      applySoftMaximize(win, state);
     }
+  });
+
+  ipcMain.handle('window:relaunch', () => {
+    app.relaunch();
+    getMainWindow()?.close();
   });
 
   ipcMain.handle('window:close', (event) => {
@@ -144,7 +230,12 @@ export function registerWindowIpc(
     const win = BrowserWindow.fromWebContents(event.sender) || getMainWindow();
     if (!win || win.isDestroyed()) return false;
     const state = getSoftMaxState(win);
-    return Boolean((state.glassActive && state.isSoftMaximized) || win.isMaximized());
+    if (!state.windowIsTransparent) {
+      return win.isMaximized();
+    }
+    const bounds = win.getBounds();
+    const wa = screen.getDisplayMatching(bounds).workArea;
+    return Boolean(state.isSoftMaximized || win.isMaximized() || isNearWorkArea(bounds, wa));
   });
 
   ipcMain.handle('window:setAlwaysOnTop', (event, flag?: boolean) => {
@@ -193,48 +284,78 @@ export function registerWindowIpc(
 
       if (!enabled) {
         state.glassActive = false;
-        state.isSoftMaximized = false;
-        state.normalBounds = null;
+        state.solidBgColor = theme === 'light' ? '#ffffff' : '#18181b';
+        writeWindowModePreference({ transparent: false, theme });
+        // 保留 isSoftMaximized 与 normalBounds，避免从液态玻璃切回常规主题后窗口被困在最大化状态
         try {
           if (typeof win.setBackgroundMaterial === 'function') {
             win.setBackgroundMaterial('none');
           }
         } catch {}
-        win.setBackgroundColor(theme === 'light' ? '#ffffff' : '#18181b');
+        syncSolidBgIfNeeded(win, state);
         nativeTheme.themeSource = 'system';
-        return { supported, active: false, material: 'none' as const };
+        if (state.windowIsTransparent) {
+          const curBounds = win.getBounds();
+          const wa = screen.getDisplayMatching(curBounds).workArea;
+          if (!win.isMaximized() && (state.isSoftMaximized || isNearWorkArea(curBounds, wa))) {
+            win.setBounds(getSoftMaxBounds(wa, false));
+            state.isSoftMaximized = true;
+          }
+        }
+        return {
+          supported,
+          active: false,
+          material: 'none' as const,
+          needsRestart: state.windowIsTransparent,
+        };
       }
+
+      writeWindowModePreference({ transparent: true, theme });
 
       if (!supported) {
         state.glassActive = false;
-        return { supported: false, active: false, material: 'none' as const };
+        return { supported: false, active: false, material: 'none' as const, needsRestart: false };
+      }
+
+      // 当前是不透明原生窗口：先保存偏好，提示重启切换为透明 Acrylic 窗口
+      if (!state.windowIsTransparent) {
+        state.glassActive = false;
+        return { supported: true, active: false, material: 'none' as const, needsRestart: true };
       }
 
       try {
-        // 若进入液态玻璃时窗口处于原生最大化，先捕获真实还原尺寸再平滑切至软最大化以防 DWM 爆闪
+        // 若进入液态玻璃时窗口处于最大化，先捕获真实还原尺寸再切至 1px 内缩软最大化以防 DWM 爆闪
         const wasMaximized = win.isMaximized();
+        const curBounds = win.getBounds();
+        const wa = screen.getDisplayMatching(curBounds).workArea;
+        const wasSoftMax = state.isSoftMaximized || isNearWorkArea(curBounds, wa);
         const savedNativeNormal =
           wasMaximized && typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : null;
         nativeTheme.themeSource = theme;
         win.setBackgroundColor('#00000000');
+        state.appliedBgColor = '#00000000';
         win.setBackgroundMaterial('acrylic');
         state.glassActive = true;
         if (wasMaximized) {
           win.unmaximize();
           applySoftMaximize(win, state, savedNativeNormal);
+        } else if (wasSoftMax) {
+          win.setBounds(getSoftMaxBounds(wa, true));
+          state.isSoftMaximized = true;
         }
         if (typeof win.invalidateShadow === 'function') {
           win.invalidateShadow();
         }
-        return { supported: true, active: true, material: 'acrylic' as const };
+        return { supported: true, active: true, material: 'acrylic' as const, needsRestart: false };
       } catch (err) {
         console.warn('setGlassMode acrylic fallback:', err);
         state.glassActive = false;
         state.isSoftMaximized = false;
         state.normalBounds = null;
         win.setBackgroundColor(theme === 'light' ? '#ffffff' : '#18181b');
+        state.appliedBgColor = theme === 'light' ? '#ffffff' : '#18181b';
         nativeTheme.themeSource = 'system';
-        return { supported: false, active: false, material: 'none' as const };
+        return { supported: false, active: false, material: 'none' as const, needsRestart: false };
       }
     }
   );

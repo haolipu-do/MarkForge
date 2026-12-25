@@ -3,7 +3,7 @@
  * @description 液态玻璃运行期挂载层：协同 Win11 原生 Acrylic 桌面透视、淡淡着色玻璃面纱、离屏 SDF 折射滤镜池及全局指针光学引擎
  * @module 液态玻璃显示风格模块
  */
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import type { ThemeMode, ThemeStyleId } from '../types';
 import {
   LENS_PROFILES,
@@ -26,10 +26,13 @@ const BUCKETS: GlassLensBucket[] = ['pill', 'btn', 'tab', 'panel', 'modal'];
  */
 export const LiquidGlassLayer: React.FC<LiquidGlassLayerProps> = ({ themeStyle, theme }) => {
   const isActive = themeStyle === 'liquid-glass';
+  const prevIsActiveRef = useRef(isActive);
 
   // 协同 Electron 主进程启停 Win11 原生 Acrylic 桌面透视材质，确保不影响其他主题
   useEffect(() => {
     let cancelled = false;
+    const isToggle = prevIsActiveRef.current !== isActive;
+    prevIsActiveRef.current = isActive;
 
     const applyNativeGlass = async () => {
       const api = window.electronAPI?.setGlassMode;
@@ -39,7 +42,15 @@ export const LiquidGlassLayer: React.FC<LiquidGlassLayerProps> = ({ themeStyle, 
         window.dispatchEvent(new CustomEvent('mf-lg-native-changed'));
         if (api) {
           try {
-            await api({ enabled: false, theme });
+            const res = await api({ enabled: false, theme });
+            if (!cancelled && isToggle && res?.needsRestart) {
+              const shouldRestart = window.confirm(
+                '已切回常规主题。重启应用后将启用零闪屏原生不透明窗口，现在立即重启吗？'
+              );
+              if (shouldRestart) {
+                void window.electronAPI?.relaunchApp?.();
+              }
+            }
           } catch {}
         }
         return;
@@ -58,6 +69,14 @@ export const LiquidGlassLayer: React.FC<LiquidGlassLayerProps> = ({ themeStyle, 
         if (!cancelled) {
           document.documentElement.dataset.lgNative = res?.active ? 'true' : 'false';
           window.dispatchEvent(new CustomEvent('mf-lg-native-changed'));
+          if (isToggle && res?.needsRestart) {
+            const shouldRestart = window.confirm(
+              '「液态玻璃」原生透明效果需要重启应用以启用透明窗口。现在立即重启吗？'
+            );
+            if (shouldRestart) {
+              void window.electronAPI?.relaunchApp?.();
+            }
+          }
         }
       } catch {
         if (!cancelled) {

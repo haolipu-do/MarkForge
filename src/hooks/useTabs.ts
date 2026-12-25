@@ -101,6 +101,18 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   }, [activeTab?.content, activeTab?.isDirty, activeTab?.path, lineEnding]);
 
   // 使用 ref 记录每个标签页的滚动位置，避免滚动时触发整棵 React 组件树重渲染
+  const handleTabScrollChange = useCallback((tabId: string, scrollTop: number) => {
+    scrollPositionsRef.current[tabId] = scrollTop;
+  }, []);
+
+  const handleTabContentChange = useCallback((tabId: string, newContent: string) => {
+    setTabs(prev =>
+      prev.map(tab =>
+        tab.id === tabId ? { ...tab, content: newContent, isDirty: true } : tab
+      )
+    );
+  }, []);
+
   const handleScrollChange = useCallback((scrollTop: number) => {
     scrollPositionsRef.current[activeTabId] = scrollTop;
   }, [activeTabId]);
@@ -523,6 +535,8 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     pendingTab,
     handleScrollChange,
     handleContentChange,
+    handleTabScrollChange,
+    handleTabContentChange,
     handleSelectTab,
     handleCloseTab,
     handleNewTab,

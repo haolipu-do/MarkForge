@@ -3,6 +3,8 @@
  * @description 计算 Markdown 文本的中英文字数、字符数、预估阅读时长并解析 H1-H6 标题大纲列表（零大数组分配单趟扫描）
  * @module 文档统计与大纲解析
  */
+import { stripMarkdownInlineSyntax } from './linkUtils';
+
 export interface MarkdownStats {
   words: number;
   chars: number;
@@ -13,6 +15,7 @@ export interface MarkdownHeading {
   level: number;
   text: string;
   id: string;
+  line?: number;
 }
 
 /**
@@ -51,17 +54,21 @@ export function analyzeMarkdownContent(text: string): {
 
         if (firstCh === 96 && text.startsWith('```', p)) {
           inCodeFence = !inCodeFence;
+        } else if (firstCh === 126 && text.startsWith('~~~', p)) {
+          inCodeFence = !inCodeFence;
         } else if (!inCodeFence && firstCh === 35 /* '#' */) {
           let level = 0;
           while (p + level < i && text.charCodeAt(p + level) === 35 && level <= 6) {
             level++;
           }
           if (level >= 1 && level <= 6 && p + level < i && (text.charCodeAt(p + level) === 32 || text.charCodeAt(p + level) === 9)) {
-            const headingText = text.slice(p + level + 1, i).trim();
+            const rawHeading = text.slice(p + level + 1, i).trim();
+            const headingText = stripMarkdownInlineSyntax(rawHeading) || rawHeading;
             if (headingText) {
               headings.push({
                 level,
                 text: headingText,
+                line: lineIdx + 1,
                 id: `heading-${lineIdx}-${headingText.toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g, '-')}`,
               });
             }

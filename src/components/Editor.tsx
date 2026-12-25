@@ -15,6 +15,7 @@ import { LinkHoverTooltip, HoverLinkTooltipState } from './editor/LinkHoverToolt
 import { TableQuickPill } from './editor/TableQuickPill';
 import { TableColumnResizeOverlay } from './editor/TableColumnResizeOverlay';
 import { TableHorizontalScrollOverlay } from './editor/TableHorizontalScrollOverlay';
+import { EditorVerticalScrollOverlay } from './editor/EditorVerticalScrollOverlay';
 import { ImageResizeOverlay } from './editor/ImageResizeOverlay';
 import { WikiLinkAutocomplete, flattenMarkdownNotes } from './editor/WikiLinkAutocomplete';
 import { useCodeBlockSync } from '../hooks/editor/useCodeBlockSync';
@@ -22,9 +23,13 @@ import { useFocusAndTypewriter } from '../hooks/editor/useFocusAndTypewriter';
 import { useEditorFindReplace } from '../hooks/editor/useEditorFindReplace';
 import { extractLinkInfo, scrollToHeadingByAnchor, openExternalLink } from '../utils/linkUtils';
 import { dispatchTableAction, dispatchContextMenuCommand, dispatchFormatAction } from '../utils/editorCommandDispatcher';
-import { analyzeMarkdownContent } from '../utils/markdownStats';
-import { applyImageSizesInContainer, formatAltWithSize } from '../utils/imageResize';
-import { applyTableColumnWidthsInContainer } from '../utils/tableColumnResize';
+import { analyzeMarkdownContent, type MarkdownHeading } from '../utils/markdownStats';
+import { applyImageSizesInContainer, formatAltWithSize, parseImageSizeFromAlt } from '../utils/imageResize';
+import {
+  applyTableColumnWidthsInContainer,
+  applyWidthsToTableElement,
+  findPrecedingTableColsMeta,
+} from '../utils/tableColumnResize';
 import { resolveWikiTarget } from '../utils/wikiLinks';
 import type { FileItem } from '../types/electron';
 import {
@@ -48,7 +53,7 @@ interface EditorProps {
   initialScrollTop?: number;
   onScrollChange?: (scrollTop: number) => void;
   onStatsChange?: (stats: { words: number; chars: number; readTime: number }) => void;
-  onHeadingsChange?: (headings: { level: number; text: string; id: string }[]) => void;
+  onHeadingsChange?: (headings: MarkdownHeading[]) => void;
   isTypewriterMode?: boolean;
   isFocusMode?: boolean;
   editorMode?: EditorMode;
@@ -58,6 +63,7 @@ interface EditorProps {
   onPreviewImage?: (imagePath: string) => void;
   fileTree?: FileItem[];
   onOpenWikiNote?: (filePath: string) => void;
+  isActive?: boolean;
 }
 
 const TOOLBAR_TOOLTIPS: Record<string, string> = {
@@ -159,6 +165,7 @@ export const Editor: React.FC<EditorProps> = ({
   onPreviewImage,
   fileTree = [],
   onOpenWikiNote,
+  isActive = true,
 }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const vditorInstance = useRef<Vditor | null>(null);
@@ -187,6 +194,19 @@ export const Editor: React.FC<EditorProps> = ({
   const lastMountedValueRef = useRef<string>(value || '');
   const currentModeRef = useRef<EditorMode>(editorMode);
   const lastRichModeRef = useRef<'ir' | 'wysiwyg'>(editorMode === 'ir' ? 'ir' : 'wysiwyg');
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const savedScrollTopRef = useRef<number | null>(null);
+  const lastAnalysisRef = useRef<{
+    stats: { words: number; chars: number; readTime: number };
+    headings: MarkdownHeading[];
+  } | null>(null);
+  const deferredSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deferredStatsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onStatsChangeRef = useRef(onStatsChange);
+  const onHeadingsChangeRef = useRef(onHeadingsChange);
+  onStatsChangeRef.current = onStatsChange;
+  onHeadingsChangeRef.current = onHeadingsChange;
   const docPathRef = useRef(documentPath);
   const workspacePathRef = useRef(workspacePath);
   const onChangeRef = useRef(onChange);
@@ -286,9 +306,63 @@ export const Editor: React.FC<EditorProps> = ({
 
   const analyzeContent = useCallback((text: string) => {
     const { stats, headings } = analyzeMarkdownContent(text);
-    onStatsChange?.(stats);
-    onHeadingsChange?.(headings);
-  }, [onStatsChange, onHeadingsChange]);
+    lastAnalysisRef.current = { stats, headings };
+    if (isActiveRef.current) {
+      onStatsChangeRef.current?.(stats);
+      onHeadingsChangeRef.current?.(headings);
+    }
+  }, []);
+
+  /**
+   * 大文档（>50K 字符）交互操作后延后执行全量 vditor.getValue() 与统计分析，
+   * 避免点击标题/改语言标签/缩放图片等操作同步序列化整棵 DOM 树造成帧冻结
+   */
+  const scheduleDeferredFullSync = useCallback((addUndo = false) => {
+    const isHuge = (lastMountedValueRef.current?.length || 0) > 50000 || (lastEmittedValueRef.current?.length || 0) > 50000;
+    const run = () => {
+      const vd = vditorInstance.current;
+      if (!vd) return;
+      const val = vd.getValue();
+      lastEmittedValueRef.current = val;
+      onChangeRef.current(val);
+      const internalVd = (vd as any)?.vditor;
+      if (addUndo && internalVd?.undo) {
+        internalVd.undo.addToUndoStack(internalVd);
+      }
+      if (deferredStatsTimerRef.current) clearTimeout(deferredStatsTimerRef.current);
+      if (isHuge) {
+        deferredStatsTimerRef.current = setTimeout(() => {
+          deferredStatsTimerRef.current = null;
+          analyzeContent(val);
+        }, 350);
+      } else {
+        analyzeContent(val);
+      }
+    };
+
+    if (deferredSyncTimerRef.current) clearTimeout(deferredSyncTimerRef.current);
+    if (isHuge) {
+      deferredSyncTimerRef.current = setTimeout(() => {
+        deferredSyncTimerRef.current = null;
+        run();
+      }, 120);
+    } else {
+      run();
+    }
+  }, [analyzeContent]);
+
+  useEffect(() => {
+    return () => {
+      if (deferredSyncTimerRef.current) {
+        clearTimeout(deferredSyncTimerRef.current);
+        deferredSyncTimerRef.current = null;
+      }
+      if (deferredStatsTimerRef.current) {
+        clearTimeout(deferredStatsTimerRef.current);
+        deferredStatsTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const executeTableAction = useCallback((action: string, payload?: any) => {
     const vd = vditorInstance.current;
@@ -359,6 +433,12 @@ export const Editor: React.FC<EditorProps> = ({
     if (!editorRef.current) return;
 
     const isLargeDoc = (value?.length || 0) > 50000;
+    const isHugeDoc = (value?.length || 0) > 200000;
+    const shouldDeferInit = (value?.length || 0) > 80000;
+    let disposed = false;
+    let initRafId: number | null = null;
+    let initTimerId: ReturnType<typeof setTimeout> | null = null;
+    let vditor: Vditor | null = null;
     let inputSyncTimer: ReturnType<typeof setTimeout> | null = null;
     let statsTimer: ReturnType<typeof setTimeout> | null = null;
     let pendingVal: string | null = null;
@@ -379,7 +459,9 @@ export const Editor: React.FC<EditorProps> = ({
     };
 
     const initialVditorMode = (editorMode === 'source' || editorMode === 'split') ? 'sv' : editorMode;
-    const vditor = new Vditor(editorRef.current, {
+    const initVditor = () => {
+      if (disposed || !editorRef.current) return;
+      const created = new Vditor(editorRef.current, {
       value: value || '',
       mode: initialVditorMode, // 视图模式：'ir' | 'wysiwyg' | 'sv'
       cdn: './vditor', // 100% 纯本地离线静态资源
@@ -437,8 +519,8 @@ export const Editor: React.FC<EditorProps> = ({
           engine: 'KaTeX',
         },
         markdown: {
-          autoSpace: true,
-          toc: true,
+          autoSpace: !isHugeDoc,
+          toc: !isHugeDoc,
         },
       },
       link: {
@@ -480,9 +562,7 @@ export const Editor: React.FC<EditorProps> = ({
             .then((snippets) => {
               if (snippets.length > 0 && vditorInstance.current) {
                 vditorInstance.current.insertValue(snippets.join('\n'));
-                const val = vditorInstance.current.getValue();
-                onChangeRef.current(val);
-                analyzeContent(val);
+                scheduleDeferredFullSync(false);
               }
             })
             .catch((err) => console.error('Failed to save pasted/dropped image:', err));
@@ -490,10 +570,21 @@ export const Editor: React.FC<EditorProps> = ({
         },
       },
       after: () => {
-        vditorInstance.current = vditor;
-        (window as any).__vditor = vditor;
-        (window as any).__triggerEditorChange = (val: string) => onChange(val);
-        setIsReady(true);
+        if (disposed) return;
+        const finishAfter = (inst: Vditor) => {
+          if (disposed) return;
+          vditorInstance.current = inst;
+          (window as any).__vditor = inst;
+          (window as any).__triggerEditorChange = (val: string) => onChange(val);
+          setIsReady(true);
+        };
+        if (vditor) {
+          finishAfter(vditor);
+        } else {
+          setTimeout(() => {
+            if (vditor) finishAfter(vditor);
+          }, 0);
+        }
 
         // 首帧推迟字数与大纲分析，确保超大文档首屏立即绘制
         requestAnimationFrame(() => {
@@ -574,36 +665,104 @@ export const Editor: React.FC<EditorProps> = ({
         }, statsDelay);
       },
     });
+      vditor = created;
+    };
+
+    if (shouldDeferInit) {
+      // 超大文档先让浏览器完成标签高亮与骨架屏绘制，再在下一帧异步启动 Lute 解析与 DOM 构建
+      initRafId = requestAnimationFrame(() => {
+        initRafId = null;
+        if (disposed) return;
+        initTimerId = setTimeout(() => {
+          initTimerId = null;
+          initVditor();
+        }, 0);
+      });
+    } else {
+      initVditor();
+    }
 
     return () => {
+      disposed = true;
+      if (initRafId !== null) cancelAnimationFrame(initRafId);
+      if (initTimerId !== null) clearTimeout(initTimerId);
       flushPendingChange();
       if (statsTimer) clearTimeout(statsTimer);
       if (scrollThrottleTimer) clearTimeout(scrollThrottleTimer);
       scrollCleanups.forEach(fn => fn());
-      try {
-        if ((window as any).__vditor === vditor) {
-          (window as any).__vditor = null;
+      if (vditor) {
+        try {
+          if ((window as any).__vditor === vditor) {
+            (window as any).__vditor = null;
+          }
+          vditor.destroy();
+        } catch (err) {
+          // 忽略异常
         }
-        vditor.destroy();
-      } catch (err) {
-        // 忽略异常
       }
     };
   }, []);
 
-  // 当前活动文档外部切换时同步内容（跳过挂载期的冗余 getValue 开销）
+  // 当前活动文档外部切换时同步内容（持久化 lastMountedValueRef，避免保活切回时误触发 100万+ 字符 getValue/setValue 序列化与滚回顶部）
   useEffect(() => {
-    if (!isReady || !vditorInstance.current || isInternalChange.current) return;
+    if (!isActive || !isReady || !vditorInstance.current || isInternalChange.current) return;
     if (lastEmittedValueRef.current === value || lastMountedValueRef.current === value) {
-      lastMountedValueRef.current = '';
       return;
     }
     const currentVal = vditorInstance.current.getValue();
+    lastMountedValueRef.current = value || '';
     if (currentVal !== value) {
       vditorInstance.current.setValue(value || '');
       requestAnimationFrame(() => analyzeContent(value || ''));
     }
-  }, [value, isReady]);
+  }, [value, isReady, isActive, analyzeContent]);
+
+  // 保活标签页切换前后台：保存/校验滚动位置，秒级恢复缓存统计与全局引用，切走时收起浮动菜单
+  useEffect(() => {
+    if (!isReady) return;
+    if (isActive) {
+      if (vditorInstance.current) {
+        (window as any).__vditor = vditorInstance.current;
+        (window as any).__triggerEditorChange = (val: string) => onChangeRef.current(val);
+      }
+      if (lastAnalysisRef.current) {
+        const cached = lastAnalysisRef.current;
+        const statsRaf = requestAnimationFrame(() => {
+          if (!isActiveRef.current) return;
+          onStatsChangeRef.current?.(cached.stats);
+          onHeadingsChangeRef.current?.(cached.headings);
+        });
+        const savedTop = savedScrollTopRef.current;
+        if (savedTop !== null && savedTop > 0) {
+          const el = getActiveEditorReset();
+          if (el && Math.abs(el.scrollTop - savedTop) > 2) {
+            el.scrollTop = savedTop;
+          }
+        }
+        return () => cancelAnimationFrame(statsRaf);
+      }
+      requestAnimationFrame(() => analyzeContent(value || ''));
+      const savedTop = savedScrollTopRef.current;
+      if (savedTop !== null && savedTop > 0) {
+        const el = getActiveEditorReset();
+        if (el && Math.abs(el.scrollTop - savedTop) > 2) {
+          el.scrollTop = savedTop;
+        }
+      }
+    } else {
+      const el = getActiveEditorReset();
+      if (el) {
+        savedScrollTopRef.current = el.scrollTop;
+      }
+      setContextMenu(null);
+      setHoverLinkTooltip(null);
+      setShowGridPicker(false);
+      setShowTablePopover(false);
+      setShowSlashMenu(false);
+      setCodeLangPicker(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+      setWikiMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+    }
+  }, [isActive, isReady, analyzeContent, getActiveEditorReset]);
 
   // 动态切换深/浅昼夜主题与显示风格样式
   useEffect(() => {
@@ -730,13 +889,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     const commitEditorChangeAndUndo = (vd: any) => {
       if (!vditorInstance.current) return;
-      const val = vditorInstance.current.getValue();
-      lastEmittedValueRef.current = val;
-      onChangeRef.current(val);
-      analyzeContent(val);
-      if (vd?.undo) {
-        vd.undo.addToUndoStack(vd);
-      }
+      scheduleDeferredFullSync(true);
     };
 
     const applyLanguageSelection = (selectedLang: string) => {
@@ -911,10 +1064,11 @@ export const Editor: React.FC<EditorProps> = ({
 
     let selRafId: number | null = null;
     const scheduleSelectionUpdate = () => {
+      if (!isActiveRef.current) return;
       if (selRafId !== null) return;
       selRafId = requestAnimationFrame(() => {
         selRafId = null;
-        updateSavedSelection();
+        if (isActiveRef.current) updateSavedSelection();
       });
     };
 
@@ -922,6 +1076,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 拦截 mousedown 失焦，保护代码语言输入区焦点与右下角语言标签点击
     const handleMouseDownCapture = (e: MouseEvent) => {
+      if (!isActiveRef.current) return;
       const target = e.target as HTMLElement;
       // 不拦截工具栏下拉菜单或标题按钮！
       if (target?.closest?.('.vditor-toolbar') || target?.closest?.('.vditor-panel--arrow')) {
@@ -1053,12 +1208,7 @@ export const Editor: React.FC<EditorProps> = ({
 
       // 同步文档状态与撤销栈
       if (vditorInstance.current) {
-        const val = vditorInstance.current.getValue();
-        onChange(val);
-        analyzeContent(val);
-        if (vd.undo) {
-          vd.undo.addToUndoStack(vd);
-        }
+        scheduleDeferredFullSync(true);
       }
     };
 
@@ -1183,6 +1333,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 点击语言提示项或代码块右下角语言标签：应用或编辑所选编程语言
     const handleClickCapture = (e: MouseEvent) => {
+      if (!isActiveRef.current) return;
       const target = e.target as HTMLElement;
       // 不拦截工具栏下拉菜单或标题按钮！
       if (target?.closest?.('.vditor-toolbar') || target?.closest?.('.vditor-panel--arrow')) {
@@ -1317,6 +1468,7 @@ export const Editor: React.FC<EditorProps> = ({
     }
 
     const handleSetEditorModeEvent = (e: Event) => {
+      if (!isActiveRef.current) return;
       const detail = (e as CustomEvent)?.detail || {};
       if (detail.mode === 'toggle-source') {
         toggleSourceMode();
@@ -1328,6 +1480,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 键盘快捷键导航（Ctrl+1..6、Ctrl+0、Ctrl+/、Ctrl+T、Ctrl+Enter、Alt+方向键、Tab）
     const handleKeyDownCapture = (e: KeyboardEvent) => {
+      if (!isActiveRef.current) return;
       // 标题、视图与表格快捷键：Ctrl+1..6、Ctrl+0、Ctrl+/、Ctrl+T、Ctrl+U
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
         if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
@@ -1505,6 +1658,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 点击外部区域时关闭标题下拉菜单
     const handleOutsideClick = (e: MouseEvent) => {
+      if (!isActiveRef.current) return;
       const target = e.target as HTMLElement;
       if (!target?.closest?.('.vditor-toolbar__item')) {
         const panel = editorContainer.querySelector('.vditor-toolbar__item .vditor-panel--arrow') as HTMLElement;
@@ -1519,7 +1673,7 @@ export const Editor: React.FC<EditorProps> = ({
     };
 
     // 使用 MutationObserver 在抑制窗口期内强制维持补全浮窗关闭
-    const hintElement = document.querySelector('.vditor-content > .vditor-hint') as HTMLElement;
+    const hintElement = editorContainer.querySelector('.vditor-content > .vditor-hint') as HTMLElement;
     let observer: MutationObserver | null = null;
     if (hintElement) {
       observer = new MutationObserver(() => {
@@ -1533,12 +1687,14 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 监听来自顶部标题栏菜单或全局派发的自定义编辑事件
     const handleCustomTableAction = (e: Event) => {
+      if (!isActiveRef.current) return;
       const customEvent = e as CustomEvent;
       const { action, payload } = customEvent.detail || {};
       executeTableAction(action, payload);
     };
 
     const handleCustomHeadingAction = (e: Event) => {
+      if (!isActiveRef.current) return;
       const customEvent = e as CustomEvent;
       const { level } = customEvent.detail || {};
       if (typeof level === 'number') {
@@ -1547,6 +1703,7 @@ export const Editor: React.FC<EditorProps> = ({
     };
 
     const handleCustomFormatAction = (e: Event) => {
+      if (!isActiveRef.current) return;
       const vd = vditorInstance.current;
       if (!vd) return;
       const { action, payload } = (e as CustomEvent)?.detail || {};
@@ -1565,6 +1722,7 @@ export const Editor: React.FC<EditorProps> = ({
 
     // 自定义右键上下文菜单监听器
     const handleContextMenu = (e: MouseEvent) => {
+      if (!isActiveRef.current) return;
       const target = e.target as HTMLElement;
       const vditorContent = editorContainer.querySelector('.vditor-content');
       if (!vditorContent || !vditorContent.contains(target)) {
@@ -1604,6 +1762,7 @@ export const Editor: React.FC<EditorProps> = ({
     };
 
     const handleScroll = (e: Event) => {
+      if (!isActiveRef.current) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('.context-menu-popover, .context-menu-submenu, [data-testid="code-lang-picker-popover"]')) {
         return;
@@ -1757,8 +1916,12 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    // 当 Vditor 重绘 DOM 节点时保持图片 alt 缩放尺寸与表格列宽元数据同步生效
+    // 当 Vditor 重绘 DOM 节点时仅对新增节点增量同步图片 alt 缩放尺寸与表格列宽元数据，避免 50万+ 字符文档全量扫描
     let imgSyncRaf: number | null = null;
+    const pendingSyncRoots = new Set<HTMLElement>();
+    const pendingSyncTables = new Set<HTMLTableElement>();
+    const pendingSyncImgs = new Set<HTMLImageElement>();
+    let needsFullSync = false;
     const scheduleImgSizeSync = (mutations?: MutationRecord[]) => {
       if (mutations && mutations.length > 0) {
         let hasRelevant = false;
@@ -1770,25 +1933,65 @@ export const Editor: React.FC<EditorProps> = ({
             if (node.nodeType !== Node.ELEMENT_NODE) continue;
             const el = node as HTMLElement;
             if (el.getAttribute('data-mf-table-cols-meta') === 'true') continue;
-            if (
-              el.tagName === 'IMG' ||
-              el.tagName === 'TABLE' ||
-              el.classList?.contains('vditor-reset') ||
-              el.querySelector?.('img, table')
-            ) {
+            if (el.classList?.contains('vditor-reset')) {
+              needsFullSync = true;
               hasRelevant = true;
-              break;
+            } else if (el.tagName === 'TABLE') {
+              pendingSyncTables.add(el as HTMLTableElement);
+              hasRelevant = true;
+            } else if (el.tagName === 'IMG') {
+              pendingSyncImgs.add(el as HTMLImageElement);
+              hasRelevant = true;
+            } else if (el.querySelector?.('img, table')) {
+              pendingSyncRoots.add(el);
+              hasRelevant = true;
             }
           }
-          if (hasRelevant) break;
         }
         if (!hasRelevant) return;
+      } else {
+        needsFullSync = true;
       }
       if (imgSyncRaf !== null) return;
       imgSyncRaf = requestAnimationFrame(() => {
         imgSyncRaf = null;
-        applyImageSizesInContainer(editorContainer);
-        applyTableColumnWidthsInContainer(editorContainer);
+        if (needsFullSync) {
+          needsFullSync = false;
+          pendingSyncRoots.clear();
+          pendingSyncTables.clear();
+          pendingSyncImgs.clear();
+          applyImageSizesInContainer(editorContainer);
+          applyTableColumnWidthsInContainer(editorContainer);
+          return;
+        }
+        pendingSyncTables.forEach((table) => {
+          if (!table.isConnected) return;
+          const meta = findPrecedingTableColsMeta(table);
+          applyWidthsToTableElement(table, meta?.widths ?? null, meta?.totalWidthPx ?? null);
+        });
+        pendingSyncTables.clear();
+        pendingSyncImgs.forEach((img) => {
+          if (!img.isConnected) return;
+          const { size } = parseImageSizeFromAlt(img.getAttribute('alt') || '');
+          if (size) {
+            img.style.width = size;
+            img.style.height = 'auto';
+            img.style.maxHeight = 'none';
+            img.dataset.mfSize = size;
+          } else if (!img.getAttribute('width') && img.dataset.mfSize) {
+            img.style.width = '';
+            img.style.height = '';
+            img.style.maxHeight = '';
+            delete img.dataset.mfSize;
+          }
+        });
+        pendingSyncImgs.clear();
+        pendingSyncRoots.forEach((root) => {
+          if (!root.isConnected) return;
+          applyImageSizesInContainer(root);
+          applyTableColumnWidthsInContainer(root);
+        });
+        pendingSyncRoots.clear();
       });
     };
     const imgObserver = new MutationObserver(scheduleImgSizeSync);
@@ -1842,9 +2045,7 @@ export const Editor: React.FC<EditorProps> = ({
             vditorInstance.current.insertValue(snippet);
           }
           if (vditorInstance.current) {
-            const val = vditorInstance.current.getValue();
-            onChangeRef.current(val);
-            analyzeContent(val);
+            scheduleDeferredFullSync(false);
           }
         }
       }
@@ -1948,8 +2149,8 @@ export const Editor: React.FC<EditorProps> = ({
     };
   }, [showSlashMenu]);
 
-  useFocusAndTypewriter(editorRef, isReady, isTypewriterMode, isFocusMode);
-  useCodeBlockSync(editorRef, isReady, theme, themeStyle);
+  useFocusAndTypewriter(editorRef, isReady && isActive, isTypewriterMode, isFocusMode);
+  useCodeBlockSync(editorRef, isReady, theme, themeStyle, isActive);
 
   // 当激活块滑出可视区或块顶部滚过编辑区上沿时自动隐藏所有块级浮动工具栏
   useEffect(() => {
@@ -2060,20 +2261,15 @@ export const Editor: React.FC<EditorProps> = ({
         const mdRegex = new RegExp(`!\\[(.*?)\\]\\(${escapedSrc}\\)`, 'g');
         const updated = vd.getValue().replace(mdRegex, (_m, a) => `![${formatAltWithSize(a, nextSize)}](${src})`);
         vd.setValue(updated);
+        lastEmittedValueRef.current = updated;
         onChangeRef.current(updated);
         analyzeContent(updated);
         return;
       }
     }
 
-    const val = vd.getValue();
-    lastEmittedValueRef.current = val;
-    onChangeRef.current(val);
-    analyzeContent(val);
-    if (internalVd?.undo) {
-      internalVd.undo.addToUndoStack(internalVd);
-    }
-  }, [analyzeContent]);
+    scheduleDeferredFullSync(true);
+  }, [analyzeContent, scheduleDeferredFullSync]);
 
   const handleCommitTableCols = useCallback(() => {
     const vd = vditorInstance.current;
@@ -2118,14 +2314,8 @@ export const Editor: React.FC<EditorProps> = ({
     if (internalVd?.hint) {
       internalVd.hint.recentLanguage = cleanLang;
     }
-    const val = vdInst.getValue();
-    lastEmittedValueRef.current = val;
-    onChangeRef.current(val);
-    analyzeContent(val);
-    if (internalVd?.undo) {
-      internalVd.undo.addToUndoStack(internalVd);
-    }
-  }, [analyzeContent]);
+    scheduleDeferredFullSync(true);
+  }, [scheduleDeferredFullSync]);
 
   const insertText = (template: string) => {
     if (!vditorInstance.current) return;
@@ -2163,9 +2353,7 @@ export const Editor: React.FC<EditorProps> = ({
           sel.addRange(replaceRange);
           document.execCommand('insertText', false, `[[${noteTitle}]]`);
           if (vditorInstance.current) {
-            const val = vditorInstance.current.getValue();
-            onChangeRef.current(val);
-            analyzeContent(val);
+            scheduleDeferredFullSync(false);
           }
         }
       }
@@ -2180,6 +2368,29 @@ export const Editor: React.FC<EditorProps> = ({
       selectedImageEl ? 'mf-image-selected' : ''
     }`}>
       <div ref={editorRef} className="flex-1 w-full h-full min-h-0" />
+
+      {!isReady && (value?.length || 0) > 80000 && (
+        <div
+          className="absolute inset-0 z-20 flex flex-col bg-[var(--bg-canvas)] px-10 py-8 pointer-events-none select-none"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-2.5 mb-6 text-xs text-[var(--text-muted)]">
+            <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
+            <span>正在渲染大文档（{(value?.length || 0).toLocaleString()} 字符）…</span>
+          </div>
+          <div className="space-y-4 max-w-4xl animate-pulse">
+            <div className="h-7 w-2/5 rounded-md bg-[var(--bg-hover)]" />
+            <div className="h-4 w-full rounded bg-[var(--bg-hover)]" />
+            <div className="h-4 w-11/12 rounded bg-[var(--bg-hover)]" />
+            <div className="h-4 w-4/5 rounded bg-[var(--bg-hover)]" />
+            <div className="h-28 w-full rounded-lg bg-[var(--bg-hover)] mt-6" />
+            <div className="h-5 w-1/3 rounded-md bg-[var(--bg-hover)] mt-6" />
+            <div className="h-4 w-full rounded bg-[var(--bg-hover)]" />
+            <div className="h-4 w-5/6 rounded bg-[var(--bg-hover)]" />
+            <div className="h-4 w-2/3 rounded bg-[var(--bg-hover)]" />
+          </div>
+        </div>
+      )}
 
       <EditorFindBar
         isOpen={findBarState.isOpen}
@@ -2259,7 +2470,7 @@ export const Editor: React.FC<EditorProps> = ({
 
       <TableColumnResizeOverlay
         editorRef={editorRef}
-        isReady={isReady}
+        isReady={isReady && isActive}
         editorMode={editorMode}
         onCommitTableCols={handleCommitTableCols}
       />
@@ -2267,6 +2478,14 @@ export const Editor: React.FC<EditorProps> = ({
       <TableHorizontalScrollOverlay
         editorRef={editorRef}
         isReady={isReady}
+        isActive={isActive}
+        editorMode={editorMode}
+      />
+
+      <EditorVerticalScrollOverlay
+        editorRef={editorRef}
+        isReady={isReady}
+        isActive={isActive}
         editorMode={editorMode}
       />
 

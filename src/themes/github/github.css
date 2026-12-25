@@ -133,17 +133,17 @@ html[data-mf-style="github"].dark .vditor--dark {
    3. 工作台 UI 组件细节与 GitHub 亮/暗配色统一（覆盖默认天蓝/锌灰写死样式）
    ========================================================================== */
 html[data-mf-style="github"]:not(.dark) ::-webkit-scrollbar-thumb {
-  background: rgba(140, 149, 159, 0.35);
+  background-color: rgba(140, 149, 159, 0.35);
 }
 html[data-mf-style="github"]:not(.dark) ::-webkit-scrollbar-thumb:hover {
-  background: rgba(89, 99, 110, 0.55);
+  background-color: rgba(89, 99, 110, 0.55);
 }
 
 html[data-mf-style="github"].dark ::-webkit-scrollbar-thumb {
-  background: rgba(110, 118, 129, 0.38);
+  background-color: rgba(110, 118, 129, 0.38);
 }
 html[data-mf-style="github"].dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 148, 158, 0.6);
+  background-color: rgba(139, 148, 158, 0.6);
 }
 
 /* GitHub 风格活动标签页顶部指示条 */

@@ -121,7 +121,9 @@ export interface ElectronAPI {
     supported: boolean;
     active: boolean;
     material: 'acrylic' | 'none';
+    needsRestart?: boolean;
   }>;
+  relaunchApp: () => Promise<void>;
 
   // 对话框与文件操作
   openFile: () => Promise<{ path: string; name: string; content: string; encoding?: 'utf-8' | 'gbk'; isBinary?: boolean } | null>;
@@ -234,6 +236,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   setGlassMode: (payload: { enabled: boolean; theme?: 'light' | 'dark' }) =>
     ipcRenderer.invoke('window:setGlassMode', payload),
+  relaunchApp: () => ipcRenderer.invoke('window:relaunch'),
 
   openFile: () => ipcRenderer.invoke('file:open'),
   openFolder: () => ipcRenderer.invoke('folder:open'),
