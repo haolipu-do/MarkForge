@@ -570,6 +570,12 @@ html:not(.dark) .vditor-copy span:hover {
   display: none !important;
 }
 
+/* 特殊图表块（Mermaid 等）默认浏览时不暗示单击跳转编辑，双击可原地展开源码 */
+.vditor-ir__node[data-type="code-block"].mf-code-special > .vditor-ir__preview,
+.vditor-wysiwyg__block[data-type="code-block"].mf-code-special > .vditor-wysiwyg__preview {
+  cursor: default !important;
+}
+
 /* 纯源码模式 (.vditor-sv) */
 .vditor-sv {
   font-family: var(--font-mono) !important;

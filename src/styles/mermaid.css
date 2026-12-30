@@ -16,6 +16,8 @@
   padding: 0 !important;
   line-height: 1.5 !important;
   box-sizing: border-box !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
 }
 
 .language-mermaid foreignObject {
@@ -33,7 +35,6 @@
 
 .vditor-ir__preview .language-mermaid svg {
   height: auto !important;
-  font-family: var(--font-ui) !important;
 }
 
 /* 浅色模式清新现代 Mermaid 图表配色 */
@@ -55,9 +56,6 @@ html:not(.dark) .language-mermaid .cluster-label text,
 html:not(.dark) .language-mermaid .cluster-label span {
   color: #0f172a !important;
   fill: #0f172a !important;
-  font-weight: 600 !important;
-  font-family: var(--font-ui) !important;
-  font-size: 13.5px !important;
 }
 
 html:not(.dark) .language-mermaid .edgeLabel,
@@ -65,8 +63,7 @@ html:not(.dark) .language-mermaid .edgeLabel p,
 html:not(.dark) .language-mermaid .edgeLabel span {
   color: #0284c7 !important;
   fill: #0284c7 !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
+  background-color: transparent !important;
 }
 
 html:not(.dark) .language-mermaid .edgeLabel rect {
@@ -74,6 +71,11 @@ html:not(.dark) .language-mermaid .edgeLabel rect {
   opacity: 0.95 !important;
   rx: 4px !important;
   ry: 4px !important;
+}
+
+html:not(.dark) .language-mermaid .labelBkg {
+  background-color: rgba(241, 245, 249, 0.95) !important;
+  border-radius: 4px !important;
 }
 
 html:not(.dark) .language-mermaid .flowchart-link,
@@ -107,9 +109,6 @@ html.dark .language-mermaid .cluster-label text,
 html.dark .language-mermaid .cluster-label span {
   color: #ffffff !important;
   fill: #ffffff !important;
-  font-weight: 600 !important;
-  font-family: var(--font-ui) !important;
-  font-size: 13.5px !important;
 }
 
 html.dark .language-mermaid .edgeLabel,
@@ -117,8 +116,7 @@ html.dark .language-mermaid .edgeLabel p,
 html.dark .language-mermaid .edgeLabel span {
   color: #38bdf8 !important;
   fill: #38bdf8 !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
+  background-color: transparent !important;
 }
 
 html.dark .language-mermaid .edgeLabel rect {
@@ -126,6 +124,11 @@ html.dark .language-mermaid .edgeLabel rect {
   opacity: 0.95 !important;
   rx: 4px !important;
   ry: 4px !important;
+}
+
+html.dark .language-mermaid .labelBkg {
+  background-color: rgba(24, 24, 27, 0.92) !important;
+  border-radius: 4px !important;
 }
 
 html.dark .language-mermaid .flowchart-link,

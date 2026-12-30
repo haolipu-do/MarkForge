@@ -76,6 +76,7 @@ export const DocxViewer: React.FC<DocxViewerProps> = ({
   onStatsChange,
   onHeadingsChange,
   onExtractMarkdown,
+  toolbarRightSlot,
   className = '',
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -563,64 +564,73 @@ export const DocxViewer: React.FC<DocxViewerProps> = ({
               )}
             </>
           )}
+
+          {toolbarRightSlot && (
+            <div
+              className={`flex items-center shrink-0 ${
+                status === 'ready' ? 'pl-1.5 ml-0.5 border-l border-[var(--docx-border)]' : ''
+              }`}
+            >
+              {toolbarRightSlot}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 页内只读查找栏 */}
-      {findOpen && status === 'ready' && (
-        <div
-          className="absolute top-12 right-6 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xl backdrop-blur-md text-xs bg-white/95 dark:bg-zinc-900/95"
-          style={{ borderColor: 'var(--docx-border-strong)' }}
-        >
-          <Search className="w-3.5 h-3.5 text-[var(--docx-muted)] shrink-0" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={findQuery}
-            onChange={(e) => setFindQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                stepMatch(e.shiftKey ? -1 : 1);
-              }
-            }}
-            placeholder="在 Word 文档中查找..."
-            className="w-44 bg-transparent outline-none text-xs text-[var(--docx-text)]"
-          />
-          <span className="text-[11px] font-mono text-[var(--docx-muted)] min-w-[38px] text-right">
-            {matchCount > 0 ? `${activeMatchIdx + 1}/${matchCount}` : '0/0'}
-          </span>
-          <button
-            type="button"
-            onClick={() => stepMatch(-1)}
-            disabled={matchCount === 0}
-            className="p-1 rounded hover:bg-[var(--docx-hover)] disabled:opacity-35 cursor-pointer"
-            title="上一个匹配项 (Shift+Enter)"
-          >
-            <ChevronUp className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => stepMatch(1)}
-            disabled={matchCount === 0}
-            className="p-1 rounded hover:bg-[var(--docx-hover)] disabled:opacity-35 cursor-pointer"
-            title="下一个匹配项 (Enter)"
-          >
-            <ChevronDown className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setFindOpen(false)}
-            className="p-1 rounded hover:bg-[var(--docx-hover)] text-[var(--docx-muted)] cursor-pointer"
-            title="关闭查找 (ESC)"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* 主体区域：左侧内置 Word 独立大纲 + 右侧居中纸张渲染区 */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
+        {/* 页内只读查找栏（挂载在主体容器内，避免工具栏换行时发生遮挡） */}
+        {findOpen && status === 'ready' && (
+          <div
+            className="absolute top-3 right-6 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border shadow-xl backdrop-blur-md text-xs bg-white/95 dark:bg-zinc-900/95"
+            style={{ borderColor: 'var(--docx-border-strong)' }}
+          >
+            <Search className="w-3.5 h-3.5 text-[var(--docx-muted)] shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={findQuery}
+              onChange={(e) => setFindQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  stepMatch(e.shiftKey ? -1 : 1);
+                }
+              }}
+              placeholder="在 Word 文档中查找..."
+              className="w-44 bg-transparent outline-none text-xs text-[var(--docx-text)]"
+            />
+            <span className="text-[11px] font-mono text-[var(--docx-muted)] min-w-[38px] text-right">
+              {matchCount > 0 ? `${activeMatchIdx + 1}/${matchCount}` : '0/0'}
+            </span>
+            <button
+              type="button"
+              onClick={() => stepMatch(-1)}
+              disabled={matchCount === 0}
+              className="p-1 rounded hover:bg-[var(--docx-hover)] disabled:opacity-35 cursor-pointer"
+              title="上一个匹配项 (Shift+Enter)"
+            >
+              <ChevronUp className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => stepMatch(1)}
+              disabled={matchCount === 0}
+              className="p-1 rounded hover:bg-[var(--docx-hover)] disabled:opacity-35 cursor-pointer"
+              title="下一个匹配项 (Enter)"
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setFindOpen(false)}
+              className="p-1 rounded hover:bg-[var(--docx-hover)] text-[var(--docx-muted)] cursor-pointer"
+              title="关闭查找 (ESC)"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         {outlineOpen && (
           <aside
             data-testid="docx-outline-sidebar"

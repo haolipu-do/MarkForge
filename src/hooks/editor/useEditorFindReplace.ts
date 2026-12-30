@@ -5,6 +5,7 @@
  */
 import { useState, useEffect, useCallback, MutableRefObject } from 'react';
 import Vditor from 'vditor';
+import { buildSearchRegex, type SearchMatchOptions } from '../../utils/searchRegex';
 
 interface FindBarState {
   isOpen: boolean;
@@ -55,17 +56,23 @@ export function useEditorFindReplace(
   }, []);
 
   const handleReplaceAllInEditor = useCallback(
-    (queryStr: string, replacement: string, caseSensitive: boolean): number => {
+    (queryStr: string, replacement: string, caseSensitive: boolean, options?: SearchMatchOptions): number => {
       if (!vditorInstance.current || !queryStr) return 0;
       const currentVal = vditorInstance.current.getValue();
-      const escaped = queryStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(escaped, caseSensitive ? 'g' : 'gi');
+      const { regex, error } = buildSearchRegex(queryStr, {
+        caseSensitive,
+        useRegex: options?.useRegex,
+        wholeWord: options?.wholeWord,
+      });
+      if (error || !regex) return 0;
       const matches = currentVal.match(regex);
       if (!matches || matches.length === 0) return 0;
 
       const activeReset = getActiveEditorReset();
       const savedScroll = activeReset ? activeReset.scrollTop : 0;
-      const nextVal = currentVal.replace(regex, () => replacement);
+      const nextVal = options?.useRegex
+        ? currentVal.replace(regex, replacement)
+        : currentVal.replace(regex, () => replacement);
       vditorInstance.current.setValue(nextVal);
       onChange(nextVal);
       if (activeReset) {

@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, ChevronUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { CloseButton } from './ui/CloseButton';
+import { buildSearchRegex, findRegexRanges, type SearchMatchOptions } from '../utils/searchRegex';
 
 interface EditorFindBarProps {
   isOpen: boolean;
@@ -15,7 +16,12 @@ interface EditorFindBarProps {
   focusTrigger: number;
   contentVersion?: string;
   getEditorContainer: () => HTMLElement | null;
-  onReplaceAll: (query: string, replacement: string, caseSensitive: boolean) => number;
+  onReplaceAll: (
+    query: string,
+    replacement: string,
+    caseSensitive: boolean,
+    options?: SearchMatchOptions
+  ) => number;
   onSyncAfterReplace: () => void;
 }
 
@@ -34,6 +40,9 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
   const [replaceText, setReplaceText] = useState('');
   const [showReplace, setShowReplace] = useState(showReplaceInitially);
   const [caseSensitive, setCaseSensitive] = useState(false);
+  const [useRegex, setUseRegex] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [regexError, setRegexError] = useState<string | null>(null);
   const [matchCount, setMatchCount] = useState(0);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -102,6 +111,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
         matchesRef.current = [];
         setMatchCount(0);
         setActiveIndex(-1);
+        setRegexError(null);
         clearHighlights();
         return;
       }
@@ -115,8 +125,18 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
         return;
       }
 
+      const { regex, error } = buildSearchRegex(query, { caseSensitive, useRegex, wholeWord });
+      if (error || !regex) {
+        matchesRef.current = [];
+        setMatchCount(0);
+        setActiveIndex(-1);
+        setRegexError(error || '正则语法错误');
+        clearHighlights();
+        return;
+      }
+      setRegexError(null);
+
       const ranges: Range[] = [];
-      const needle = caseSensitive ? query : query.toLowerCase();
       const lineElements = activeReset.querySelectorAll<HTMLElement>('.mf-txt-line');
 
       if (lineElements.length > 0) {
@@ -138,39 +158,37 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
           }
 
           if (!fullText) continue;
-          const hay = caseSensitive ? fullText : fullText.toLowerCase();
-          let pos = 0;
+          const hitRanges = findRegexRanges(fullText, regex, 5000 - ranges.length);
           let segCursor = 0;
 
-          while ((pos = hay.indexOf(needle, pos)) !== -1) {
-            const matchEnd = pos + query.length;
-            while (segCursor < segments.length && segments[segCursor].end <= pos) {
+          for (const hit of hitRanges) {
+            while (segCursor < segments.length && segments[segCursor].end <= hit.start) {
               segCursor++;
             }
             if (segCursor >= segments.length) break;
 
             const startSeg = segments[segCursor];
             let endIdx = segCursor;
-            while (endIdx < segments.length && segments[endIdx].start < matchEnd) {
-              if (segments[endIdx].end >= matchEnd) break;
+            while (endIdx < segments.length && segments[endIdx].start < hit.end) {
+              if (segments[endIdx].end >= hit.end) break;
               endIdx++;
             }
             const endSeg = segments[Math.min(endIdx, segments.length - 1)];
 
             const r = document.createRange();
-            r.setStart(startSeg.node, Math.max(0, pos - startSeg.start));
-            r.setEnd(endSeg.node, Math.min(endSeg.node.length, matchEnd - endSeg.start));
+            r.setStart(startSeg.node, Math.max(0, hit.start - startSeg.start));
+            r.setEnd(endSeg.node, Math.min(endSeg.node.length, hit.end - endSeg.start));
             if (r.getClientRects().length > 0) {
               ranges.push(r);
             }
             if (ranges.length >= 5000) break;
-            pos += Math.max(1, query.length);
           }
         }
       } else {
         const walker = document.createTreeWalker(activeReset, NodeFilter.SHOW_TEXT);
 
         while (walker.nextNode()) {
+          if (ranges.length >= 5000) break;
           const node = walker.currentNode as Text;
           const parent = node.parentElement;
           if (!parent) continue;
@@ -183,16 +201,15 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
           const text = node.nodeValue || '';
           if (!text) continue;
 
-          const hay = caseSensitive ? text : text.toLowerCase();
-          let pos = 0;
-          while ((pos = hay.indexOf(needle, pos)) !== -1) {
+          const hitRanges = findRegexRanges(text, regex, 5000 - ranges.length);
+          for (const hit of hitRanges) {
             const r = document.createRange();
-            r.setStart(node, pos);
-            r.setEnd(node, pos + query.length);
+            r.setStart(node, hit.start);
+            r.setEnd(node, hit.end);
             if (r.getClientRects().length > 0) {
               ranges.push(r);
             }
-            pos += Math.max(1, query.length);
+            if (ranges.length >= 5000) break;
           }
         }
       }
@@ -217,7 +234,7 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
       applyHighlights(ranges, nextIdx);
       scrollRangeIntoView(ranges[nextIdx]);
     },
-    [isOpen, query, caseSensitive, activeIndex, getEditorContainer, clearHighlights, applyHighlights, scrollRangeIntoView]
+    [isOpen, query, caseSensitive, useRegex, wholeWord, activeIndex, getEditorContainer, clearHighlights, applyHighlights, scrollRangeIntoView]
   );
 
   // 通过 Ctrl+F / Ctrl+H 触发时自动聚焦并预填选中关键词
@@ -239,11 +256,11 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
     }
   }, [isOpen, focusTrigger, initialQuery, showReplaceInitially, clearHighlights]);
 
-  // 查询词、大小写设置或正文内容变化时重新扫描
+  // 查询词、匹配开关或正文内容变化时重新扫描
   useEffect(() => {
     if (!isOpen) return;
     scanAndHighlight(false);
-  }, [isOpen, query, caseSensitive, contentVersion]);
+  }, [isOpen, query, caseSensitive, useRegex, wholeWord, contentVersion]);
 
   // 组件卸载时清理高亮标记
   useEffect(() => {
@@ -320,8 +337,8 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
   };
 
   const handleReplaceAllClick = () => {
-    if (!query) return;
-    const count = onReplaceAll(query, replaceText, caseSensitive);
+    if (!query || regexError) return;
+    const count = onReplaceAll(query, replaceText, caseSensitive, { useRegex, wholeWord });
     if (count > 0) {
       setTimeout(() => {
         scanAndHighlight(false, 0);
@@ -370,27 +387,54 @@ export const EditorFindBar: React.FC<EditorFindBarProps> = ({
               placeholder="在当前文档中查找..."
               className="w-full bg-transparent outline-none text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
             />
-            <button
-              type="button"
-              onClick={() => setCaseSensitive(prev => !prev)}
-              className={`px-1 py-0.5 rounded text-[10px] font-mono font-bold transition-colors shrink-0 ${
-                caseSensitive
-                  ? 'bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/40'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
-              }`}
-              title="区分大小写"
-            >
-              Aa
-            </button>
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCaseSensitive(prev => !prev)}
+                className={`px-1 py-0.5 rounded text-[10px] font-mono font-bold transition-colors shrink-0 ${
+                  caseSensitive
+                    ? 'bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/40'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
+                }`}
+                title="区分大小写"
+              >
+                Aa
+              </button>
+              <button
+                type="button"
+                onClick={() => setWholeWord(prev => !prev)}
+                className={`px-1 py-0.5 rounded text-[10px] font-mono font-bold transition-colors shrink-0 ${
+                  wholeWord
+                    ? 'bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/40'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
+                }`}
+                title="全字匹配 (\b)"
+              >
+                \b
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseRegex(prev => !prev)}
+                className={`px-1 py-0.5 rounded text-[10px] font-mono font-bold transition-colors shrink-0 ${
+                  useRegex
+                    ? 'bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/40'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-transparent'
+                }`}
+                title="启用正则表达式 (.*)"
+              >
+                .*
+              </button>
+            </div>
           </div>
 
           {/* 匹配计数显示 */}
           <span
             className={`min-w-[54px] text-center font-mono text-[11px] tabular-nums ${
-              query && matchCount === 0 ? 'text-rose-500 font-semibold' : 'text-[var(--text-muted)]'
+              regexError || (query && matchCount === 0) ? 'text-rose-500 font-semibold' : 'text-[var(--text-muted)]'
             }`}
+            title={regexError || undefined}
           >
-            {query ? (matchCount > 0 ? `${activeIndex + 1}/${matchCount}` : '无结果') : ''}
+            {regexError ? '正则错误' : query ? (matchCount > 0 ? `${activeIndex + 1}/${matchCount}` : '无结果') : ''}
           </span>
 
           {/* 上下跳转与关闭按钮 */}

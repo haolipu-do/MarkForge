@@ -1,10 +1,122 @@
 [
   {
+    "version": "v1.0.13",
+    "date": "2026-12-30",
+    "title": "十大效率与便携功能升级、独立 DOCX / JSON 图标与 Mermaid 高 DPI 渲染修复",
+    "slogan": "新增键盘 / 斜杠指令、排版缩放面板、标签页增强、正则检索与跨文件替换、模板与每日日记、标签索引、外部变更监听与本地快照、绿色便携模式、系统托盘全局速记；同步上线独立 DOCX / JSON 图标、精简顶栏标题并修复 Mermaid 溢出与禅模式遮挡",
+    "isLatest": true,
+    "highlights": [
+      "创作效率飞跃：新增键盘 `/` 斜杠快捷指令浮窗（兼容 Vditor `<pre>` 与零宽空格）与可点击状态栏「排版与缩放」面板（字号 70%–200%、阅读宽度、行间距）",
+      "标签页与文件树全面升级：标签页右键菜单、拖拽排序、固定防误关、`Ctrl+Tab` 切换与重开已关闭标签；文件树支持筛选、排序、一键折叠、拖拽归档与最近工作区切换",
+      "检索、模板与标签体系：页内/工作区支持正则 `.*`、全字 `\\b`、类型过滤与跨文件批量替换；新增内置+工作区模板库、每日日记（Daily Note）及 Front Matter / `#标签` 索引面板",
+      "数据安全与便携体验：新增 `fs.watch` 外部变更/删除提示、本地时间轴历史快照（每文件 20 份去重）、绿色便携模式（`./data/`）及系统托盘 + `Ctrl+Shift+Space` 全局速记悬浮窗",
+      "视觉与稳定性修复：新增独立 Word (`.docx`) 皇家蓝与 JSON (`.json`) 深青碧折角图标，精简顶栏移除 `知识库 >` 前缀，修复高 DPI 下 Mermaid 节点不换行溢出、短文本偏左、单击误跳转与禅模式工具栏退出按钮遮挡"
+    ],
+    "features": [
+      {
+        "type": "feature",
+        "category": "编辑效率",
+        "title": "键盘 `/` 斜杠快捷指令菜单与扩充排版模板",
+        "desc": "重构 `SlashInsertMenu.tsx` 并在 `Editor.tsx` 接入光标处 `/` 触发浮窗，支持中英文过滤、`↑↓`/`Enter`/`Tab`/`Esc` 导航插入（排除代码块、源码模式与 URL）；新增 Callout 技巧块、代码块、任务清单、`[TOC]` 与日期/时间模板，右下角「快捷排版」按钮复用同一数据源。"
+      },
+      {
+        "type": "feature",
+        "category": "排版偏好",
+        "title": "真实编辑器字号缩放与阅读宽度/行间距面板",
+        "desc": "新增 `src/utils/editorPrefs.ts` 并将状态栏原静态 `100%` 升级为可点击「排版与缩放」浮层：支持 70%–200% 缩放（`Ctrl+滚轮` / `Ctrl+=` / `Ctrl+-`）、窄屏/标准/宽屏/铺满阅读宽度（水平 padding 居中不破坏滚动条与覆盖层坐标）及行高切换，一键重置恢复主题默认。"
+      },
+      {
+        "type": "feature",
+        "category": "标签页",
+        "title": "标签页右键菜单、拖拽排序、固定与重开已关闭标签",
+        "desc": "为 `Tabs.tsx` 与 `useTabs.ts` 新增固定标签（左侧分组且防误关）、拖拽重排、右键菜单（关闭其他/右侧/已保存、复制路径、定位文件夹）、`Ctrl+Tab`/`Ctrl+Shift+Tab` 循环切换及最多 15 条已关闭标签历史恢复。"
+      },
+      {
+        "type": "feature",
+        "category": "检索增强",
+        "title": "正则 / 全字匹配、文件类型过滤与跨文件批量替换",
+        "desc": "新增 `src/utils/searchRegex.ts`，为 `EditorFindBar.tsx` 与 `SearchPanel.tsx` 增加 `\\b` 全字匹配、`.*` 正则模式与非法正则提示；工作区检索新增 `全部 / .md / .txt/.json` 过滤、分组折叠/全折叠及带确认提示的 `workspace:replace` 跨文件替换。"
+      },
+      {
+        "type": "feature",
+        "category": "模板与日记",
+        "title": "笔记模板库与每日日记（Daily Note）",
+        "desc": "新增 `TemplatesModal.tsx` 与 `noteTemplates.ts`（内置日记/会议纪要/周报/读书笔记/RFC 模板 + 自动读取 `.markforge/templates/*.md`），支持 `{{title}}`/`{{date}}`/`{{time}}`/`{{weekday}}` 变量插值；「打开今日日记」自动创建或打开 `Journal/YYYY-MM-DD.md` 且绝不覆盖已有内容。"
+      },
+      {
+        "type": "feature",
+        "category": "文件树",
+        "title": "文件树筛选、排序、一键折叠、拖拽移动与最近工作区",
+        "desc": "在 `FileTreePanel.tsx` 新增实时文件名筛选（自动展开匹配分支）、名称/最近修改排序（主进程补齐 `mtimeMs`）、全部折叠、拖拽归档移动（`item:move` 防自我嵌套/覆盖并自动更新已开标签路径）及最近工作区下拉快速切换。"
+      },
+      {
+        "type": "feature",
+        "category": "知识库",
+        "title": "Front Matter 属性卡片与全工作区 `#标签` 索引面板",
+        "desc": "新增 `src/utils/tags.ts` 与侧栏第 5 个「标签」面板 `TagsPanel.tsx`（配合 `workspace:scanTags`），兼容 LF/CRLF 解析 YAML Front Matter 元数据与正文 `#标签`（跳过标题与代码块），支持点击标签聚合筛选并直达笔记。"
+      },
+      {
+        "type": "feature",
+        "category": "数据安全",
+        "title": "`fs.watch` 外部变更监听与本地时间轴历史快照",
+        "desc": "在 `fileIpc.ts` 实现打开文件 `fs.watch` 监听（防抖 + 1.5s 自写入过滤），外部修改/删除时在编辑区顶部弹出非阻塞重载/保留提示；新增 `SnapshotModal.tsx` 与 `snapshot:*` IPC，保存时自动去重留存本地历史快照（每文件最多 20 份，支持空文档回滚）。"
+      },
+      {
+        "type": "feature",
+        "category": "便携与效率",
+        "title": "绿色便携模式与系统托盘全局速记悬浮窗",
+        "desc": "新增 `electron/portable.ts`（检测 `PORTABLE_EXECUTABLE_DIR`、`--portable`、`portable.flag`/`.portable` 或同级 `data/` 目录自动重定向 `userData` 并在状态栏显示「便携」徽章）；新增 `electron/trayAndCapture.ts` 与 `capturePreload.ts`，提供系统托盘与全局快捷键 `Ctrl+Shift+Space` 置顶速记窗，回车追加至 `Inbox.md`。"
+      },
+      {
+        "type": "fix",
+        "category": "文件图标",
+        "title": "新增独立 DOCX / JSON 文件图标，修复误显示为 TXT 图标",
+        "desc": "在 `scripts/generate-icon.js` 中沿用现有圆角折角设计语言新增 `docx`（Word 皇家蓝卡面 + 冰川亮蓝折角 + 霜白斜体 `DOCX` 标识）与 `json`（深青碧卡面 + 清澈青碧折角 + 电光青斜体 `JSON` 标识）变体，生成 `resources/docx-file-icon.*` 与 `resources/json-file-icon.*` 五档分辨率（256/64/48/32/16）图标并纳入 `package.json` 的 `extraResources`；同时将 `electron/main.ts`（`OPENWITH_REG_SCHEMA` 升至 5）、`electron/ipc/installerIpc.ts` 及 `scripts/build-installer.cs` 中 `MarkForge.WordDocument` 与 `MarkForge.JsonDocument` 的 `DefaultIcon` 分别切换为对应独立图标。"
+      },
+      {
+        "type": "perf",
+        "category": "界面精简",
+        "title": "移除顶栏中部冗余的「知识库 >」前缀",
+        "desc": "清理 `src/components/Header.tsx` 顶栏中部面包屑中的 `知识库 >` 前缀及不再使用的 `ChevronRight` 图标引用，仅居中显示当前活动文档名与未保存标记。"
+      },
+      {
+        "type": "fix",
+        "category": "图表渲染",
+        "title": "修复 Mermaid 流程图高 DPI 长文本不换行向右溢出",
+        "desc": "修正内置 `public/vditor/dist/js/mermaid/mermaid.min.js`（及 `public/vditor/js/mermaid/mermaid.min.js`）中 HTML Label 换行判断的严格相等比较（`f.width === r` → `f.width >= r - 0.1`），解决 Windows 非整数缩放（如 125% / 150% / 175%）下 `getBoundingClientRect().width` 亚像素取整偏差导致 `white-space: break-spaces` 换行分支被跳过、超长文本单行射穿边框的问题。"
+      },
+      {
+        "type": "fix",
+        "category": "图表渲染",
+        "title": "统一 Mermaid 测量与展示字体及断词规则，适配 v11 边标签背景",
+        "desc": "移除 `src/styles/mermaid.css` 在 SVG 插入后强制覆写字号/字重/字体的 `!important` 规则，并为 `foreignObject` 内文本显式重置 `word-break: normal !important; overflow-wrap: normal !important;`，防止超长标识符（如 `FileService.uploadInternal(autoConfirm=true,`）因继承 `.vditor-reset` 的 `word-break: break-word` 被二次折行撑破节点底框；同时新增 Mermaid v11 `.labelBkg` 背景色规则并同步更新 `github.css` 与 `newsprint.css`。"
+      },
+      {
+        "type": "fix",
+        "category": "图表交互",
+        "title": "阻止单击 Mermaid 等图表块触发跳转，支持双击原地展开源码",
+        "desc": "在 `Editor.tsx` 捕获阶段拦截 `.mf-code-special` 图表预览区的单击事件（阻止 Vditor 执行默认的 `expandMarker` 与 `scrollCenter` 跳转），阅读时不再因误点图表而跳到其他位置；双击图表预览区时在锁定当前滚动锚点的前提下原地展开源码编辑（`cursor: default` 亦不再误导为可跳转链接）。"
+      },
+      {
+        "type": "fix",
+        "category": "禅模式与预览",
+        "title": "DocxViewer / TxtViewer 工具栏支持可选右侧插槽内联渲染退出按钮",
+        "desc": "为 DocxViewer 与 TxtViewer 新增可选 toolbarRightSlot 属性：在禅模式下由 App.tsx 将「退出禅模式 (ESC)」按钮直接内联注入当前查看器工具栏最右侧（仅在 Markdown 编辑与空标签页时保留原有 fixed 悬浮按钮）。DocxViewer 插槽独立于 ready 状态渲染，确保加载中、报错及旧版 .doc 提示页同样可一键退出；TxtViewer 将左侧按钮放入横向滚动容器并固定右侧插槽，防止窄屏时退出按钮被滚出视野。"
+      },
+      {
+        "type": "fix",
+        "category": "交互细节",
+        "title": "优化 Word 预览页内查找栏定位以适配工具栏换行",
+        "desc": "将 DocxViewer 的页内查找浮窗从顶层绝对定位调整为相对主体内容容器定位（top-3 right-6），确保工具栏在窄窗口换行时查找栏始终贴合工具栏下方显示，不发生重叠遮挡。"
+      }
+    ]
+  },
+  {
     "version": "v1.0.12",
     "date": "2026-12-25",
     "title": "自定义宽热区编辑区滚动条、百万字符大文档性能与页签保活秒切、原生无闪屏窗口缩放",
     "slogan": "24px 宽热区小手光标滚动条一拖即动，百万字大文档页签保活秒切且保留阅读位置，常规主题恢复 Windows 原生零闪屏全屏与还原",
-    "isLatest": true,
+    "isLatest": false,
     "highlights": [
       "新增编辑器自定义悬浮垂直滚动条（EditorVerticalScrollOverlay）：24px 宽隐形触发热区、悬停小手 / 拖动抓手光标、滑块同宽背景、即时拖拽与滚轮透传，彻底解决无边框窗口滚动条点不到的问题",
       "上线 Markdown 页签 LRU 保活池（最多 6 个、总字符预算 200 万且至少保留最近 2 个）：固定 DOM 挂载顺序并冻结隐藏页签尺寸，切页签保留精确阅读位置且窗口缩放不重排后台大文档",

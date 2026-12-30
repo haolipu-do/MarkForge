@@ -197,18 +197,156 @@ const TXT_X_DIAG2 = [
   [-21, 29],
 ];
 
+// 补偿斜体剪切 (skew=0.16) 后的视觉等宽 X 笔画
+const DOCX_X_DIAG1 = [
+  [41.2, -25],
+  [50.7, -25],
+  [74.7, 25],
+  [65.2, 25],
+];
+
+const DOCX_X_DIAG2 = [
+  [66.0, -25],
+  [74.4, -25],
+  [50.4, 25],
+  [42.0, 25],
+];
+
+// JSON 字母 N 斜杠（补偿 skew=0.16 后与竖笔画等宽）
+const JSON_N_DIAG = [
+  [42.2, -25],
+  [50.8, -25],
+  [73.8, 25],
+  [65.2, 25],
+];
+
 /**
- * 判断 256x256 坐标系中的采样点是否命中居中斜体字母（MD 为 "M"，TXT 为 "TXT"）
+ * 判断点 (u, v) 是否落在右侧圆角矩形内部（可分别指定左右圆角半径）
  */
-function inDocumentGlyph(px, py, isTxt) {
+function inAsymmetricRoundRect(u, v, x1, y1, x2, y2, rLeft, rRight) {
+  if (u < x1 || u > x2 || v < y1 || v > y2) return false;
+  if (u - x1 < rLeft) {
+    const dx = x1 + rLeft - u;
+    if (v - y1 < rLeft) {
+      const dy = y1 + rLeft - v;
+      if (dx * dx + dy * dy > rLeft * rLeft) return false;
+    } else if (y2 - v < rLeft) {
+      const dy = v - (y2 - rLeft);
+      if (dx * dx + dy * dy > rLeft * rLeft) return false;
+    }
+  }
+  if (x2 - u < rRight) {
+    const dx = u - (x2 - rRight);
+    if (v - y1 < rRight) {
+      const dy = y1 + rRight - v;
+      if (dx * dx + dy * dy > rRight * rRight) return false;
+    } else if (y2 - v < rRight) {
+      const dy = v - (y2 - rRight);
+      if (dx * dx + dy * dy > rRight * rRight) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * 判断 256x256 坐标系中的采样点是否命中居中斜体字母（MD 为 "M"，TXT 为 "TXT"，DOCX 为 "DOCX"，JSON 为 "JSON"）
+ */
+function inDocumentGlyph(px, py, variant) {
   const cx = 128;
   const cy = 134;
   const skew = 0.16;
   const v = py - cy;
   const u = (px - cx) + skew * v;
 
-  if (!isTxt) {
+  if (variant === 'md') {
     return pointInPolygon(u, v, MD_M_POLYGON);
+  }
+
+  if (variant === 'json') {
+    const hh = 25;
+    const ohh = 25.5;
+    const sx = 7.8;
+    const sy = 7.2;
+
+    // 字母 J：右侧竖柱 + 底部圆润弯钩
+    if (u >= -51.8 && u <= -44 && v >= -hh && v <= 12) {
+      return true;
+    }
+    if (
+      v >= 10 &&
+      inRoundRect(u, v, -71, -2, -44, ohh, 13.5) &&
+      !inRoundRect(u, v, -71 + sx, -2, -44 - sx, ohh - sy, 5.7)
+    ) {
+      return true;
+    }
+
+    // 字母 S：上下双胶囊圆环错位切口 + 中横桥接（下环略宽增强重心稳重感）
+    const topBowl =
+      inRoundRect(u, v, -34.5, -ohh, -7.5, 3.5, 13.2) &&
+      !inRoundRect(u, v, -34.5 + 7.6, -ohh + sy, -7.5 - 7.6, 3.5 - sy, 5.8) &&
+      !(u > -19.5 && v > -10.5);
+    const botBowl =
+      inRoundRect(u, v, -35.5, -3.5, -6.5, ohh, 13.2) &&
+      !inRoundRect(u, v, -35.5 + 7.6, -3.5 + sy, -6.5 - 7.6, ohh - sy, 5.8) &&
+      !(u < -22.5 && v < 10.5);
+    const midBridge = u >= -23.5 && u <= -18.5 && v >= -3.5 && v <= 3.5;
+    if (topBowl || botBowl || midBridge) {
+      return true;
+    }
+
+    // 字母 O：光学微放大胶囊圆环
+    if (
+      inRoundRect(u, v, 2, -ohh, 34, ohh, 16) &&
+      !inRoundRect(u, v, 2 + sx, -ohh + 7.5, 34 - sx, ohh - 7.5, 8.2)
+    ) {
+      return true;
+    }
+
+    // 字母 N：左右竖柱 + 补偿斜率斜杠
+    if (u >= 42 && u <= 42 + sx && v >= -hh && v <= hh) return true;
+    if (u >= 74 - sx && u <= 74 && v >= -hh && v <= hh) return true;
+    if (pointInPolygon(u, v, JSON_N_DIAG)) return true;
+
+    return false;
+  }
+
+  if (variant === 'docx') {
+    const hh = 25;
+    const sx = 7.8;
+    const sy = 7.5;
+
+    // 字母 D：左侧平直微圆角，右侧大圆角
+    if (
+      inAsymmetricRoundRect(u, v, -74, -hh, -42, hh, 1.5, 16) &&
+      !inAsymmetricRoundRect(u, v, -74 + sx, -hh + sy, -42 - sx, hh - sy, 0.5, 8.2)
+    ) {
+      return true;
+    }
+
+    // 字母 O：光学微放大胶囊圆环
+    const ohh = 25.5;
+    if (
+      inRoundRect(u, v, -34, -ohh, -2, ohh, 16) &&
+      !inRoundRect(u, v, -34 + sx, -ohh + sy, -2 - sx, ohh - sy, 8.2)
+    ) {
+      return true;
+    }
+
+    // 字母 C：基于胶囊圆环裁切右侧开口（带轻微斜切增强动感）
+    if (
+      inRoundRect(u, v, 6, -ohh, 36, ohh, 15) &&
+      !inRoundRect(u, v, 6 + sx, -ohh + sy, 36 - sx, ohh - sy, 7.2)
+    ) {
+      const cutOpen = u > 22 && Math.abs(v) < 9.5 + (u - 22) * 0.18;
+      if (!cutOpen) return true;
+    }
+
+    // 字母 X
+    if (pointInPolygon(u, v, DOCX_X_DIAG1) || pointInPolygon(u, v, DOCX_X_DIAG2)) {
+      return true;
+    }
+
+    return false;
   }
 
   // 左侧 T
@@ -225,12 +363,14 @@ function inDocumentGlyph(px, py, isTxt) {
 
 /**
  * 渲染极简现代风文件图标（圆角深色卡面 + 右上角折角 + 居中斜体标识），支持任意目标尺寸与超采样抗锯齿
- * @param {'md' | 'txt'} variant 图标变体：'md' 为深海蓝+亮天青 M，'txt' 为暖炭灰+琥珀橙 TXT
+ * @param {'md' | 'txt' | 'docx' | 'json'} variant 图标变体：'md' 为深海蓝+亮天青 M，'txt' 为暖炭灰+琥珀橙 TXT，'docx' 为 Word 皇家蓝+纯白 DOCX，'json' 为深青碧+亮青 JSON
  * @param {number} size 输出边长（如 256, 64, 48, 32, 16）
  * @returns {Buffer} 紧致排列的 RGBA 像素缓冲 (size * size * 4)
  */
 function renderSheetIconRgba(variant = 'md', size = 256) {
   const isTxt = variant === 'txt';
+  const isDocx = variant === 'docx';
+  const isJson = variant === 'json';
   const rgba = Buffer.alloc(size * size * 4);
 
   const left = 26;
@@ -290,6 +430,16 @@ function renderSheetIconRgba(variant = 'md', size = 256) {
         r = 172 - flapT * 24;
         g = 82 - flapT * 14;
         b = 22 - flapT * 6;
+      } else if (isDocx) {
+        // 冰川亮蓝折角 (#79B8FF -> #4D94F0)
+        r = 121 - flapT * 44;
+        g = 184 - flapT * 36;
+        b = 255 - flapT * 15;
+      } else if (isJson) {
+        // 清澈青碧折角 (#2DD4BF -> #0891B2)
+        r = 45 - flapT * 37;
+        g = 212 - flapT * 67;
+        b = 191 - flapT * 13;
       } else {
         r = 18 - flapT * 6;
         g = 122 - flapT * 20;
@@ -310,6 +460,16 @@ function renderSheetIconRgba(variant = 'md', size = 256) {
       r = 71 - grad * 20;
       g = 67 - grad * 19;
       b = 64 - grad * 18;
+    } else if (isDocx) {
+      // Word 皇家蓝 (#1E5BC6 -> #103A86)
+      r = 30 - grad * 14;
+      g = 91 - grad * 33;
+      b = 198 - grad * 64;
+    } else if (isJson) {
+      // 深青碧色 (#12464E -> #0A282E)
+      r = 18 - grad * 8;
+      g = 70 - grad * 30;
+      b = 78 - grad * 32;
     } else {
       // 深邃藏青色 (#16233B -> #0C1526)
       r = 22 - grad * 10;
@@ -339,14 +499,24 @@ function renderSheetIconRgba(variant = 'md', size = 256) {
       }
     }
 
-    // 居中简洁斜体标识 ("M" / "TXT")
-    if (inDocumentGlyph(px, py, isTxt)) {
+    // 居中简洁斜体标识 ("M" / "TXT" / "DOCX" / "JSON")
+    if (inDocumentGlyph(px, py, variant)) {
       const glyphGrad = Math.min(1, Math.max(0, (py - 88) / 92));
       if (isTxt) {
         // 温暖琥珀橙 (#FA9E1E -> #EE8A12)
         r = 250 - glyphGrad * 12;
         g = 158 - glyphGrad * 20;
         b = 30 - glyphGrad * 12;
+      } else if (isDocx) {
+        // 洁净霜白 (#FFFFFF -> #E6F0FF)
+        r = 255 - glyphGrad * 25;
+        g = 255 - glyphGrad * 15;
+        b = 255;
+      } else if (isJson) {
+        // 明亮电光青 (#7CF0FF -> #22D3EE)
+        r = 124 - glyphGrad * 90;
+        g = 240 - glyphGrad * 29;
+        b = 255 - glyphGrad * 17;
       } else {
         // 清澈亮天青 (#88CCFF -> #6FB8F8)
         r = 136 - glyphGrad * 25;
@@ -490,6 +660,8 @@ function makeMultiSizeSheetIco(variant) {
 const pngBuffer = makePng();
 const filePngBuffer = makeSheetIconPng('md');
 const txtFilePngBuffer = makeSheetIconPng('txt');
+const docxFilePngBuffer = makeSheetIconPng('docx');
+const jsonFilePngBuffer = makeSheetIconPng('json');
 
 // 生成封装 PNG 数据的多尺寸 ICO 图标文件
 function makeIco(png) {
@@ -520,5 +692,9 @@ fs.writeFileSync(path.join(dir, 'file-icon.png'), filePngBuffer);
 fs.writeFileSync(path.join(dir, 'file-icon.ico'), makeMultiSizeSheetIco('md'));
 fs.writeFileSync(path.join(dir, 'txt-file-icon.png'), txtFilePngBuffer);
 fs.writeFileSync(path.join(dir, 'txt-file-icon.ico'), makeMultiSizeSheetIco('txt'));
+fs.writeFileSync(path.join(dir, 'docx-file-icon.png'), docxFilePngBuffer);
+fs.writeFileSync(path.join(dir, 'docx-file-icon.ico'), makeMultiSizeSheetIco('docx'));
+fs.writeFileSync(path.join(dir, 'json-file-icon.png'), jsonFilePngBuffer);
+fs.writeFileSync(path.join(dir, 'json-file-icon.ico'), makeMultiSizeSheetIco('json'));
 
 console.log('256x256 App & Document PNG/ICO created successfully!');

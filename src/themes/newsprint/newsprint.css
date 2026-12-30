@@ -484,6 +484,10 @@ html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .edgeLabel rect {
   fill: #f4ecd8 !important;
 }
 
+html[data-mf-style="newsprint"]:not(.dark) .language-mermaid .labelBkg {
+  background-color: rgba(244, 236, 216, 0.95) !important;
+}
+
 html[data-mf-style="newsprint"].dark .language-mermaid .node rect,
 html[data-mf-style="newsprint"].dark .language-mermaid .node polygon {
   fill: #221e1a !important;

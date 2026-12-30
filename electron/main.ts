@@ -20,6 +20,11 @@ import { registerSyncIpc } from './ipc/syncIpc';
 import { registerUpdateIpc } from './ipc/updateIpc';
 import { resolveFilePathFromArgs } from './ipc/argvPath';
 import { decodeTextBuffer, type TextFileEncoding } from './ipc/textEncoding';
+import { initPortableMode, getPortableInfo } from './portable';
+import { registerTrayAndCapture } from './trayAndCapture';
+
+// 在任何 userData 读取前探测并初始化绿色便携模式
+initPortableMode(app);
 
 const IMAGE_ASSET_EXT_RE = /\.(png|jpe?g|gif|svg|webp|bmp|ico)$/i;
 let activeDocDir: string | null = null;
@@ -70,7 +75,7 @@ function extractFilePathFromArgv(argv: string[]): string | null {
 const PLAIN_TEXT_EXT_RE = /\.(txt|log)$/i;
 const JSON_EXT_RE = /\.json$/i;
 const DOCX_EXT_RE = /\.docx?$/i;
-const OPENWITH_REG_SCHEMA = 3;
+const OPENWITH_REG_SCHEMA = 5;
 
 export interface InitialFileData {
   path: string;
@@ -211,6 +216,12 @@ function scheduleWindowsOpenWithRegistration() {
       const txtFileIconPath = fs.existsSync(path.join(resDir, 'txt-file-icon.ico'))
         ? path.join(resDir, 'txt-file-icon.ico')
         : fileIconPath;
+      const docxFileIconPath = fs.existsSync(path.join(resDir, 'docx-file-icon.ico'))
+        ? path.join(resDir, 'docx-file-icon.ico')
+        : fileIconPath;
+      const jsonFileIconPath = fs.existsSync(path.join(resDir, 'json-file-icon.ico'))
+        ? path.join(resDir, 'json-file-icon.ico')
+        : fileIconPath;
 
       const markerPath = path.join(app.getPath('userData'), 'openwith-reg.json');
       const expectedMarker = {
@@ -219,6 +230,8 @@ function scheduleWindowsOpenWithRegistration() {
         exePath: currentExe,
         fileIconPath,
         txtFileIconPath,
+        docxFileIconPath,
+        jsonFileIconPath,
       };
 
       try {
@@ -230,7 +243,9 @@ function scheduleWindowsOpenWithRegistration() {
           cached.version === expectedMarker.version &&
           cached.exePath === expectedMarker.exePath &&
           cached.fileIconPath === expectedMarker.fileIconPath &&
-          cached.txtFileIconPath === expectedMarker.txtFileIconPath
+          cached.txtFileIconPath === expectedMarker.txtFileIconPath &&
+          cached.docxFileIconPath === expectedMarker.docxFileIconPath &&
+          cached.jsonFileIconPath === expectedMarker.jsonFileIconPath
         ) {
           return;
         }
@@ -292,7 +307,7 @@ if (-not (Test-Path $jsonProgKey)) { New-Item -Path $jsonProgKey -Force | Out-Nu
 Set-ItemProperty -Path $jsonProgKey -Name '(Default)' -Value 'JSON 文档';
 $jsonProgIcon = Join-Path $jsonProgKey 'DefaultIcon';
 if (-not (Test-Path $jsonProgIcon)) { New-Item -Path $jsonProgIcon -Force | Out-Null };
-Set-ItemProperty -Path $jsonProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+Set-ItemProperty -Path $jsonProgIcon -Name '(Default)' -Value ('"' + '${jsonFileIconPath.replace(/'/g, "''")}' + '",0');
 $jsonProgCmd = Join-Path $jsonProgKey 'shell\\open\\command';
 if (-not (Test-Path $jsonProgCmd)) { New-Item -Path $jsonProgCmd -Force | Out-Null };
 Set-ItemProperty -Path $jsonProgCmd -Name '(Default)' -Value ('"' + '${currentExe.replace(/'/g, "''")}' + '" "%1"');
@@ -305,7 +320,7 @@ if (-not (Test-Path $docxProgKey)) { New-Item -Path $docxProgKey -Force | Out-Nu
 Set-ItemProperty -Path $docxProgKey -Name '(Default)' -Value 'Word 文档 (只读预览)';
 $docxProgIcon = Join-Path $docxProgKey 'DefaultIcon';
 if (-not (Test-Path $docxProgIcon)) { New-Item -Path $docxProgIcon -Force | Out-Null };
-Set-ItemProperty -Path $docxProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+Set-ItemProperty -Path $docxProgIcon -Name '(Default)' -Value ('"' + '${docxFileIconPath.replace(/'/g, "''")}' + '",0');
 $docxProgCmd = Join-Path $docxProgKey 'shell\\open\\command';
 if (-not (Test-Path $docxProgCmd)) { New-Item -Path $docxProgCmd -Force | Out-Null };
 Set-ItemProperty -Path $docxProgCmd -Name '(Default)' -Value ('"' + '${currentExe.replace(/'/g, "''")}' + '" "%1"');
@@ -466,6 +481,8 @@ function createWindow() {
   attachSharedWebContentsHandlers(mainWindow);
 }
 
+ipcMain.handle('app:getPortableInfo', () => getPortableInfo(app));
+
 ipcMain.handle('app:getInitialFile', () => {
   const file = fileToOpenOnStartup;
   fileToOpenOnStartup = null;
@@ -563,6 +580,11 @@ app.whenReady().then(() => {
       initialFileDataPromise = preloadInitialFileData(fileToOpenOnStartup);
     }
     createWindow();
+    registerTrayAndCapture(
+      () => mainWindow,
+      () => activeWorkspaceDir,
+      () => { isForceClosing = true; }
+    );
   }
 
   app.on('activate', () => {

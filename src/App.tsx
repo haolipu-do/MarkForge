@@ -4,7 +4,7 @@
  * @module 应用主框架模块
  */
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
-import { Minimize2, FilePlus2, FolderOpen, FileUp, Clock } from 'lucide-react';
+import { Minimize2, FilePlus2, FolderOpen, FileUp, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
 import { Header } from './components/Header';
 import { Tabs } from './components/Tabs';
 import { Sidebar, type SidebarTabType } from './components/Sidebar';
@@ -17,10 +17,12 @@ import { useWorkspace } from './hooks/useWorkspace';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import {
   addRecentFile,
+  addRecentFolder,
   loadSessionSnapshot,
   saveSessionSnapshot,
   type RecentFileEntry,
 } from './utils/sessionStorage';
+import { buildDailyNoteInfo } from './utils/noteTemplates';
 import type { TabItem } from './components/Tabs';
 import type { UpdateStatus } from './components/UpdateModal';
 import type { FileItem, UpdateCheckResult, UpdateDownloadProgress } from './types/electron';
@@ -32,6 +34,15 @@ import {
   normalizeThemeStyle,
   type ThemeStyleId,
 } from './constants/themes';
+import {
+  DEFAULT_EDITOR_PREFS,
+  ZOOM_STEP,
+  applyEditorPrefsToDocument,
+  clampZoomPercent,
+  loadEditorPrefs,
+  saveEditorPrefs,
+  type EditorPrefs,
+} from './utils/editorPrefs';
 import { LiquidGlassLayer } from './themes/liquid-glass';
 
 const Editor = React.lazy(() => import('./components/Editor').then(m => ({ default: m.Editor })));
@@ -50,6 +61,8 @@ const ImagePreviewModal = React.lazy(() => import('./components/ImagePreviewModa
 const PublishModal = React.lazy(() => import('./components/PublishModal').then(m => ({ default: m.PublishModal })));
 const KnowledgeGraphModal = React.lazy(() => import('./components/KnowledgeGraphModal').then(m => ({ default: m.KnowledgeGraphModal })));
 const SyncCenterModal = React.lazy(() => import('./components/SyncCenterModal').then(m => ({ default: m.SyncCenterModal })));
+const TemplatesModal = React.lazy(() => import('./components/TemplatesModal').then(m => ({ default: m.TemplatesModal })));
+const SnapshotModal = React.lazy(() => import('./components/SnapshotModal').then(m => ({ default: m.SnapshotModal })));
 
 let lutePreloaded = false;
 function preloadEditorAssets() {
@@ -197,6 +210,49 @@ export const App: React.FC = () => {
     document.documentElement.dataset.mfStyle = themeStyle;
   }, [themeStyle]);
 
+  // 编辑区排版偏好（缩放、阅读宽度、行高）与便携模式状态
+  const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(() => loadEditorPrefs());
+  const [isPortable, setIsPortable] = useState(false);
+
+  useEffect(() => {
+    applyEditorPrefsToDocument(editorPrefs);
+    saveEditorPrefs(editorPrefs);
+  }, [editorPrefs]);
+
+  useEffect(() => {
+    window.electronAPI?.getPortableInfo?.().then((info) => {
+      if (info?.isPortable) setIsPortable(true);
+    }).catch(() => {});
+  }, []);
+
+  const handleChangeEditorPrefs = useCallback((patch: Partial<EditorPrefs>) => {
+    setEditorPrefs(prev => ({
+      ...prev,
+      ...patch,
+      zoomPercent: patch.zoomPercent !== undefined ? clampZoomPercent(patch.zoomPercent) : prev.zoomPercent,
+    }));
+  }, []);
+
+  const handleResetEditorPrefs = useCallback(() => {
+    setEditorPrefs({ ...DEFAULT_EDITOR_PREFS });
+  }, []);
+
+  const handleZoomDelta = useCallback((delta: number) => {
+    setEditorPrefs(prev => ({
+      ...prev,
+      zoomPercent: clampZoomPercent(prev.zoomPercent + delta),
+    }));
+  }, []);
+
+  useEffect(() => {
+    const onWheelZoom = (ev: Event) => {
+      const delta = (ev as CustomEvent)?.detail?.delta;
+      if (typeof delta === 'number') handleZoomDelta(delta);
+    };
+    window.addEventListener('markforge-editor-zoom', onWheelZoom);
+    return () => window.removeEventListener('markforge-editor-zoom', onWheelZoom);
+  }, [handleZoomDelta]);
+
   // 布局与界面弹窗状态
   const [isZenMode, setIsZenMode] = useState(false);
   const [isSlideMode, setIsSlideMode] = useState(false);
@@ -221,6 +277,8 @@ export const App: React.FC = () => {
   });
   const [isGraphOpen, setIsGraphOpen] = useState(false);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [isSnapshotsOpen, setIsSnapshotsOpen] = useState(false);
   const [previewImagePath, setPreviewImagePath] = useState<string | null>(null);
   const [lineEnding, setLineEnding] = useState<'CRLF' | 'LF'>('CRLF');
   const [sidebarOpen, setSidebarOpen] = useState(() => initialSessionRef.current?.sidebarOpen ?? true);
@@ -228,6 +286,7 @@ export const App: React.FC = () => {
   const [searchFocusTrigger, setSearchFocusTrigger] = useState(0);
   const [editorMode, setEditorMode] = useState<EditorMode>(() => initialSessionRef.current?.editorMode ?? 'wysiwyg');
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => initialSessionRef.current?.recentFiles ?? []);
+  const [recentFolders, setRecentFolders] = useState<string[]>(() => initialSessionRef.current?.recentFolders ?? []);
   const [isDevToolsOpen, setIsDevToolsOpen] = useState(false);
   const [stats, setStats] = useState({ words: 0, chars: 0, readTime: 1 });
   const [headings, setHeadings] = useState<MarkdownHeading[]>([]);
@@ -255,7 +314,20 @@ export const App: React.FC = () => {
     handleTabContentChange,
     handleSelectTab,
     handleCloseTab,
+    handleTogglePinTab,
+    handleReorderTabs,
+    handleCloseOtherTabs,
+    handleCloseTabsToRight,
+    handleCloseSavedTabs,
+    handleReopenClosedTab,
+    handleCycleTab,
+    closedTabsCount,
+    externalChanges,
+    handleDismissExternalChange,
+    handleReloadExternalTab,
+    handleKeepExternalRemovedAsDraft,
     handleNewTab,
+    handleNewTabWithContent,
     handleOpenFile,
     handleSaveFile,
     handleSaveFileAs,
@@ -326,6 +398,8 @@ export const App: React.FC = () => {
     handleRefreshFolder,
     handleLoadFolderChildren,
     handleOpenFolder,
+    handleSwitchFolder,
+    handleMoveItem,
     handleOpenFileFromTree,
     handleCreateFileInFolder,
     handleOpenNewDocModal,
@@ -410,11 +484,12 @@ export const App: React.FC = () => {
           path?: string;
           content?: string;
           isDirty?: boolean;
+          pinned?: boolean;
         }): Promise<TabItem | null> => {
           if (t.path && !t.isDirty) {
             try {
               if (isDocxFile(t.path)) {
-                return { id: t.id, name: t.name, path: t.path, content: '', isDirty: false };
+                return { id: t.id, name: t.name, path: t.path, content: '', isDirty: false, pinned: t.pinned };
               }
               if (isTextViewerFile(t.path) && window.electronAPI?.readFileWithEncoding) {
                 const decoded = await window.electronAPI.readFileWithEncoding(t.path);
@@ -425,13 +500,14 @@ export const App: React.FC = () => {
                     path: t.path,
                     content: decoded.content,
                     isDirty: false,
+                    pinned: t.pinned,
                     encoding: decoded.encoding,
                   };
                 }
               } else {
                 const diskContent = await window.electronAPI?.readFile(t.path);
                 if (typeof diskContent === 'string') {
-                  return { id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false };
+                  return { id: t.id, name: t.name, path: t.path, content: diskContent, isDirty: false, pinned: t.pinned };
                 }
               }
             } catch {
@@ -446,6 +522,7 @@ export const App: React.FC = () => {
               path: t.path,
               content: t.content,
               isDirty: Boolean(t.isDirty),
+              pinned: t.pinned,
             };
           }
           return null;
@@ -536,6 +613,12 @@ export const App: React.FC = () => {
     };
   }, [isInstaller, openFileByPath, openPreloadedFile, restoreWelcomeTab, setActiveTabId, setFileTree, setFolderPath, setTabs]);
 
+  // 记录最近打开的工作区目录历史
+  useEffect(() => {
+    if (!folderPath) return;
+    setRecentFolders(prev => addRecentFolder(prev, folderPath));
+  }, [folderPath]);
+
   // 防抖持久化工作区会话现场与草稿内容
   useEffect(() => {
     if (isInstaller || !sessionRestoredRef.current) return;
@@ -548,10 +631,11 @@ export const App: React.FC = () => {
         editorMode,
         tabs,
         recentFiles,
+        recentFolders,
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [isInstaller, folderPath, activeTabId, sidebarOpen, editorMode, tabs, recentFiles]);
+  }, [isInstaller, folderPath, activeTabId, sidebarOpen, editorMode, tabs, recentFiles, recentFolders]);
 
   const handleOpenWorkspaceMatch = useCallback(
     async (filePath: string, lineText: string, query: string) => {
@@ -603,6 +687,40 @@ export const App: React.FC = () => {
 
   const handleOpenPublish = useCallback((tab: 'rich' | 'cards' = 'rich') => {
     setPublishModal({ isOpen: true, initialTab: tab });
+  }, []);
+
+  const handleOpenDailyNote = useCallback(async () => {
+    const info = buildDailyNoteInfo(new Date());
+    if (folderPath && window.electronAPI?.ensureDailyNote) {
+      const res = await window.electronAPI.ensureDailyNote(folderPath, info.dirName, info.fileName, info.content);
+      if (res?.path) {
+        await openFileByPath(res.path);
+        if (res.created) handleRefreshFolder();
+      }
+      return;
+    }
+    handleNewTabWithContent(info.fileName, info.content);
+  }, [folderPath, openFileByPath, handleRefreshFolder, handleNewTabWithContent]);
+
+  const handleRestoreSnapshotContent = useCallback(async (restored: string) => {
+    if (!activeTab) return;
+    if (activeTab.path) {
+      await window.electronAPI?.saveSnapshot?.(activeTab.path, activeTab.content);
+    }
+    handleTabContentChange(activeTab.id, restored);
+  }, [activeTab, handleTabContentChange]);
+
+  const handleAfterWorkspaceReplace = useCallback((changedPaths: string[]) => {
+    const changedSet = new Set(changedPaths.map(p => p.toLowerCase()));
+    tabs.forEach((tab) => {
+      if (tab.path && changedSet.has(tab.path.toLowerCase())) {
+        void handleReloadExternalTab(tab.id);
+      }
+    });
+  }, [tabs, handleReloadExternalTab]);
+
+  const handleOpenQuickCapture = useCallback(() => {
+    void window.electronAPI?.openQuickCapture?.();
   }, []);
 
   const handleCreateWikiNote = useCallback(
@@ -861,6 +979,10 @@ export const App: React.FC = () => {
   const paletteCommands: PaletteCommand[] = React.useMemo(
     () => [
       { id: 'cmd-new', category: '文件', label: '新建文档', shortcut: 'Ctrl+N', onExecute: handleOpenNewDocModal },
+      { id: 'cmd-template', category: '文件', label: '从模板新建笔记...', onExecute: () => setIsTemplatesOpen(true) },
+      { id: 'cmd-daily', category: '文件', label: '打开今日日记 (Daily Note)', onExecute: () => void handleOpenDailyNote() },
+      { id: 'cmd-snapshot', category: '文件', label: '查看本地历史快照...', onExecute: () => setIsSnapshotsOpen(true) },
+      { id: 'cmd-capture', category: '工具', label: '打开全局速记悬浮窗', shortcut: 'Ctrl+Shift+Space', onExecute: handleOpenQuickCapture },
       { id: 'cmd-open', category: '文件', label: '打开文件...', shortcut: 'Ctrl+O', onExecute: handleOpenFile },
       { id: 'cmd-folder', category: '文件', label: '打开知识库文件夹...', shortcut: 'Ctrl+Shift+O', onExecute: handleOpenFolder },
       { id: 'cmd-save', category: '文件', label: '保存当前文档', shortcut: 'Ctrl+S', onExecute: handleSaveFile },
@@ -889,6 +1011,17 @@ export const App: React.FC = () => {
       { id: 'cmd-typewriter', category: '视图', label: '切换打字机模式（光标居中）', onExecute: () => setIsTypewriterMode(prev => !prev) },
       { id: 'cmd-focus', category: '视图', label: '切换专注模式（聚焦当前段落）', onExecute: () => setIsFocusMode(prev => !prev) },
       { id: 'cmd-top', category: '视图', label: '切换窗口置顶显示', shortcut: 'Ctrl+Shift+T', onExecute: handleToggleAlwaysOnTop },
+      { id: 'cmd-zoom-in', category: '视图', label: '放大正文字号 (+10%)', shortcut: 'Ctrl+=', onExecute: () => handleZoomDelta(ZOOM_STEP) },
+      { id: 'cmd-zoom-out', category: '视图', label: '缩小正文字号 (-10%)', shortcut: 'Ctrl+-', onExecute: () => handleZoomDelta(-ZOOM_STEP) },
+      { id: 'cmd-zoom-reset', category: '视图', label: '重置正文字号与排版为默认', onExecute: handleResetEditorPrefs },
+      { id: 'cmd-tab-reopen', category: '文件', label: '重新打开已关闭的标签页', onExecute: () => void handleReopenClosedTab() },
+      { id: 'cmd-tab-close-saved', category: '文件', label: '关闭所有已保存标签页', onExecute: handleCloseSavedTabs },
+      {
+        id: 'cmd-tab-pin',
+        category: '文件',
+        label: activeTab?.pinned ? '取消固定当前标签页' : '固定当前标签页',
+        onExecute: () => activeTab && handleTogglePinTab(activeTab.id),
+      },
       { id: 'cmd-outline', category: '导航', label: '打开侧边栏文档大纲', shortcut: 'Ctrl+Alt+O', onExecute: handleOpenOutline },
       {
         id: 'cmd-search',
@@ -910,6 +1043,21 @@ export const App: React.FC = () => {
           setSidebarTab('links');
         },
       },
+      {
+        id: 'cmd-tags',
+        category: '导航',
+        label: '打开侧栏标签与文档属性面板',
+        onExecute: () => {
+          setSidebarOpen(true);
+          setSidebarTab('tags');
+        },
+      },
+      ...recentFolders.map((fp, i) => ({
+        id: `cmd-recent-ws-${i}`,
+        category: '工作区',
+        label: `切换工作区：${fp.split(/[\\/]/).pop() || fp}`,
+        onExecute: () => void handleSwitchFolder(fp),
+      })),
       { id: 'cmd-graph', category: '工具', label: '打开双链知识图谱 (Knowledge Graph)', onExecute: () => setIsGraphOpen(true) },
       { id: 'cmd-sync', category: '工具', label: '打开 Git / WebDAV 同步中心', onExecute: () => setIsSyncOpen(true) },
       { id: 'cmd-shortcuts', category: '帮助', label: '查看快捷键速查手册', shortcut: 'F1', onExecute: () => setIsShortcutsOpen(true) },
@@ -930,6 +1078,15 @@ export const App: React.FC = () => {
       handleToggleTheme,
       handleSetThemeStyle,
       handleToggleAlwaysOnTop,
+      handleZoomDelta,
+      handleResetEditorPrefs,
+      handleReopenClosedTab,
+      handleCloseSavedTabs,
+      handleTogglePinTab,
+      handleOpenDailyNote,
+      handleOpenQuickCapture,
+      handleSwitchFolder,
+      recentFolders,
       handleOpenOutline,
       handleOpenCheckUpdates,
       handleToggleDevTools,
@@ -960,6 +1117,8 @@ export const App: React.FC = () => {
     onToggleTheme: handleToggleTheme,
     onOpenOutline: handleOpenOutline,
     onToggleAlwaysOnTop: handleToggleAlwaysOnTop,
+    onCycleTab: handleCycleTab,
+    onZoomChange: handleZoomDelta,
   });
 
   if (isInstaller) {
@@ -971,6 +1130,27 @@ export const App: React.FC = () => {
       </div>
     );
   }
+
+  const activeDocPath = activeTab?.path || activeTab?.name;
+  const hasInlineZenExitSlot =
+    isZenMode &&
+    !isStartupResolving &&
+    !!activeTab &&
+    (isDocxFile(activeDocPath) || isTextViewerFile(activeDocPath));
+
+  const renderZenExitButton = (inline = false) => (
+    <button
+      type="button"
+      onClick={() => setIsZenMode(false)}
+      className={`pointer-events-auto flex items-center gap-1.5 px-3 rounded-full bg-white/95 hover:bg-zinc-100 text-sky-700 border border-zinc-300 dark:bg-zinc-800/90 dark:hover:bg-zinc-700 dark:text-sky-400 dark:hover:text-white dark:border-zinc-600 text-xs font-semibold backdrop-blur transition-all hover:scale-105 active:scale-95 whitespace-nowrap cursor-pointer ${
+        inline ? 'py-0.5 shadow-sm' : 'py-1 shadow-lg'
+      }`}
+      title="退出禅模式 (按 ESC 或 F11)"
+    >
+      <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+      <span>退出禅模式 (ESC)</span>
+    </button>
+  );
 
   return (
     <>
@@ -1019,19 +1199,16 @@ export const App: React.FC = () => {
           onOpenPublish={handleOpenPublish}
           onOpenGraph={() => setIsGraphOpen(true)}
           onOpenSyncCenter={() => setIsSyncOpen(true)}
+          onOpenTemplates={() => setIsTemplatesOpen(true)}
+          onOpenDailyNote={() => void handleOpenDailyNote()}
+          onOpenSnapshots={() => setIsSnapshotsOpen(true)}
+          onOpenQuickCapture={handleOpenQuickCapture}
         />
       )}
 
-      {isZenMode && (
+      {isZenMode && !hasInlineZenExitSlot && (
         <div className="fixed top-0 right-5 h-[43px] flex items-center z-50 animate-in fade-in duration-200 pointer-events-none">
-          <button
-            onClick={() => setIsZenMode(false)}
-            className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 hover:bg-zinc-100 text-sky-700 border border-zinc-300 dark:bg-zinc-800/90 dark:hover:bg-zinc-700 dark:text-sky-400 dark:hover:text-white dark:border-zinc-600 shadow-lg text-xs font-semibold backdrop-blur transition-all hover:scale-105 active:scale-95"
-            title="退出禅模式 (按 ESC 或 F11)"
-          >
-            <Minimize2 className="w-3.5 h-3.5" />
-            <span>退出禅模式 (ESC)</span>
-          </button>
+          {renderZenExitButton(false)}
         </div>
       )}
 
@@ -1050,7 +1227,11 @@ export const App: React.FC = () => {
             onRenameItem={handleRenameItem}
             onRefreshFolder={handleRefreshFolder}
             onLoadFolderChildren={handleLoadFolderChildren}
+            onMoveItem={handleMoveItem}
+            recentFolders={recentFolders}
+            onSwitchFolder={handleSwitchFolder}
             onOpenWorkspaceMatch={handleOpenWorkspaceMatch}
+            onAfterWorkspaceReplace={handleAfterWorkspaceReplace}
             markdownContent={activeTab?.content || ''}
             parsedHeadings={
               activeTab && !isDocxFile(activeTab.path || activeTab.name) && !isTextViewerFile(activeTab.path || activeTab.name)
@@ -1076,7 +1257,67 @@ export const App: React.FC = () => {
               onCloseTab={handleCloseTab}
               onNewTab={handleOpenNewDocModal}
               onOpenFile={handleOpenFile}
+              onTogglePinTab={handleTogglePinTab}
+              onReorderTabs={handleReorderTabs}
+              onCloseOtherTabs={handleCloseOtherTabs}
+              onCloseTabsToRight={handleCloseTabsToRight}
+              onCloseSavedTabs={handleCloseSavedTabs}
+              onReopenClosedTab={() => void handleReopenClosedTab()}
+              canReopenClosed={closedTabsCount > 0}
             />
+          )}
+
+          {activeTab && externalChanges[activeTab.id] && (
+            <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-1.5 text-xs bg-amber-500/12 border-b border-amber-500/30 text-amber-800 dark:text-amber-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="truncate">
+                  {externalChanges[activeTab.id] === 'removed'
+                    ? `「${activeTab.name}」已在磁盘上被外部程序删除或移动。`
+                    : activeTab.isDirty
+                      ? `「${activeTab.name}」已被外部程序修改，当前标签含未保存更改。`
+                      : `「${activeTab.name}」已被外部程序修改，是否重新加载最新内容？`}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {externalChanges[activeTab.id] === 'removed' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleKeepExternalRemovedAsDraft(activeTab.id)}
+                      className="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 font-medium cursor-pointer"
+                    >
+                      保留为草稿
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCloseTab(activeTab.id)}
+                      className="px-2 py-0.5 rounded hover:bg-amber-500/20 cursor-pointer"
+                    >
+                      关闭标签
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleReloadExternalTab(activeTab.id)}
+                      className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 font-medium cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>{activeTab.isDirty ? '放弃本地并重载' : '重新加载'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDismissExternalChange(activeTab.id)}
+                      className="px-2 py-0.5 rounded hover:bg-amber-500/20 cursor-pointer"
+                    >
+                      保留本地
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
           )}
 
           <div className="flex-1 relative overflow-hidden min-h-0">
@@ -1155,6 +1396,7 @@ export const App: React.FC = () => {
                     onScrollChange={handleScrollChange}
                     onStatsChange={setStats}
                     onExtractMarkdown={handleCreateMarkdownCopy}
+                    toolbarRightSlot={isZenMode ? renderZenExitButton(true) : undefined}
                   />
                 </Suspense>
               </div>
@@ -1176,6 +1418,7 @@ export const App: React.FC = () => {
                     onChange={handleContentChange}
                     onReloadEncoding={enc => handleReloadTabEncoding(activeTab.id, enc)}
                     onConvertToMarkdown={() => handleConvertTxtToMarkdown(activeTab.id)}
+                    toolbarRightSlot={isZenMode ? renderZenExitButton(true) : undefined}
                   />
                 </Suspense>
               </div>
@@ -1248,6 +1491,10 @@ export const App: React.FC = () => {
           onToggleDevTools={handleToggleDevTools}
           fileKind={getDocumentKind(activeTab?.path || activeTab?.name)}
           textEncoding={activeTab?.encoding || 'utf-8'}
+          editorPrefs={editorPrefs}
+          onChangeEditorPrefs={handleChangeEditorPrefs}
+          onResetEditorPrefs={handleResetEditorPrefs}
+          isPortable={isPortable}
         />
       )}
 
@@ -1380,6 +1627,29 @@ export const App: React.FC = () => {
             onClose={() => setIsSyncOpen(false)}
             folderPath={folderPath}
             onRefreshWorkspace={handleRefreshFolder}
+          />
+        </Suspense>
+      )}
+
+      {isTemplatesOpen && (
+        <Suspense fallback={null}>
+          <TemplatesModal
+            isOpen={isTemplatesOpen}
+            onClose={() => setIsTemplatesOpen(false)}
+            folderPath={folderPath}
+            onCreateFromTemplate={handleNewTabWithContent}
+          />
+        </Suspense>
+      )}
+
+      {isSnapshotsOpen && (
+        <Suspense fallback={null}>
+          <SnapshotModal
+            isOpen={isSnapshotsOpen}
+            onClose={() => setIsSnapshotsOpen(false)}
+            filePath={activeTab?.path}
+            fileName={activeTab?.name || '未命名.md'}
+            onRestoreContent={(content) => void handleRestoreSnapshotContent(content)}
           />
         </Suspense>
       )}

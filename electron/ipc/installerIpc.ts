@@ -217,6 +217,12 @@ Set-ItemProperty -Path $reg -Name 'NoRepair' -Value 1 -Type DWord;
         const txtFileIconPath = fs.existsSync(path.join(targetDir, 'resources', 'txt-file-icon.ico'))
           ? path.join(targetDir, 'resources', 'txt-file-icon.ico')
           : fileIconPath;
+        const docxFileIconPath = fs.existsSync(path.join(targetDir, 'resources', 'docx-file-icon.ico'))
+          ? path.join(targetDir, 'resources', 'docx-file-icon.ico')
+          : fileIconPath;
+        const jsonFileIconPath = fs.existsSync(path.join(targetDir, 'resources', 'json-file-icon.ico'))
+          ? path.join(targetDir, 'resources', 'json-file-icon.ico')
+          : fileIconPath;
         const psAssoc = `
 $appKey = 'HKCU:\\Software\\Classes\\Applications\\MarkForge.exe';
 if (-not (Test-Path $appKey)) { New-Item -Path $appKey -Force | Out-Null };
@@ -282,7 +288,7 @@ if (-not (Test-Path $jsonProgKey)) { New-Item -Path $jsonProgKey -Force | Out-Nu
 Set-ItemProperty -Path $jsonProgKey -Name '(Default)' -Value 'JSON 文档';
 $jsonProgIcon = Join-Path $jsonProgKey 'DefaultIcon';
 if (-not (Test-Path $jsonProgIcon)) { New-Item -Path $jsonProgIcon -Force | Out-Null };
-Set-ItemProperty -Path $jsonProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+Set-ItemProperty -Path $jsonProgIcon -Name '(Default)' -Value ('"' + '${jsonFileIconPath.replace(/'/g, "''")}' + '",0');
 $jsonProgCmd = Join-Path $jsonProgKey 'shell\\open\\command';
 if (-not (Test-Path $jsonProgCmd)) { New-Item -Path $jsonProgCmd -Force | Out-Null };
 Set-ItemProperty -Path $jsonProgCmd -Name '(Default)' -Value ('"' + '${targetExe.replace(/'/g, "''")}' + '" "%1"');
@@ -295,7 +301,7 @@ if (-not (Test-Path $docxProgKey)) { New-Item -Path $docxProgKey -Force | Out-Nu
 Set-ItemProperty -Path $docxProgKey -Name '(Default)' -Value 'Word 文档 (只读预览)';
 $docxProgIcon = Join-Path $docxProgKey 'DefaultIcon';
 if (-not (Test-Path $docxProgIcon)) { New-Item -Path $docxProgIcon -Force | Out-Null };
-Set-ItemProperty -Path $docxProgIcon -Name '(Default)' -Value ('"' + '${txtFileIconPath.replace(/'/g, "''")}' + '",0');
+Set-ItemProperty -Path $docxProgIcon -Name '(Default)' -Value ('"' + '${docxFileIconPath.replace(/'/g, "''")}' + '",0');
 $docxProgCmd = Join-Path $docxProgKey 'shell\\open\\command';
 if (-not (Test-Path $docxProgCmd)) { New-Item -Path $docxProgCmd -Force | Out-Null };
 Set-ItemProperty -Path $docxProgCmd -Name '(Default)' -Value ('"' + '${targetExe.replace(/'/g, "''")}' + '" "%1"');

@@ -4,6 +4,8 @@
  * @module docx-viewer
  */
 
+import type { ReactNode } from 'react';
+
 export type DocxViewerTheme = 'light' | 'dark';
 
 export type DocxPaperTone = 'paper' | 'eye-care';
@@ -58,6 +60,8 @@ export interface DocxViewerProps {
   onHeadingsChange?: (headings: DocxHeadingItem[]) => void;
   /** 可选：将只读预览内容提取为新建 Markdown 文档副本（不修改原 .docx） */
   onExtractMarkdown?: (markdown: string, suggestedTitle: string) => void;
+  /** 可选：注入工具栏最右侧的附加操作节点（如宿主禅模式退出按钮） */
+  toolbarRightSlot?: ReactNode;
   /** 外部容器附加样式类名 */
   className?: string;
 }

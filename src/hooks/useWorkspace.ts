@@ -110,6 +110,42 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
     }
   }, [setSidebarOpen]);
 
+  const handleSwitchFolder = useCallback(async (dirPath: string) => {
+    if (!dirPath || !window.electronAPI?.readDir) return;
+    try {
+      const tree = await window.electronAPI.readDir(dirPath);
+      if (tree) {
+        setFolderPath(dirPath);
+        setFileTree(tree);
+        setSidebarOpen(true);
+      }
+    } catch (err) {
+      console.error('Switch folder failed:', err);
+    }
+  }, [setSidebarOpen]);
+
+  const handleMoveItem = useCallback(async (srcPath: string, destDir: string) => {
+    if (!window.electronAPI?.moveItem) return;
+    const res = await window.electronAPI.moveItem(srcPath, destDir);
+    if (!res?.ok || !res.newPath) {
+      if (res?.error && res.error !== '已在当前目录中') {
+        alert(res.error);
+      }
+      return;
+    }
+    const movedPath = res.newPath;
+    setTabs(prev =>
+      prev.map(t => {
+        if (!t.path || !isSameOrChildPath(t.path, srcPath)) return t;
+        return {
+          ...t,
+          path: remapPathPrefix(t.path, srcPath, movedPath),
+        };
+      })
+    );
+    await handleRefreshFolder();
+  }, [handleRefreshFolder, setTabs]);
+
   const handleOpenFileFromTree = useCallback(
     async (filePath: string, _fileName?: string) => {
       if (IMAGE_EXT_RE.test(filePath)) {
@@ -236,6 +272,8 @@ export function useWorkspace({ openFileByPath, onPreviewImage, setTabs, setSideb
     handleRefreshFolder,
     handleLoadFolderChildren,
     handleOpenFolder,
+    handleSwitchFolder,
+    handleMoveItem,
     handleOpenFileFromTree,
     handleCreateFileInFolder,
     handleOpenNewDocModal,

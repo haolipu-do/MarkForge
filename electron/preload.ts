@@ -9,6 +9,7 @@ export interface FileItem {
   name: string;
   path: string;
   isDirectory: boolean;
+  mtimeMs?: number;
   children?: FileItem[];
 }
 
@@ -140,7 +141,15 @@ export interface ElectronAPI {
   createDirectory: (dirPath: string, folderName: string) => Promise<string | null>;
   deleteItem: (itemPath: string) => Promise<boolean>;
   renameItem: (oldPath: string, newName: string) => Promise<string | null>;
+  moveItem: (srcPath: string, destDir: string) => Promise<{ ok: boolean; newPath?: string; error?: string }>;
   readDir: (dirPath: string) => Promise<FileItem[]>;
+  listTemplates: (dirPath: string) => Promise<Array<{ name: string; fileName: string; content: string; path: string }>>;
+  ensureDailyNote: (baseDir: string, relDir: string, fileName: string, initialContent: string) => Promise<{ path: string; name: string; created: boolean }>;
+  saveSnapshot: (filePath: string, content: string) => Promise<{ skipped: boolean; id?: string; count: number } | null>;
+  listSnapshots: (filePath: string) => Promise<Array<{ id: string; createdAt: number; chars: number; hash: string }>>;
+  readSnapshot: (filePath: string, snapshotId: string) => Promise<string | null>;
+  scanWorkspaceTags: (dirPath: string) => Promise<Array<{ tag: string; count: number; files: Array<{ path: string; name: string; relPath: string }> }>>;
+  openQuickCapture: () => Promise<void>;
   setWorkspaceContext: (payload: { docPath?: string | null; workspacePath?: string | null }) => Promise<void>;
   saveAsset: (payload: {
     docPath?: string | null;
@@ -152,8 +161,25 @@ export interface ElectronAPI {
   searchWorkspace: (
     dirPath: string,
     query: string,
-    options?: { caseSensitive?: boolean; maxResults?: number }
-  ) => Promise<WorkspaceSearchResult>;
+    options?: {
+      caseSensitive?: boolean;
+      useRegex?: boolean;
+      wholeWord?: boolean;
+      extFilter?: 'all' | 'md' | 'txt';
+      maxResults?: number;
+    }
+  ) => Promise<WorkspaceSearchResult & { error?: string }>;
+  replaceInWorkspace: (
+    dirPath: string,
+    query: string,
+    replacement: string,
+    options?: {
+      caseSensitive?: boolean;
+      useRegex?: boolean;
+      wholeWord?: boolean;
+      extFilter?: 'all' | 'md' | 'txt';
+    }
+  ) => Promise<{ ok: boolean; filesChanged: number; totalReplaced: number; changedPaths?: string[]; error?: string }>;
 
   // 导出功能
   exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) => Promise<string | null>;
@@ -180,6 +206,9 @@ export interface ElectronAPI {
   openExternal: (url: string) => Promise<boolean>;
   getInitialFile: () => Promise<string | null>;
   getInitialFileData: () => Promise<InitialFileData | null>;
+  getPortableInfo: () => Promise<{ isPortable: boolean; dataDir: string }>;
+  syncWatchedFiles: (filePaths: string[]) => Promise<number>;
+  onExternalFileChanged: (callback: (payload: { path: string; event: 'change' | 'removed' }) => void) => () => void;
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => () => void;
 
   // 软件更新（GitHub Releases）
@@ -250,7 +279,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createDirectory: (dirPath: string, folderName: string) => ipcRenderer.invoke('folder:create', dirPath, folderName),
   deleteItem: (itemPath: string) => ipcRenderer.invoke('item:delete', itemPath),
   renameItem: (oldPath: string, newName: string) => ipcRenderer.invoke('item:rename', oldPath, newName),
+  moveItem: (srcPath: string, destDir: string) => ipcRenderer.invoke('item:move', srcPath, destDir),
   readDir: (dirPath: string) => ipcRenderer.invoke('folder:read', dirPath),
+  listTemplates: (dirPath: string) => ipcRenderer.invoke('workspace:listTemplates', dirPath),
+  ensureDailyNote: (baseDir: string, relDir: string, fileName: string, initialContent: string) =>
+    ipcRenderer.invoke('workspace:ensureDailyNote', baseDir, relDir, fileName, initialContent),
+  saveSnapshot: (filePath: string, content: string) => ipcRenderer.invoke('snapshot:save', filePath, content),
+  listSnapshots: (filePath: string) => ipcRenderer.invoke('snapshot:list', filePath),
+  readSnapshot: (filePath: string, snapshotId: string) => ipcRenderer.invoke('snapshot:read', filePath, snapshotId),
+  scanWorkspaceTags: (dirPath: string) => ipcRenderer.invoke('workspace:scanTags', dirPath),
+  openQuickCapture: () => ipcRenderer.invoke('capture:open'),
   setWorkspaceContext: (payload: { docPath?: string | null; workspacePath?: string | null }) =>
     ipcRenderer.invoke('workspace:setContext', payload),
   saveAsset: (payload: {
@@ -264,8 +302,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
   searchWorkspace: (
     dirPath: string,
     query: string,
-    options?: { caseSensitive?: boolean; maxResults?: number }
+    options?: {
+      caseSensitive?: boolean;
+      useRegex?: boolean;
+      wholeWord?: boolean;
+      extFilter?: 'all' | 'md' | 'txt';
+      maxResults?: number;
+    }
   ) => ipcRenderer.invoke('workspace:search', dirPath, query, options),
+  replaceInWorkspace: (
+    dirPath: string,
+    query: string,
+    replacement: string,
+    options?: {
+      caseSensitive?: boolean;
+      useRegex?: boolean;
+      wholeWord?: boolean;
+      extFilter?: 'all' | 'md' | 'txt';
+    }
+  ) => ipcRenderer.invoke('workspace:replace', dirPath, query, replacement, options),
 
   exportPDF: (title: string, options?: { htmlContent?: string; theme?: 'light' | 'dark'; baseHref?: string }) =>
     ipcRenderer.invoke('export:pdf', title, options),
@@ -293,6 +348,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal: (url: string) => ipcRenderer.invoke('system:openExternal', url),
   getInitialFile: () => ipcRenderer.invoke('app:getInitialFile'),
   getInitialFileData: () => ipcRenderer.invoke('app:getInitialFileData'),
+  getPortableInfo: () => ipcRenderer.invoke('app:getPortableInfo'),
+  syncWatchedFiles: (filePaths: string[]) => ipcRenderer.invoke('file:syncWatched', filePaths),
+  onExternalFileChanged: (callback: (payload: { path: string; event: 'change' | 'removed' }) => void) => {
+    const listener = (_event: any, payload: { path: string; event: 'change' | 'removed' }) => callback(payload);
+    ipcRenderer.on('file:externalChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('file:externalChanged', listener);
+    };
+  },
   onFileOpenedFromSystem: (callback: (filePath: string) => void) => {
     const listener = (_event: any, filePath: string) => callback(filePath);
     ipcRenderer.on('file:opened-from-system', listener);

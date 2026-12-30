@@ -68,7 +68,18 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   const [tabs, setTabs] = useState<TabItem[]>(() => (deferInitialTab ? [] : [createWelcomeTab()]));
   const [activeTabId, setActiveTabId] = useState<string>(() => (deferInitialTab ? '' : 'tab-welcome'));
   const [pendingClose, setPendingClose] = useState<{ type: 'tab' | 'app'; tabId: string } | null>(null);
+  const [closedTabsCount, setClosedTabsCount] = useState(0);
+  const [externalChanges, setExternalChanges] = useState<Record<string, 'change' | 'removed'>>({});
   const scrollPositionsRef = useRef<Record<string, number>>({});
+  const closedTabsRef = useRef<TabItem[]>([]);
+  const tabsRef = useRef<TabItem[]>(tabs);
+  tabsRef.current = tabs;
+
+  const pushClosedTab = useCallback((tab: TabItem) => {
+    const next = [tab, ...closedTabsRef.current.filter(t => t.id !== tab.id && (!tab.path || t.path !== tab.path))].slice(0, 15);
+    closedTabsRef.current = next;
+    setClosedTabsCount(next.length);
+  }, []);
 
   const onRefreshFolderRef = useRef(onRefreshFolder);
   onRefreshFolderRef.current = onRefreshFolder;
@@ -87,6 +98,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
         const latestContent = getLatestTabContent(activeTab);
         const formatted = applyLineEnding(latestContent, lineEnding);
         await window.electronAPI?.writeFile(activeTab.path!, formatted);
+        void window.electronAPI?.saveSnapshot?.(activeTab.path!, latestContent);
         setTabs(prev =>
           prev.map(t =>
             t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false, encoding: 'utf-8' } : t
@@ -130,6 +142,16 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
   }, []);
 
   const doCloseTab = useCallback((id: string) => {
+    const closing = tabsRef.current.find(t => t.id === id);
+    if (closing) {
+      pushClosedTab(closing);
+      setExternalChanges(prev => {
+        if (!prev[id]) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }
     setTabs(prev => {
       const filtered = prev.filter(t => t.id !== id);
       if (filtered.length === 0) {
@@ -144,7 +166,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
       }
       return filtered;
     });
-  }, [activeTabId]);
+  }, [activeTabId, pushClosedTab]);
 
   const handleCloseTab = useCallback((id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -159,6 +181,142 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
 
     doCloseTab(id);
   }, [tabs, doCloseTab]);
+
+  const handleTogglePinTab = useCallback((id: string) => {
+    setTabs(prev => {
+      const toggled = prev.map(t => (t.id === id ? { ...t, pinned: !t.pinned } : t));
+      const pinned = toggled.filter(t => t.pinned);
+      const unpinned = toggled.filter(t => !t.pinned);
+      return [...pinned, ...unpinned];
+    });
+  }, []);
+
+  const handleReorderTabs = useCallback((fromId: string, toId: string) => {
+    if (!fromId || !toId || fromId === toId) return;
+    setTabs(prev => {
+      const fromIdx = prev.findIndex(t => t.id === fromId);
+      const toIdx = prev.findIndex(t => t.id === toId);
+      if (fromIdx < 0 || toIdx < 0) return prev;
+      const fromTab = prev[fromIdx];
+      const toTab = prev[toIdx];
+      // 保持固定标签页始终位于左侧分组
+      if (Boolean(fromTab.pinned) !== Boolean(toTab.pinned)) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  }, []);
+
+  const handleCloseOtherTabs = useCallback((keepId: string) => {
+    const prev = tabsRef.current;
+    const closable = prev.filter(t => t.id !== keepId && !t.pinned && !t.isDirty);
+    if (closable.length === 0) return;
+    closable.forEach(pushClosedTab);
+    const removeSet = new Set(closable.map(t => t.id));
+    const filtered = prev.filter(t => !removeSet.has(t.id));
+    setTabs(filtered);
+    setExternalChanges(ec => {
+      let changed = false;
+      const next = { ...ec };
+      removeSet.forEach(id => {
+        if (next[id]) { delete next[id]; changed = true; }
+      });
+      return changed ? next : ec;
+    });
+    if (!filtered.some(t => t.id === activeTabId)) {
+      const nextActive = filtered.find(t => t.id === keepId) || filtered[0];
+      setActiveTabId(nextActive ? nextActive.id : '');
+    }
+  }, [activeTabId, pushClosedTab]);
+
+  const handleCloseTabsToRight = useCallback((pivotId: string) => {
+    const prev = tabsRef.current;
+    const idx = prev.findIndex(t => t.id === pivotId);
+    if (idx < 0) return;
+    const closable = prev.slice(idx + 1).filter(t => !t.pinned && !t.isDirty);
+    if (closable.length === 0) return;
+    closable.forEach(pushClosedTab);
+    const removeSet = new Set(closable.map(t => t.id));
+    const filtered = prev.filter(t => !removeSet.has(t.id));
+    setTabs(filtered);
+    setExternalChanges(ec => {
+      let changed = false;
+      const next = { ...ec };
+      removeSet.forEach(id => {
+        if (next[id]) { delete next[id]; changed = true; }
+      });
+      return changed ? next : ec;
+    });
+    if (!filtered.some(t => t.id === activeTabId)) {
+      setActiveTabId(filtered[Math.min(idx, filtered.length - 1)]?.id || '');
+    }
+  }, [activeTabId, pushClosedTab]);
+
+  const handleCloseSavedTabs = useCallback(() => {
+    const prev = tabsRef.current;
+    const closable = prev.filter(t => !t.pinned && !t.isDirty);
+    if (closable.length === 0) return;
+    closable.forEach(pushClosedTab);
+    const removeSet = new Set(closable.map(t => t.id));
+    const filtered = prev.filter(t => !removeSet.has(t.id));
+    setTabs(filtered);
+    setExternalChanges(ec => {
+      let changed = false;
+      const next = { ...ec };
+      removeSet.forEach(id => {
+        if (next[id]) { delete next[id]; changed = true; }
+      });
+      return changed ? next : ec;
+    });
+    if (!filtered.some(t => t.id === activeTabId)) {
+      setActiveTabId(filtered[0]?.id || '');
+    }
+  }, [activeTabId, pushClosedTab]);
+
+  const handleReopenClosedTab = useCallback(async () => {
+    const last = closedTabsRef.current.shift();
+    setClosedTabsCount(closedTabsRef.current.length);
+    if (!last) return;
+
+    const alreadyOpen = tabsRef.current.find(
+      t => t.id === last.id || (last.path && t.path && t.path.toLowerCase() === last.path.toLowerCase())
+    );
+    if (alreadyOpen) {
+      setActiveTabId(alreadyOpen.id);
+      return;
+    }
+
+    let restoredTab: TabItem = { ...last, isDirty: last.path ? false : Boolean(last.isDirty) };
+    if (last.path && !isDocxFile(last.path)) {
+      try {
+        if (isTextViewerFile(last.path) && window.electronAPI?.readFileWithEncoding) {
+          const decoded = await window.electronAPI.readFileWithEncoding(last.path);
+          restoredTab = { ...restoredTab, content: decoded.content, encoding: decoded.encoding, isDirty: false };
+        } else {
+          const disk = await window.electronAPI?.readFile(last.path);
+          if (typeof disk === 'string') {
+            restoredTab = { ...restoredTab, content: disk, isDirty: false };
+          }
+        }
+      } catch {
+        // 磁盘文件已不存在时保留内存快照作为未保存草稿
+        restoredTab = { ...restoredTab, path: undefined, isDirty: true };
+      }
+    }
+
+    setTabs(prev => [...prev, restoredTab]);
+    setActiveTabId(restoredTab.id);
+  }, []);
+
+  const handleCycleTab = useCallback((delta: 1 | -1) => {
+    const list = tabsRef.current;
+    if (list.length <= 1) return;
+    const idx = list.findIndex(t => t.id === activeTabId);
+    const currentIdx = idx >= 0 ? idx : 0;
+    const nextIdx = (currentIdx + delta + list.length) % list.length;
+    setActiveTabId(list[nextIdx].id);
+  }, [activeTabId]);
 
   const handleNewTab = useCallback((customFileName?: string) => {
     setTabs(prev => {
@@ -213,6 +371,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     const formatted = applyLineEnding(latestContent, lineEnding);
     const res = await window.electronAPI?.saveFileAs(activeTab.name, formatted);
     if (res) {
+      void window.electronAPI?.saveSnapshot?.(res.path, latestContent);
       setTabs(prev =>
         prev.map(t =>
           t.id === activeTab.id
@@ -225,6 +384,18 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     }
   }, [activeTab, lineEnding]);
 
+  const handleNewTabWithContent = useCallback((fileName: string, content: string) => {
+    const newTab: TabItem = {
+      id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: fileName,
+      content,
+      isDirty: true,
+      encoding: 'utf-8',
+    };
+    setTabs(prev => [...prev, newTab]);
+    setActiveTabId(newTab.id);
+  }, []);
+
   const handleSaveFile = useCallback(async () => {
     if (!activeTab || isDocxFile(activeTab.path || activeTab.name)) return;
     const latestContent = getLatestTabContent(activeTab);
@@ -232,6 +403,7 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     if (activeTab.path) {
       const formatted = applyLineEnding(latestContent, lineEnding);
       await window.electronAPI?.writeFile(activeTab.path, formatted);
+      void window.electronAPI?.saveSnapshot?.(activeTab.path, latestContent);
       setTabs(prev =>
         prev.map(t =>
           t.id === activeTab.id ? { ...t, content: latestContent, isDirty: false, encoding: 'utf-8' } : t
@@ -363,6 +535,91 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
       cleanup?.();
     };
   }, [openFileByPath]);
+
+  // 同步当前已打开的磁盘文件路径至主进程 fs.watch 监听器
+  const watchedPathsKey = tabs
+    .map(t => t.path || '')
+    .filter(Boolean)
+    .sort()
+    .join('|');
+
+  useEffect(() => {
+    if (!window.electronAPI?.syncWatchedFiles) return;
+    const paths = tabsRef.current.map(t => t.path).filter((p): p is string => Boolean(p));
+    void window.electronAPI.syncWatchedFiles(paths);
+  }, [watchedPathsKey]);
+
+  // 接收主进程推送的外部文件修改 / 删除事件
+  useEffect(() => {
+    const cleanup = window.electronAPI?.onExternalFileChanged?.(({ path: changedPath, event }) => {
+      const norm = changedPath.toLowerCase();
+      const matched = tabsRef.current.filter(t => t.path && t.path.toLowerCase() === norm);
+      if (matched.length === 0) return;
+      setExternalChanges(prev => {
+        const next = { ...prev };
+        for (const tab of matched) {
+          next[tab.id] = event;
+        }
+        return next;
+      });
+    });
+    return () => cleanup?.();
+  }, []);
+
+  const handleDismissExternalChange = useCallback((tabId: string) => {
+    setExternalChanges(prev => {
+      if (!prev[tabId]) return prev;
+      const next = { ...prev };
+      delete next[tabId];
+      return next;
+    });
+  }, []);
+
+  const handleReloadExternalTab = useCallback(async (tabId: string) => {
+    const target = tabsRef.current.find(t => t.id === tabId);
+    if (!target?.path) {
+      handleDismissExternalChange(tabId);
+      return;
+    }
+    try {
+      if (isDocxFile(target.path)) {
+        handleDismissExternalChange(tabId);
+        return;
+      }
+      if (isTextViewerFile(target.path) && window.electronAPI?.readFileWithEncoding) {
+        const decoded = await window.electronAPI.readFileWithEncoding(target.path, target.encoding);
+        if (decoded && typeof decoded.content === 'string') {
+          onLineEndingDetected?.(detectLineEnding(decoded.content));
+          setTabs(prev =>
+            prev.map(t =>
+              t.id === tabId ? { ...t, content: decoded.content, isDirty: false, encoding: decoded.encoding } : t
+            )
+          );
+        }
+      } else {
+        const diskContent = await window.electronAPI?.readFile(target.path);
+        if (typeof diskContent === 'string') {
+          onLineEndingDetected?.(detectLineEnding(diskContent));
+          setTabs(prev =>
+            prev.map(t =>
+              t.id === tabId ? { ...t, content: diskContent, isDirty: false } : t
+            )
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Reload external file failed:', err);
+    } finally {
+      handleDismissExternalChange(tabId);
+    }
+  }, [handleDismissExternalChange, onLineEndingDetected]);
+
+  const handleKeepExternalRemovedAsDraft = useCallback((tabId: string) => {
+    setTabs(prev =>
+      prev.map(t => (t.id === tabId ? { ...t, path: undefined, isDirty: true } : t))
+    );
+    handleDismissExternalChange(tabId);
+  }, [handleDismissExternalChange]);
 
   const handleTryCloseApp = useCallback(() => {
     const dirtyTab = tabs.find(t => t.isDirty);
@@ -539,7 +796,20 @@ export function useTabs({ deferInitialTab = false, onRefreshFolder, lineEnding =
     handleTabContentChange,
     handleSelectTab,
     handleCloseTab,
+    handleTogglePinTab,
+    handleReorderTabs,
+    handleCloseOtherTabs,
+    handleCloseTabsToRight,
+    handleCloseSavedTabs,
+    handleReopenClosedTab,
+    handleCycleTab,
+    closedTabsCount,
+    externalChanges,
+    handleDismissExternalChange,
+    handleReloadExternalTab,
+    handleKeepExternalRemovedAsDraft,
     handleNewTab,
+    handleNewTabWithContent,
     handleOpenFile,
     handleSaveFile,
     handleSaveFileAs,

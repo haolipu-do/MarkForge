@@ -1,6 +1,6 @@
 {
   "name": "markforge",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "MarkForge",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -117,6 +117,22 @@
       {
         "from": "resources/txt-file-icon.png",
         "to": "txt-file-icon.png"
+      },
+      {
+        "from": "resources/docx-file-icon.ico",
+        "to": "docx-file-icon.ico"
+      },
+      {
+        "from": "resources/docx-file-icon.png",
+        "to": "docx-file-icon.png"
+      },
+      {
+        "from": "resources/json-file-icon.ico",
+        "to": "json-file-icon.ico"
+      },
+      {
+        "from": "resources/json-file-icon.png",
+        "to": "json-file-icon.png"
       }
     ],
     "win": {

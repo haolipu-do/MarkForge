@@ -63,6 +63,10 @@ export interface HeaderMenuBarProps {
   onOpenPublish?: (tab: 'rich' | 'cards') => void;
   onOpenGraph?: () => void;
   onOpenSyncCenter?: () => void;
+  onOpenTemplates?: () => void;
+  onOpenDailyNote?: () => void;
+  onOpenSnapshots?: () => void;
+  onOpenQuickCapture?: () => void;
 }
 
 interface MenuEntry {
@@ -117,6 +121,8 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
       width: 'w-52',
       items: [
         { icon: <FileText className="w-3.5 h-3.5 text-sky-400" />, label: '新建文档', shortcut: 'Ctrl+N', onSelect: props.onNewFile },
+        { icon: <Sparkles className="w-3.5 h-3.5 text-amber-400" />, label: '从模板新建笔记...', onSelect: props.onOpenTemplates },
+        { icon: <FileText className="w-3.5 h-3.5 text-emerald-400" />, label: '打开今日日记 (Daily Note)', onSelect: props.onOpenDailyNote },
         { icon: <FileText className="w-3.5 h-3.5 text-emerald-400" />, label: '打开文件...', shortcut: 'Ctrl+O', onSelect: props.onOpenFile },
         { icon: <FolderOpen className="w-3.5 h-3.5 text-amber-400" />, label: '打开文件夹...', shortcut: 'Ctrl+Shift+O', onSelect: props.onOpenFolder },
         { icon: <Search className="w-3.5 h-3.5 text-purple-400" />, label: '快速打开...', shortcut: 'Ctrl+P', onSelect: props.onQuickOpen },
@@ -125,6 +131,8 @@ export const HeaderMenuBar: React.FC<HeaderMenuBarProps> = (props) => {
         { icon: <Save className="w-3.5 h-3.5 text-purple-400" />, label: '另存为...', shortcut: 'Ctrl+Shift+S', onSelect: props.onSaveFileAs },
         { icon: <FolderOpen className="w-3.5 h-3.5 text-indigo-400" />, label: '在资源管理器中显示', onSelect: props.onRevealInExplorer },
         { type: 'separator' },
+        { icon: <FileCode className="w-3.5 h-3.5 text-emerald-400" />, label: '本地历史快照...', onSelect: props.onOpenSnapshots },
+        { icon: <Sparkles className="w-3.5 h-3.5 text-sky-400" />, label: '全局速记悬浮窗', shortcut: 'Ctrl+Shift+Space', onSelect: props.onOpenQuickCapture },
         { icon: <Cloud className="w-3.5 h-3.5 text-sky-400" />, label: 'Git / WebDAV 同步中心...', onSelect: props.onOpenSyncCenter },
       ],
     },

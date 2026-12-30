@@ -509,3 +509,21 @@ html[data-mf-style] .mf-slide-canvas.vditor-reset {
     contain-intrinsic-size: auto !important;
   }
 }
+
+/* 可选阅读宽度预设（通过水平 padding 实现居中，保持滚动条与覆盖层坐标精准对齐） */
+@media not print {
+  html[data-mf-width="compact"] .vditor-reset {
+    padding-left: max(36px, calc((100% - 760px) / 2)) !important;
+    padding-right: max(36px, calc((100% - 760px) / 2)) !important;
+  }
+
+  html[data-mf-width="standard"] .vditor-reset {
+    padding-left: max(36px, calc((100% - 920px) / 2)) !important;
+    padding-right: max(36px, calc((100% - 920px) / 2)) !important;
+  }
+
+  html[data-mf-width="wide"] .vditor-reset {
+    padding-left: max(36px, calc((100% - 1180px) / 2)) !important;
+    padding-right: max(36px, calc((100% - 1180px) / 2)) !important;
+  }
+}

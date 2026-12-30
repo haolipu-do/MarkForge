@@ -9,7 +9,12 @@ import { TableGridPicker } from './TableGridPicker';
 import { TableToolbarPopover } from './TableToolbarPopover';
 import { ContextMenu } from './ContextMenu';
 import { EditorFindBar } from './EditorFindBar';
-import { SlashInsertMenu } from './editor/SlashInsertMenu';
+import {
+  SlashInsertMenu,
+  SlashCommandPopover,
+  filterSlashItems,
+  type SlashItem,
+} from './editor/SlashInsertMenu';
 import { CodeLangPickerPopover, CodeLangPickerState } from './editor/CodeLangPickerPopover';
 import { LinkHoverTooltip, HoverLinkTooltipState } from './editor/LinkHoverTooltip';
 import { TableQuickPill } from './editor/TableQuickPill';
@@ -187,6 +192,14 @@ export const Editor: React.FC<EditorProps> = ({
   }>({ isOpen: false, position: null, query: '', activeIndex: 0 });
   const wikiMenuRef = useRef(wikiMenu);
   wikiMenuRef.current = wikiMenu;
+  const [slashCmdMenu, setSlashCmdMenu] = useState<{
+    isOpen: boolean;
+    position: { top: number; left: number } | null;
+    query: string;
+    activeIndex: number;
+  }>({ isOpen: false, position: null, query: '', activeIndex: 0 });
+  const slashCmdMenuRef = useRef(slashCmdMenu);
+  slashCmdMenuRef.current = slashCmdMenu;
   const isInternalChange = useRef(false);
   const lastEmittedValueRef = useRef<string | null>(null);
   const tableCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -651,6 +664,7 @@ export const Editor: React.FC<EditorProps> = ({
             const latest = pendingVal;
             pendingVal = null;
             lastEmittedValueRef.current = latest;
+            lastMountedValueRef.current = latest;
             onChange(latest);
           }
           setTimeout(() => {
@@ -711,6 +725,7 @@ export const Editor: React.FC<EditorProps> = ({
     }
     const currentVal = vditorInstance.current.getValue();
     lastMountedValueRef.current = value || '';
+    lastEmittedValueRef.current = value || '';
     if (currentVal !== value) {
       vditorInstance.current.setValue(value || '');
       requestAnimationFrame(() => analyzeContent(value || ''));
@@ -761,6 +776,7 @@ export const Editor: React.FC<EditorProps> = ({
       setShowSlashMenu(false);
       setCodeLangPicker(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
       setWikiMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+      setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
     }
   }, [isActive, isReady, analyzeContent, getActiveEditorReset]);
 
@@ -1916,6 +1932,89 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
+    // 特殊图表块（Mermaid 等）交互保护：
+    // 单击预览图仅拦截 Vditor 默认的展开 + scrollCenter 跳转，防止阅读时突然跳走丢失位置；
+    // 双击预览图时在保持当前阅读锚点的前提下原地展开源码编辑。
+    const findSpecialChartPreview = (target: EventTarget | null): {
+      previewEl: HTMLElement;
+      blockEl: HTMLElement;
+    } | null => {
+      if (!(target instanceof Element)) return null;
+      if (target.closest('.vditor-copy, .vditor-panel, .vditor-toolbar, [data-type="code-block-info"]')) {
+        return null;
+      }
+      const previewEl = target.closest('.vditor-ir__preview, .vditor-wysiwyg__preview') as HTMLElement | null;
+      if (!previewEl) return null;
+      const blockEl = previewEl.closest('[data-type="code-block"]') as HTMLElement | null;
+      if (!blockEl || !editorContainer.contains(blockEl)) return null;
+      if (!blockEl.classList.contains('mf-code-special')) return null;
+      return { previewEl, blockEl };
+    };
+
+    const handleSpecialChartClick = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      if (!findSpecialChartPreview(e.target)) return;
+      e.stopPropagation();
+    };
+
+    const handleSpecialChartDblClick = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const found = findSpecialChartPreview(e.target);
+      if (!found) return;
+      const { blockEl } = found;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const resetEl = blockEl.closest('.vditor-reset') as HTMLElement | null;
+      const beforeScrollTop = resetEl ? resetEl.scrollTop : 0;
+      const beforeRectTop = blockEl.getBoundingClientRect().top;
+      const resetRectTop = resetEl ? resetEl.getBoundingClientRect().top : 0;
+
+      const isWysiwyg = blockEl.classList.contains('vditor-wysiwyg__block');
+      let targetCode: HTMLElement | null = null;
+      if (isWysiwyg) {
+        const preEl = blockEl.querySelector(':scope > pre:first-child') as HTMLElement | null;
+        if (preEl) {
+          preEl.style.display = 'block';
+          targetCode = preEl.querySelector('code');
+        }
+      } else {
+        const irRoot = blockEl.closest('.vditor-ir');
+        irRoot?.querySelectorAll('.vditor-ir__node--expand').forEach((node) => {
+          if (node !== blockEl) node.classList.remove('vditor-ir__node--expand');
+        });
+        blockEl.classList.add('vditor-ir__node--expand');
+        targetCode = blockEl.querySelector(':scope > pre.vditor-ir__marker--pre > code');
+      }
+
+      if (targetCode) {
+        const sel = window.getSelection();
+        if (sel) {
+          const range = document.createRange();
+          range.selectNodeContents(targetCode);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        try {
+          (targetCode.closest('[contenteditable="true"]') as HTMLElement | null)?.focus({ preventScroll: true });
+        } catch {
+          // 忽略不支持 preventScroll 的旧环境
+        }
+      }
+
+      if (resetEl) {
+        const desiredTop =
+          beforeRectTop >= resetRectTop
+            ? beforeScrollTop
+            : Math.max(0, beforeScrollTop + (beforeRectTop - resetRectTop) - 24);
+        resetEl.scrollTop = desiredTop;
+        requestAnimationFrame(() => {
+          resetEl.scrollTop = desiredTop;
+        });
+      }
+    };
+
     // 当 Vditor 重绘 DOM 节点时仅对新增节点增量同步图片 alt 缩放尺寸与表格列宽元数据，避免 50万+ 字符文档全量扫描
     let imgSyncRaf: number | null = null;
     const pendingSyncRoots = new Set<HTMLElement>();
@@ -2082,14 +2181,134 @@ export const Editor: React.FC<EditorProps> = ({
       }
     };
 
-    const handleKeyUpForWiki = () => {
-      requestAnimationFrame(checkWikiTrigger);
+    const checkSlashCmdTrigger = () => {
+      if (currentModeRef.current === 'source') {
+        setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) {
+        setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node.nodeType !== Node.TEXT_NODE || !editorContainer.contains(node)) {
+        setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const el = node.parentElement;
+      // 注意：Vditor 的 .vditor-reset 根节点本身就是 <pre>，必须排除以免误拦截正文段落
+      if (el?.closest('pre:not(.vditor-reset), code, .vditor-sv, .vditor-ir__marker--pre')) {
+        setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const beforeText = (node.textContent || '').slice(0, range.startOffset);
+      // 仅在行首或空白/零宽空格后触发 `/关键词`，避免网址 (https://) 或路径误触发
+      const match = beforeText.match(/(?:^|[\s\u200b])\/([a-zA-Z0-9_\u4e00-\u9fa5-]*)$/);
+      if (!match) {
+        setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        return;
+      }
+      const rect = range.getBoundingClientRect();
+      const query = match[1] || '';
+      setSlashCmdMenu(prev => ({
+        isOpen: true,
+        position: { top: (rect.bottom || 120) + 6, left: rect.left || 280 },
+        query,
+        activeIndex: prev.query === query ? prev.activeIndex : 0,
+      }));
+    };
+
+    const insertSlashItemAtCaret = (item: SlashItem) => {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        const node = range.startContainer;
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.textContent || '';
+          const before = text.slice(0, range.startOffset);
+          const match = before.match(/(?:^|[\s\u200b])(\/[a-zA-Z0-9_\u4e00-\u9fa5-]*)$/);
+          if (match && match[1]) {
+            const startOffset = before.length - match[1].length;
+            const replaceRange = document.createRange();
+            replaceRange.setStart(node, startOffset);
+            replaceRange.setEnd(node, range.startOffset);
+            sel.removeAllRanges();
+            sel.addRange(replaceRange);
+            document.execCommand('delete', false);
+          }
+        }
+      }
+      if (vditorInstance.current) {
+        vditorInstance.current.insertValue(item.getTemplate());
+        scheduleDeferredFullSync(false);
+      }
+      setSlashCmdMenu(prev => ({ ...prev, isOpen: false }));
+    };
+
+    const handleSlashCmdKeyDown = (e: KeyboardEvent) => {
+      const sm = slashCmdMenuRef.current;
+      if (!sm.isOpen) return;
+      const filtered = filterSlashItems(sm.query);
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlashCmdMenu(prev => ({ ...prev, isOpen: false }));
+      } else if (e.key === 'ArrowDown' && filtered.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlashCmdMenu(prev => ({ ...prev, activeIndex: (prev.activeIndex + 1) % filtered.length }));
+      } else if (e.key === 'ArrowUp' && filtered.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlashCmdMenu(prev => ({ ...prev, activeIndex: (prev.activeIndex - 1 + filtered.length) % filtered.length }));
+      } else if ((e.key === 'Enter' || e.key === 'Tab') && filtered.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const chosen = filtered[Math.min(sm.activeIndex, filtered.length - 1)];
+        if (chosen) insertSlashItemAtCaret(chosen);
+      }
+    };
+
+    const handleKeyUpForWiki = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Escape' || e.key === 'Enter' || e.key === 'Tab') {
+        return;
+      }
+      requestAnimationFrame(() => {
+        checkWikiTrigger();
+        if (!wikiMenuRef.current.isOpen) {
+          checkSlashCmdTrigger();
+        } else {
+          setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+        }
+      });
+    };
+
+    const handleCloseTriggersOnClickOrBlur = () => {
+      setWikiMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+      setSlashCmdMenu(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+    };
+
+    const handleWheelZoom = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      if (!isActiveRef.current) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 10 : -10;
+      window.dispatchEvent(new CustomEvent('markforge-editor-zoom', { detail: { delta } }));
     };
 
     editorContainer.addEventListener('focusin', handleFocusOrInput, true);
     editorContainer.addEventListener('input', handleFocusOrInput, true);
     editorContainer.addEventListener('keyup', handleKeyUpForWiki, true);
     editorContainer.addEventListener('keydown', handleWikiKeyDown, true);
+    editorContainer.addEventListener('keydown', handleSlashCmdKeyDown, true);
+    editorContainer.addEventListener('wheel', handleWheelZoom, { passive: false });
+    editorContainer.addEventListener('mousedown', handleCloseTriggersOnClickOrBlur, true);
+    editorContainer.addEventListener('click', handleSpecialChartClick, true);
+    editorContainer.addEventListener('dblclick', handleSpecialChartDblClick, true);
     editorContainer.addEventListener('click', handleEditorLinkClick, true);
     editorContainer.addEventListener('click', handleImageClick, true);
     editorContainer.addEventListener('dblclick', handleImageDblClick, true);
@@ -2116,6 +2335,11 @@ export const Editor: React.FC<EditorProps> = ({
       editorContainer.removeEventListener('input', handleFocusOrInput, true);
       editorContainer.removeEventListener('keyup', handleKeyUpForWiki, true);
       editorContainer.removeEventListener('keydown', handleWikiKeyDown, true);
+      editorContainer.removeEventListener('keydown', handleSlashCmdKeyDown, true);
+      editorContainer.removeEventListener('wheel', handleWheelZoom);
+      editorContainer.removeEventListener('mousedown', handleCloseTriggersOnClickOrBlur, true);
+      editorContainer.removeEventListener('click', handleSpecialChartClick, true);
+      editorContainer.removeEventListener('dblclick', handleSpecialChartDblClick, true);
       editorContainer.removeEventListener('click', handleEditorLinkClick, true);
       editorContainer.removeEventListener('click', handleImageClick, true);
       editorContainer.removeEventListener('dblclick', handleImageDblClick, true);
@@ -2336,6 +2560,38 @@ export const Editor: React.FC<EditorProps> = ({
       : notes.slice(0, 12);
   }, [wikiMenu.isOpen, wikiMenu.query, fileTree]);
 
+  const slashFilteredItems = React.useMemo(() => {
+    if (!slashCmdMenu.isOpen) return [];
+    return filterSlashItems(slashCmdMenu.query);
+  }, [slashCmdMenu.isOpen, slashCmdMenu.query]);
+
+  const insertSlashItemFromPopover = (item: SlashItem) => {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent || '';
+        const before = text.slice(0, range.startOffset);
+        const match = before.match(/(?:^|\s)(\/[a-zA-Z0-9_\u4e00-\u9fa5-]*)$/);
+        if (match && match[1]) {
+          const startOffset = before.length - match[1].length;
+          const replaceRange = document.createRange();
+          replaceRange.setStart(node, startOffset);
+          replaceRange.setEnd(node, range.startOffset);
+          sel.removeAllRanges();
+          sel.addRange(replaceRange);
+          document.execCommand('delete', false);
+        }
+      }
+    }
+    if (vditorInstance.current) {
+      vditorInstance.current.insertValue(item.getTemplate());
+      scheduleDeferredFullSync(false);
+    }
+    setSlashCmdMenu(prev => ({ ...prev, isOpen: false }));
+  };
+
   const insertWikiNoteFromMenu = (noteTitle: string) => {
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0) {
@@ -2455,6 +2711,15 @@ export const Editor: React.FC<EditorProps> = ({
         items={wikiFilteredItems}
         activeIndex={wikiMenu.activeIndex}
         onSelect={insertWikiNoteFromMenu}
+      />
+
+      <SlashCommandPopover
+        isOpen={slashCmdMenu.isOpen}
+        position={slashCmdMenu.position}
+        query={slashCmdMenu.query}
+        items={slashFilteredItems}
+        activeIndex={slashCmdMenu.activeIndex}
+        onSelect={insertSlashItemFromPopover}
       />
 
       <ImageResizeOverlay

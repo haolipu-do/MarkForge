@@ -27,6 +27,8 @@ interface UseGlobalShortcutsOptions {
   onToggleTheme: () => void;
   onOpenOutline: () => void;
   onToggleAlwaysOnTop: () => void;
+  onCycleTab?: (delta: 1 | -1) => void;
+  onZoomChange?: (delta: number) => void;
 }
 
 /**
@@ -52,6 +54,8 @@ export function useGlobalShortcuts({
   onToggleTheme,
   onOpenOutline,
   onToggleAlwaysOnTop,
+  onCycleTab,
+  onZoomChange,
 }: UseGlobalShortcutsOptions) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -140,6 +144,22 @@ export function useGlobalShortcuts({
       } else if (e.key === 'F11') {
         e.preventDefault();
         setIsZenMode(prev => !prev);
+      } else if (mod && !e.altKey && (e.key === 'Tab' || e.key === 'PageDown' || e.key === 'PageUp')) {
+        if (onCycleTab) {
+          e.preventDefault();
+          const delta: 1 | -1 = e.key === 'PageUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1;
+          onCycleTab(delta);
+        }
+      } else if (mod && !e.altKey && (e.key === '=' || e.key === '+')) {
+        if (onZoomChange) {
+          e.preventDefault();
+          onZoomChange(10);
+        }
+      } else if (mod && !e.altKey && (e.key === '-' || e.key === '_')) {
+        if (onZoomChange) {
+          e.preventDefault();
+          onZoomChange(-10);
+        }
       }
     };
 
@@ -158,6 +178,8 @@ export function useGlobalShortcuts({
     onToggleTheme,
     onOpenOutline,
     onToggleAlwaysOnTop,
+    onCycleTab,
+    onZoomChange,
     setIsSlideMode,
     setIsZenMode,
     setSidebarOpen,

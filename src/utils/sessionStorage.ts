@@ -8,6 +8,7 @@ import type { EditorMode } from '../components/Editor';
 const SESSION_STORAGE_KEY = 'markforge-session-v1';
 const MAX_DRAFT_CHARS = 500_000;
 const MAX_RECENT_FILES = 12;
+const MAX_RECENT_FOLDERS = 8;
 
 export interface PersistedTab {
   id: string;
@@ -15,6 +16,7 @@ export interface PersistedTab {
   path?: string;
   content?: string;
   isDirty?: boolean;
+  pinned?: boolean;
 }
 
 export interface RecentFileEntry {
@@ -31,6 +33,17 @@ export interface SessionSnapshot {
   editorMode: EditorMode;
   tabs: PersistedTab[];
   recentFiles: RecentFileEntry[];
+  recentFolders?: string[];
+}
+
+/**
+ * 将工作区文件夹路径去重并置顶加入最近工作区历史列表
+ */
+export function addRecentFolder(list: string[], folderPath: string): string[] {
+  const clean = folderPath.trim();
+  if (!clean) return list;
+  const norm = clean.toLowerCase();
+  return [clean, ...list.filter(p => p.toLowerCase() !== norm)].slice(0, MAX_RECENT_FOLDERS);
 }
 
 /**
@@ -57,6 +70,7 @@ export function saveSessionSnapshot(snapshot: SessionSnapshot): void {
         name: tab.name,
         path: tab.path,
         isDirty: Boolean(tab.isDirty),
+        pinned: Boolean(tab.pinned) || undefined,
         content:
           shouldKeepContent && typeof tab.content === 'string' && tab.content.length <= MAX_DRAFT_CHARS
             ? tab.content
@@ -69,6 +83,7 @@ export function saveSessionSnapshot(snapshot: SessionSnapshot): void {
       version: 1,
       tabs: compactTabs,
       recentFiles: snapshot.recentFiles.slice(0, MAX_RECENT_FILES),
+      recentFolders: (snapshot.recentFolders || []).slice(0, MAX_RECENT_FOLDERS),
     };
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
   } catch (err) {
@@ -98,6 +113,9 @@ export function loadSessionSnapshot(): SessionSnapshot | null {
           ? parsed.editorMode
           : 'wysiwyg',
       tabs: parsed.tabs.filter(t => t && typeof t.id === 'string' && typeof t.name === 'string'),
+      recentFolders: Array.isArray(parsed.recentFolders)
+        ? parsed.recentFolders.filter((p): p is string => typeof p === 'string' && p.length > 0).slice(0, MAX_RECENT_FOLDERS)
+        : [],
       recentFiles: Array.isArray(parsed.recentFiles) ? parsed.recentFiles : [],
     };
   } catch {

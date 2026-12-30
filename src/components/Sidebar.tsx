@@ -4,7 +4,7 @@
  * @module 侧边栏导航模块
  */
 import React, { useState, useCallback, Suspense } from 'react';
-import { FolderTree, Search, ListTree, PanelLeftClose, PanelLeft, Link2 } from 'lucide-react';
+import { FolderTree, Search, ListTree, PanelLeftClose, PanelLeft, Link2, Tag } from 'lucide-react';
 import { FileItem } from '../types/electron';
 import { FileTreePanel } from './sidebar/FileTreePanel';
 import type { MarkdownHeading } from '../utils/markdownStats';
@@ -18,8 +18,11 @@ const SearchPanel = React.lazy(() =>
 const BacklinksPanel = React.lazy(() =>
   import('./sidebar/BacklinksPanel').then(m => ({ default: m.BacklinksPanel }))
 );
+const TagsPanel = React.lazy(() =>
+  import('./sidebar/TagsPanel').then(m => ({ default: m.TagsPanel }))
+);
 
-export type SidebarTabType = 'files' | 'outline' | 'search' | 'links';
+export type SidebarTabType = 'files' | 'outline' | 'search' | 'links' | 'tags';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -34,7 +37,11 @@ interface SidebarProps {
   onRenameItem: (path: string, oldName: string) => void;
   onRefreshFolder: () => void;
   onLoadFolderChildren?: (dirPath: string) => Promise<void> | void;
+  onMoveItem?: (srcPath: string, destDir: string) => Promise<void> | void;
+  recentFolders?: string[];
+  onSwitchFolder?: (dirPath: string) => Promise<void> | void;
   onOpenWorkspaceMatch?: (filePath: string, lineText: string, query: string) => Promise<void> | void;
+  onAfterWorkspaceReplace?: (changedPaths: string[]) => void;
   markdownContent: string;
   parsedHeadings?: MarkdownHeading[];
   activeFilePath?: string;
@@ -59,7 +66,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRenameItem,
   onRefreshFolder,
   onLoadFolderChildren,
+  onMoveItem,
+  recentFolders,
+  onSwitchFolder,
   onOpenWorkspaceMatch,
+  onAfterWorkspaceReplace,
   markdownContent,
   parsedHeadings,
   activeFilePath,
@@ -145,6 +156,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <Link2 className="w-4 h-4" />
           </button>
+          <button
+            onClick={() => handleTabClick('tags')}
+            className={`p-1.5 rounded transition-colors ${
+              currentTab === 'tags' ? 'bg-[var(--bg-hover)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+            title="标签与文档属性"
+          >
+            <Tag className="w-4 h-4" />
+          </button>
         </div>
 
         <button
@@ -170,6 +190,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onRenameItem={onRenameItem}
             onRefreshFolder={onRefreshFolder}
             onLoadFolderChildren={onLoadFolderChildren}
+            onMoveItem={onMoveItem}
+            recentFolders={recentFolders}
+            onSwitchFolder={onSwitchFolder}
           />
         )}
 
@@ -182,6 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               focusTrigger={searchFocusTrigger}
               getActiveEditorElement={getActiveEditorElement}
               onOpenWorkspaceMatch={onOpenWorkspaceMatch}
+              onAfterWorkspaceReplace={onAfterWorkspaceReplace}
             />
           </Suspense>
         )}
@@ -207,6 +231,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onOpenNote={(p) => onOpenWikiNote?.(p)}
               onCreateWikiNote={async (targetName) => { await onCreateWikiNote?.(targetName); }}
               onOpenGraph={() => onOpenGraph?.()}
+            />
+          </Suspense>
+        )}
+
+        {currentTab === 'tags' && (
+          <Suspense fallback={null}>
+            <TagsPanel
+              folderPath={folderPath}
+              markdownContent={markdownContent}
+              isActive={currentTab === 'tags' && isOpen}
+              onOpenNote={(p) => onOpenWikiNote?.(p)}
             />
           </Suspense>
         )}

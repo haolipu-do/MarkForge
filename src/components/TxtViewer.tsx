@@ -93,6 +93,8 @@ export interface TxtViewerProps {
   onReloadEncoding?: (encoding: 'utf-8' | 'gbk') => void;
   /** 将纯文本复制到未保存的 Markdown 新标签页 */
   onConvertToMarkdown?: () => void;
+  /** 可选：注入工具栏最右侧的附加操作节点（如宿主禅模式退出按钮） */
+  toolbarRightSlot?: React.ReactNode;
 }
 
 /**
@@ -113,6 +115,7 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
   onChange,
   onReloadEncoding,
   onConvertToMarkdown,
+  toolbarRightSlot,
 }) => {
   const [readOnly, setReadOnly] = useState(() => Boolean(filePath && value.length > 0));
   const [showLineNumbers, setShowLineNumbers] = useState<boolean>(() => {
@@ -446,7 +449,8 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
   return (
     <div className="relative flex flex-col w-full h-full bg-[var(--bg-canvas)] text-[var(--text-primary)] select-text">
       {/* 顶部纯文本 / JSON 工具栏 */}
-      <div className="h-10 shrink-0 px-3 flex items-center justify-between gap-2 bg-[var(--bg-toolbar)] border-b border-[var(--border-subtle)] text-xs select-none overflow-x-auto">
+      <div className="h-10 shrink-0 px-3 flex items-center gap-2 bg-[var(--bg-toolbar)] border-b border-[var(--border-subtle)] text-xs select-none">
+        <div className="flex-1 min-w-0 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-2 shrink-0">
           {isJson ? (
             <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
@@ -681,6 +685,12 @@ export const TxtViewer: React.FC<TxtViewerProps> = ({
             </button>
           )}
         </div>
+        </div>
+        {toolbarRightSlot && (
+          <div className="flex items-center shrink-0 pl-2 border-l border-[var(--border-subtle)]">
+            {toolbarRightSlot}
+          </div>
+        )}
       </div>
 
       {/* 超大纯文本分页提醒横幅 */}

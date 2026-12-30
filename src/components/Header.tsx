@@ -4,7 +4,7 @@
  * @module 顶部导航与窗口栏
  */
 import React, { useState, useEffect } from 'react';
-import { Sun, Moon, Presentation, Maximize, Minimize2, ChevronRight, Palette, Check } from 'lucide-react';
+import { Sun, Moon, Presentation, Maximize, Minimize2, Palette, Check } from 'lucide-react';
 import type { EditorMode } from './Editor';
 import { HeaderMenuBar, MenuKey } from './header/HeaderMenuBar';
 import { WindowControls } from './header/WindowControls';
@@ -54,6 +54,10 @@ interface HeaderProps {
   onOpenPublish?: (tab: 'rich' | 'cards') => void;
   onOpenGraph?: () => void;
   onOpenSyncCenter?: () => void;
+  onOpenTemplates?: () => void;
+  onOpenDailyNote?: () => void;
+  onOpenSnapshots?: () => void;
+  onOpenQuickCapture?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = (props) => {
@@ -138,10 +142,8 @@ export const Header: React.FC<HeaderProps> = (props) => {
         />
       </div>
 
-      {/* 中部：面包屑与当前活动文档标题 */}
+      {/* 中部：当前活动文档标题 */}
       <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] min-w-0 flex-1 justify-center px-2 overflow-hidden">
-        <span className="hidden xl:inline shrink-0 text-zinc-500">知识库</span>
-        <ChevronRight className="w-3 h-3 hidden xl:inline shrink-0 text-zinc-600" />
         <span className="text-[var(--text-primary)] font-medium truncate min-w-0 text-center max-w-[280px]">
           {currentFileName}
           {isDirty && <span className="ml-1 text-[var(--accent)] font-bold">●</span>}

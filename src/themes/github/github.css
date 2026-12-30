@@ -1036,6 +1036,10 @@ html[data-mf-style="github"]:not(.dark) .language-mermaid .edgeLabel rect {
   fill: #ffffff !important;
 }
 
+html[data-mf-style="github"]:not(.dark) .language-mermaid .labelBkg {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+}
+
 html[data-mf-style="github"].dark .language-mermaid .node rect,
 html[data-mf-style="github"].dark .language-mermaid .node polygon,
 html[data-mf-style="github"].dark .language-mermaid .node circle,
@@ -1064,6 +1068,10 @@ html[data-mf-style="github"].dark .language-mermaid .edgeLabel span {
 
 html[data-mf-style="github"].dark .language-mermaid .edgeLabel rect {
   fill: #0d1117 !important;
+}
+
+html[data-mf-style="github"].dark .language-mermaid .labelBkg {
+  background-color: rgba(13, 17, 23, 0.92) !important;
 }
 
 html[data-mf-style="github"].dark .language-mermaid .marker,
